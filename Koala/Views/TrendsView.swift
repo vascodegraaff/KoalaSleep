@@ -3,8 +3,6 @@ import SwiftUI
 
 struct TrendsView: View {
     @EnvironmentObject private var store: KoalaStore
-    @EnvironmentObject private var subscriptions: SubscriptionStore
-    @State private var paywallFeature: PremiumFeature?
 
     var body: some View {
         NavigationStack {
@@ -18,14 +16,8 @@ struct TrendsView: View {
                     )
 
                     durationChart
-                    if subscriptions.hasPremium {
-                        qualityChart
-                        factorSummary
-                    } else {
-                        PremiumLockedPanel(feature: .advancedTrends) {
-                            paywallFeature = .advancedTrends
-                        }
-                    }
+                    qualityChart
+                    factorSummary
                 }
                 .padding(20)
                 .padding(.bottom, 24)
@@ -33,9 +25,6 @@ struct TrendsView: View {
             .background(KoalaTheme.background.ignoresSafeArea())
             .navigationTitle("Trends")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $paywallFeature) { feature in
-                PaywallView(feature: feature)
-            }
         }
     }
 
@@ -79,8 +68,6 @@ struct TrendsView: View {
 
 struct InsightsView: View {
     @EnvironmentObject private var store: KoalaStore
-    @EnvironmentObject private var subscriptions: SubscriptionStore
-    @State private var paywallFeature: PremiumFeature?
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -102,15 +89,8 @@ struct InsightsView: View {
                     durationChart
                     phaseBreakdownPanel
                     recentHistoryPanel
-
-                    if subscriptions.hasPremium {
-                        qualityChart
-                        factorSummary
-                    } else {
-                        PremiumLockedPanel(feature: .advancedTrends) {
-                            paywallFeature = .advancedTrends
-                        }
-                    }
+                    qualityChart
+                    factorSummary
                 }
                 .padding(20)
                 .padding(.bottom, 24)
@@ -118,9 +98,6 @@ struct InsightsView: View {
             .background(KoalaTheme.background.ignoresSafeArea())
             .navigationTitle("Insights")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $paywallFeature) { feature in
-                PaywallView(feature: feature)
-            }
         }
     }
 

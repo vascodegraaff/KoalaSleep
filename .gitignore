@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Xcode user state
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+
+# Build output
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager local builds
+.build/
+.swiftpm/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+
+# figma-app-flow: transient capture artifacts (keep screens/ + figma.json)
+design/figma-export/.result.xcresult/

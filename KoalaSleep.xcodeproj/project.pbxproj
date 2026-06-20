@@ -7,65 +7,72 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		106CF043839D3DF37D1A6E46 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17BD55A179878E21CE9C1E88 /* PaywallView.swift */; };
 		16FF7155667136DFFBC7C62F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420E72F612FB782FA1AA739D /* Components.swift */; };
 		1D674D0F9961ACD5D37618F4 /* KoalaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB2295FA5C0BC5136096830 /* KoalaApp.swift */; };
 		2810D01EFC399B0BCC021820 /* ReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64D7220D7AF248A14DC1CEA /* ReminderService.swift */; };
 		282A95E135C30CD0884D83B0 /* TrackSleepView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269741A11918B278D0F6801A /* TrackSleepView.swift */; };
-		2B0B70A9F5D25D51A99030CF /* PremiumFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E63B520AA78272EB40B2D4 /* PremiumFeature.swift */; };
-		35A175A1F83C5E2A6346BB45 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 57715DF42CCD59DDCCF8A58A /* RevenueCat */; };
 		37425C82DE3FBE1F1C57D7DE /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EFB39CF0E8EB130141DEF7A /* AccountView.swift */; };
+		3BD3C76F53113414955F4F31 /* rain-on-leaves.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */; };
 		40DC2642EDA6D64B990F23D8 /* KoalaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC920D25B90D9743DD070CE /* KoalaTheme.swift */; };
+		499F0F2450648BA7F90E801C /* ocean-waves.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9694247F0A4846D5020A8759 /* ocean-waves.m4a */; };
+		5E503FEA1756F162A98CD4AB /* KoalaFlowSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */; };
 		60EDBF482695E7FD9AA7E0E8 /* SoundsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521E746ECC301BFB00E04BA2 /* SoundsView.swift */; };
+		613A5662887892C7CA81D11D /* SleepSoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */; };
 		80D95FC68679098BD9949C4F /* AlarmPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5051AA442991C79996C093F3 /* AlarmPlayer.swift */; };
+		843B5D4E346149E74CBC199A /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 803D5089ED0C425EAAF38F1D /* OnboardingView.swift */; };
 		9849F0988C236E93D381B0A6 /* RoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */; };
 		AE9396B18CBCFBC10AEED25F /* SleepModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */; };
+		AEEA226ECAA4F5E5C3683832 /* night-forest.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F8C5DD388F23C445DD4E2311 /* night-forest.m4a */; };
 		B3833922FCAD1BE65D8C7775 /* TrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CFEFC4A7761DE9F4325771C /* TrendsView.swift */; };
 		B8F7151CB424404AED87CF88 /* KoalaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */; };
 		C4910B826539FE5CB2B6653C /* SleepAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */; };
 		C96584F99103A97A483337CE /* StatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D7DD67A10E13A248195B4C /* StatisticsView.swift */; };
-		CC03121D520C88F75B999254 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C9343DE42C916B337EECFF /* SubscriptionStore.swift */; };
 		D6883C7BD7D541D5F72D7C7E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CB3CF97F4A2B8384C5E915A /* ContentView.swift */; };
 		E917514A5BC05F14628D088E /* SleepPhaseAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */; };
 		EE396E9D21D090DC148E2041 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00F70255319FB022AD121ACF /* Assets.xcassets */; };
 		EF7CC62815A3BDF8BA0502E5 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */; };
+		F1BE41DBF766EA57097EFE28 /* ThirdPartyAudioLicenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = FE22732150D85C88A4FA6A66 /* ThirdPartyAudioLicenses.txt */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DF65C2F8EA41E8583BFCCBDD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB52ADE085E0C1C76D40D126 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0352DFF6C282C7F59FC4DDB1;
+			remoteInfo = Koala;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		00F70255319FB022AD121ACF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		02C999D589137D5FB5B7D0AC /* Koala.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Koala.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepAudioRecorder.swift; sourceTree = "<group>"; };
-		17BD55A179878E21CE9C1E88 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
-		17C9343DE42C916B337EECFF /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
 		1CB3CF97F4A2B8384C5E915A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		269741A11918B278D0F6801A /* TrackSleepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackSleepView.swift; sourceTree = "<group>"; };
-		39E63B520AA78272EB40B2D4 /* PremiumFeature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumFeature.swift; sourceTree = "<group>"; };
 		420E72F612FB782FA1AA739D /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		4EB2295FA5C0BC5136096830 /* KoalaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaApp.swift; sourceTree = "<group>"; };
 		5051AA442991C79996C093F3 /* AlarmPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmPlayer.swift; sourceTree = "<group>"; };
 		50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepPhaseAnalyzer.swift; sourceTree = "<group>"; };
 		521E746ECC301BFB00E04BA2 /* SoundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundsView.swift; sourceTree = "<group>"; };
 		6CFEFC4A7761DE9F4325771C /* TrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsView.swift; sourceTree = "<group>"; };
+		7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSoundPlayer.swift; sourceTree = "<group>"; };
+		803D5089ED0C425EAAF38F1D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaFlowSnapshotTests.swift; sourceTree = "<group>"; };
 		8EC920D25B90D9743DD070CE /* KoalaTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaTheme.swift; sourceTree = "<group>"; };
 		8EFB39CF0E8EB130141DEF7A /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		9694247F0A4846D5020A8759 /* ocean-waves.m4a */ = {isa = PBXFileReference; path = "ocean-waves.m4a"; sourceTree = "<group>"; };
 		B4D7DD67A10E13A248195B4C /* StatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsView.swift; sourceTree = "<group>"; };
 		BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaStore.swift; sourceTree = "<group>"; };
 		CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineView.swift; sourceTree = "<group>"; };
+		D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KoalaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */ = {isa = PBXFileReference; path = "rain-on-leaves.m4a"; sourceTree = "<group>"; };
 		E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepModels.swift; sourceTree = "<group>"; };
 		F64D7220D7AF248A14DC1CEA /* ReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderService.swift; sourceTree = "<group>"; };
 		F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		F8C5DD388F23C445DD4E2311 /* night-forest.m4a */ = {isa = PBXFileReference; path = "night-forest.m4a"; sourceTree = "<group>"; };
+		FE22732150D85C88A4FA6A66 /* ThirdPartyAudioLicenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyAudioLicenses.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		969B71B450720E8AE8B280BD /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				35A175A1F83C5E2A6346BB45 /* RevenueCat in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		1CEA497D1DEDCC462AC61C8D /* Koala */ = {
@@ -75,6 +82,7 @@
 				4EB2295FA5C0BC5136096830 /* KoalaApp.swift */,
 				BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */,
 				75F822575A0CBF70F2F6B400 /* Models */,
+				FE6B0C9F5BE47297F3D38003 /* Resources */,
 				995E2F119C6D1CA7391EBA6D /* Services */,
 				44DDAC5D6F0BD2DCF269CBDF /* Views */,
 			);
@@ -88,7 +96,7 @@
 				420E72F612FB782FA1AA739D /* Components.swift */,
 				1CB3CF97F4A2B8384C5E915A /* ContentView.swift */,
 				F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */,
-				17BD55A179878E21CE9C1E88 /* PaywallView.swift */,
+				803D5089ED0C425EAAF38F1D /* OnboardingView.swift */,
 				CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */,
 				521E746ECC301BFB00E04BA2 /* SoundsView.swift */,
 				B4D7DD67A10E13A248195B4C /* StatisticsView.swift */,
@@ -102,10 +110,17 @@
 			isa = PBXGroup;
 			children = (
 				8EC920D25B90D9743DD070CE /* KoalaTheme.swift */,
-				39E63B520AA78272EB40B2D4 /* PremiumFeature.swift */,
 				E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		874D4BBC462C7C1D4B651C69 /* KoalaUITests */ = {
+			isa = PBXGroup;
+			children = (
+				838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */,
+			);
+			path = KoalaUITests;
 			sourceTree = "<group>";
 		};
 		995E2F119C6D1CA7391EBA6D /* Services */ = {
@@ -115,15 +130,27 @@
 				F64D7220D7AF248A14DC1CEA /* ReminderService.swift */,
 				0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */,
 				50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */,
-				17C9343DE42C916B337EECFF /* SubscriptionStore.swift */,
+				7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		AA4B442208981E67F2C33CA3 /* Sounds */ = {
+			isa = PBXGroup;
+			children = (
+				F8C5DD388F23C445DD4E2311 /* night-forest.m4a */,
+				9694247F0A4846D5020A8759 /* ocean-waves.m4a */,
+				E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */,
+				FE22732150D85C88A4FA6A66 /* ThirdPartyAudioLicenses.txt */,
+			);
+			path = Sounds;
 			sourceTree = "<group>";
 		};
 		E1F047C2222A7A0125981D80 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				02C999D589137D5FB5B7D0AC /* Koala.app */,
+				D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -132,8 +159,17 @@
 			isa = PBXGroup;
 			children = (
 				1CEA497D1DEDCC462AC61C8D /* Koala */,
+				874D4BBC462C7C1D4B651C69 /* KoalaUITests */,
 				E1F047C2222A7A0125981D80 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		FE6B0C9F5BE47297F3D38003 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AA4B442208981E67F2C33CA3 /* Sounds */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -145,7 +181,6 @@
 			buildPhases = (
 				BD73C601DCAE0F373B936B7A /* Sources */,
 				D3C56148B024D6C0C64AE68A /* Resources */,
-				969B71B450720E8AE8B280BD /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -153,11 +188,28 @@
 			);
 			name = Koala;
 			packageProductDependencies = (
-				57715DF42CCD59DDCCF8A58A /* RevenueCat */,
 			);
 			productName = Koala;
 			productReference = 02C999D589137D5FB5B7D0AC /* Koala.app */;
 			productType = "com.apple.product-type.application";
+		};
+		2F10DCADB8711F1ABE393BD5 /* KoalaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0191CCEF4253DF7976EEED2 /* Build configuration list for PBXNativeTarget "KoalaUITests" */;
+			buildPhases = (
+				666DAB89517AB11DC33D6392 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7FBE24AA177E12CEDCF7C22C /* PBXTargetDependency */,
+			);
+			name = KoalaUITests;
+			packageProductDependencies = (
+			);
+			productName = KoalaUITests;
+			productReference = D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -172,6 +224,11 @@
 						DevelopmentTeam = 9DF257V497;
 						ProvisioningStyle = Automatic;
 					};
+					2F10DCADB8711F1ABE393BD5 = {
+						DevelopmentTeam = 9DF257V497;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 0352DFF6C282C7F59FC4DDB1;
+					};
 				};
 			};
 			buildConfigurationList = 54C8937F18BB3E3ACACAB230 /* Build configuration list for PBXProject "KoalaSleep" */;
@@ -183,15 +240,13 @@
 			);
 			mainGroup = E3A053D43C80CE6FA352832E;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1F047C2222A7A0125981D80 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				0352DFF6C282C7F59FC4DDB1 /* Koala */,
+				2F10DCADB8711F1ABE393BD5 /* KoalaUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -202,12 +257,24 @@
 			buildActionMask = 2147483647;
 			files = (
 				EE396E9D21D090DC148E2041 /* Assets.xcassets in Resources */,
+				F1BE41DBF766EA57097EFE28 /* ThirdPartyAudioLicenses.txt in Resources */,
+				AEEA226ECAA4F5E5C3683832 /* night-forest.m4a in Resources */,
+				499F0F2450648BA7F90E801C /* ocean-waves.m4a in Resources */,
+				3BD3C76F53113414955F4F31 /* rain-on-leaves.m4a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		666DAB89517AB11DC33D6392 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E503FEA1756F162A98CD4AB /* KoalaFlowSnapshotTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BD73C601DCAE0F373B936B7A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -220,22 +287,29 @@
 				1D674D0F9961ACD5D37618F4 /* KoalaApp.swift in Sources */,
 				B8F7151CB424404AED87CF88 /* KoalaStore.swift in Sources */,
 				40DC2642EDA6D64B990F23D8 /* KoalaTheme.swift in Sources */,
-				106CF043839D3DF37D1A6E46 /* PaywallView.swift in Sources */,
-				2B0B70A9F5D25D51A99030CF /* PremiumFeature.swift in Sources */,
+				843B5D4E346149E74CBC199A /* OnboardingView.swift in Sources */,
 				2810D01EFC399B0BCC021820 /* ReminderService.swift in Sources */,
 				9849F0988C236E93D381B0A6 /* RoutineView.swift in Sources */,
 				C4910B826539FE5CB2B6653C /* SleepAudioRecorder.swift in Sources */,
 				AE9396B18CBCFBC10AEED25F /* SleepModels.swift in Sources */,
 				E917514A5BC05F14628D088E /* SleepPhaseAnalyzer.swift in Sources */,
+				613A5662887892C7CA81D11D /* SleepSoundPlayer.swift in Sources */,
 				60EDBF482695E7FD9AA7E0E8 /* SoundsView.swift in Sources */,
 				C96584F99103A97A483337CE /* StatisticsView.swift in Sources */,
-				CC03121D520C88F75B999254 /* SubscriptionStore.swift in Sources */,
 				282A95E135C30CD0884D83B0 /* TrackSleepView.swift in Sources */,
 				B3833922FCAD1BE65D8C7775 /* TrendsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7FBE24AA177E12CEDCF7C22C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0352DFF6C282C7F59FC4DDB1 /* Koala */;
+			targetProxy = DF65C2F8EA41E8583BFCCBDD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		28ABC6989DC6396EE07348E5 /* Release */ = {
@@ -297,6 +371,25 @@
 				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
+		};
+		620073CCE10FB5D810ED8D8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vascodegraaff.koala.sleeptracker.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Koala;
+			};
+			name = Debug;
 		};
 		6361BD2813AF11D4EDAF495C /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -388,6 +481,25 @@
 			};
 			name = Debug;
 		};
+		B39AF1BE74A5FCA9ECFEB385 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vascodegraaff.koala.sleeptracker.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Koala;
+			};
+			name = Release;
+		};
 		D588CD4FDBAC8FA955023BF8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -432,26 +544,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		B0191CCEF4253DF7976EEED2 /* Build configuration list for PBXNativeTarget "KoalaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				620073CCE10FB5D810ED8D8C /* Debug */,
+				B39AF1BE74A5FCA9ECFEB385 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 5.0.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		57715DF42CCD59DDCCF8A58A /* RevenueCat */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
-			productName = RevenueCat;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CB52ADE085E0C1C76D40D126 /* Project object */;
 }

@@ -233,8 +233,8 @@ struct TrackSleepView: View {
 
 struct SleepView: View {
     @EnvironmentObject private var store: KoalaStore
-    @EnvironmentObject private var subscriptions: SubscriptionStore
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
+    @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @StateObject private var reminders = ReminderService()
     @State private var quality = 78.0
     @State private var disturbances = 1
@@ -244,10 +244,12 @@ struct SleepView: View {
     @State private var manualWake = Date()
     @State private var showingManualLog = false
     @State private var timerMinutes = 45.0
-    @State private var isPlaying = false
-    @State private var paywallFeature: PremiumFeature?
     @State private var showingSleepMode = false
     @State private var showingPlacementReminder = false
+
+    private var isSelectedSoundPlaying: Bool {
+        sleepSoundPlayer.isPlaying && sleepSoundPlayer.currentSoundID == store.selectedSoundID
+    }
 
     private var wakeBinding: Binding<Date> {
         Binding(
@@ -277,15 +279,7 @@ struct SleepView: View {
 
                     alarmPanel
                     routinePanel
-
-                    if subscriptions.hasPremium {
-                        guidedPlanPanel
-                    } else {
-                        PremiumLockedPanel(feature: .guidedPlans) {
-                            paywallFeature = .guidedPlans
-                        }
-                    }
-
+                    guidedPlanPanel
                     soundscapePanel
                 }
                 .padding(20)
@@ -294,9 +288,6 @@ struct SleepView: View {
             .background(KoalaTheme.background.ignoresSafeArea())
             .navigationTitle("Sleep")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $paywallFeature) { feature in
-                PaywallView(feature: feature)
-            }
             .alert("Remember", isPresented: $showingPlacementReminder) {
                 Button("Cancel", role: .cancel) { }
                 Button("OK") {
@@ -311,6 +302,7 @@ struct SleepView: View {
                 }
                 .environmentObject(store)
                 .environmentObject(audioRecorder)
+                .environmentObject(sleepSoundPlayer)
             }
         }
     }
@@ -551,7 +543,7 @@ struct SleepView: View {
 
     private var guidedPlanPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionTitle("Guided plan", action: "Premium")
+            SectionTitle("Guided plan")
             HStack(spacing: 14) {
                 Image(systemName: "sparkles")
                     .font(.headline)
@@ -612,29 +604,39 @@ struct SleepView: View {
             }
 
             Button {
-                isPlaying.toggle()
+                if isSelectedSoundPlaying {
+                    sleepSoundPlayer.stop()
+                } else {
+                    sleepSoundPlayer.play(store.selectedSound, durationMinutes: timerMinutes)
+                }
             } label: {
-                Label(isPlaying ? "Pause timer" : "Start timer", systemImage: isPlaying ? "pause.fill" : "play.fill")
+                Label(isSelectedSoundPlaying ? "Pause timer" : "Start timer", systemImage: isSelectedSoundPlaying ? "pause.fill" : "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(isPlaying ? KoalaTheme.amber : KoalaTheme.teal)
+            .tint(isSelectedSoundPlaying ? KoalaTheme.amber : KoalaTheme.teal)
+            .disabled(store.selectedSoundID == KoalaSeedData.noSoundscapeID)
+
+            if let message = sleepSoundPlayer.errorMessage {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(KoalaTheme.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             VStack(spacing: 12) {
                 ForEach(KoalaSeedData.soundscapes) { soundscape in
-                    let isLocked = !subscriptions.hasPremium && !KoalaSeedData.freeSoundscapeIDs.contains(soundscape.id)
                     SleepSoundscapeRow(
                         soundscape: soundscape,
                         isSelected: soundscape.id == store.selectedSoundID,
-                        isLocked: isLocked
+                        isLocked: false
                     ) {
-                        if isLocked {
-                            paywallFeature = .fullSoundLibrary
-                        } else {
-                            store.selectSound(soundscape)
-                            timerMinutes = max(15, Double(soundscape.minutes))
+                        store.selectSound(soundscape)
+                        timerMinutes = max(15, Double(soundscape.minutes))
+                        if sleepSoundPlayer.isPlaying {
+                            sleepSoundPlayer.play(soundscape, durationMinutes: timerMinutes)
                         }
                     }
                 }
@@ -666,6 +668,7 @@ struct SleepView: View {
         store.startSleep()
         await audioRecorder.start()
         await reminders.scheduleWakeAlarm(store.alarmSettings)
+        sleepSoundPlayer.play(store.selectedSound, durationMinutes: Double(store.selectedSound.minutes))
     }
 
     private func startOrOpenSleepMode() {
@@ -680,6 +683,7 @@ struct SleepView: View {
     private func beginSleepMode() {
         store.startSleep()
         showingSleepMode = true
+        sleepSoundPlayer.play(store.selectedSound, durationMinutes: Double(store.selectedSound.minutes))
         Task {
             await audioRecorder.start()
         }
@@ -699,6 +703,7 @@ struct SleepView: View {
     private func finishSleepSession() {
         // Session ended — clear pending wake-alarm nudges.
         reminders.cancelWakeAlarm()
+        sleepSoundPlayer.stop()
         let audioSamples = audioRecorder.stop()
         store.finishSleep(
             quality: Int(quality.rounded()),
@@ -830,6 +835,7 @@ private struct SleepSoundscapeRow: View {
 struct SleepModeView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
+    @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @Binding var isPresented: Bool
     /// Called when the user ends the session, passing the quality they rated in the
     /// morning summary so the saved night reflects real input.
@@ -902,6 +908,7 @@ struct SleepModeView: View {
             // (Stop saves the session but keeps the summary up until the user moves on).
             if activeSession == nil && !showMorning {
                 alarmPlayer.stop()
+                sleepSoundPlayer.stop()
                 isPresented = false
             }
         }
@@ -916,7 +923,12 @@ struct SleepModeView: View {
                 }
             }
         }
-        .onAppear { checkForWakeAlarm() }
+        .onAppear {
+            checkForWakeAlarm()
+            if store.activeSession != nil && !sleepSoundPlayer.isPlaying {
+                sleepSoundPlayer.play(store.selectedSound, durationMinutes: Double(store.selectedSound.minutes))
+            }
+        }
         .onDisappear { alarmPlayer.stop() }
     }
 
@@ -941,6 +953,7 @@ struct SleepModeView: View {
         ringPulse = 0
         ringStartedAt = Date()
         _ = audioRecorder.stop() // hand the audio session from recording to playback
+        sleepSoundPlayer.stop()
         alarmPlayer.start()
         Haptics.impact(.rigid)
         withAnimation(.easeInOut(duration: 0.3)) { alarmPhase = .ringing }
@@ -957,6 +970,7 @@ struct SleepModeView: View {
         // never lingers. Capture the start first so the morning summary keeps rendering
         // after the session is cleared from the store.
         endedSessionStart = store.activeSession?.startDate
+        sleepSoundPlayer.stop()
         commitEnd(triggerHaptic: false)
         onEndSleep(Int(morningQuality))
     }
@@ -1005,7 +1019,7 @@ struct SleepModeView: View {
 
                 Spacer(minLength: 0)
 
-                #if DEBUG
+                #if DEBUG && SHOW_SLEEP_DEBUG_PANEL
                 if let session = store.activeSession {
                     SleepSessionDebugPanel(
                         isExpanded: $debugExpanded,
@@ -1137,6 +1151,11 @@ struct SleepModeView: View {
 
         return Button {
             store.selectSound(sound)
+            if sound.id == KoalaSeedData.noSoundscapeID {
+                sleepSoundPlayer.stop()
+            } else if store.activeSession != nil {
+                sleepSoundPlayer.play(sound, durationMinutes: Double(sound.minutes))
+            }
             Haptics.impact(.light)
             showingSoundPicker = false
         } label: {
@@ -1472,7 +1491,9 @@ struct SleepModeView: View {
                     .foregroundStyle(Color(hex: 0x7a5836))
                  + Text(elapsed.koalaDurationLabel)
                     .foregroundStyle(Color(hex: 0x4a3019))
-                 + Text(" of sleep 🌙")
+                 + Text(" of sleep ")
+                    .foregroundStyle(Color(hex: 0x7a5836))
+                 + Text(Image(systemName: "moon.fill"))
                     .foregroundStyle(Color(hex: 0x7a5836)))
                     .font(.system(size: 17, weight: .heavy))
                     .padding(.top, 8)
@@ -1731,7 +1752,7 @@ private struct SoundEqualizer: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && SHOW_SLEEP_DEBUG_PANEL
 private struct SleepSessionDebugPanel: View {
     @Binding var isExpanded: Bool
     let session: ActiveSleepSession

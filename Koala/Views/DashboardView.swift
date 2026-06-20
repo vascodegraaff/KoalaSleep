@@ -1,12 +1,16 @@
+import AVFoundation
 import SwiftUI
+import UIKit
 
 struct DashboardView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
+    @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @EnvironmentObject private var reminders: ReminderService
 
     @State private var showingSleepMode = false
     @State private var showingPlacementReminder = false
+    @State private var showingMicrophonePermissionHelp = false
     @State private var showingAlarmEditor = false
     @State private var selectedOffset = 0
     @State private var bob = false
@@ -50,12 +54,16 @@ struct DashboardView: View {
             AlarmEditSheet()
                 .environmentObject(store)
         }
+        .fullScreenCover(isPresented: $showingMicrophonePermissionHelp) {
+            MicrophonePermissionHelpView()
+        }
         .fullScreenCover(isPresented: $showingSleepMode) {
             SleepModeView(isPresented: $showingSleepMode) { quality in
                 finishSleepFromToday(quality: quality)
             }
             .environmentObject(store)
             .environmentObject(audioRecorder)
+            .environmentObject(sleepSoundPlayer)
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
@@ -192,7 +200,9 @@ struct DashboardView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 7) {
-                Text("🌙").font(.system(size: 22))
+                Image(systemName: "moon.fill")
+                    .font(.system(size: 18, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.starGlow)
                 Text("\(store.nightStreak)")
                     .font(.system(size: 22, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
@@ -319,7 +329,7 @@ struct DashboardView: View {
         HomeCard {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    cardLabel("Bedtime", emoji: "🌜")
+                    cardLabel("Bedtime", symbol: "moon.fill")
                     Text(timeText(night.bedtime))
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
@@ -331,7 +341,7 @@ struct DashboardView: View {
                     .frame(width: 1, height: 48)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    cardLabel("Wake up", emoji: "☀️")
+                    cardLabel("Wake up", symbol: "sunrise.fill")
                     Text(timeText(night.wakeTime))
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
@@ -359,9 +369,9 @@ struct DashboardView: View {
         .foregroundStyle(KoalaTheme.inkMuted)
     }
 
-    private func cardLabel(_ text: String, emoji: String) -> some View {
+    private func cardLabel(_ text: String, symbol: String) -> some View {
         HStack(spacing: 7) {
-            Text(emoji).font(.system(size: 16))
+            Image(systemName: symbol)
             Text(text)
         }
         .font(.system(size: 15, weight: .bold))
@@ -423,11 +433,23 @@ struct DashboardView: View {
     private func startOrOpenSleepFromToday() {
         Haptics.impact(.medium)
         if store.activeSession == nil {
+            guard !microphonePermissionDenied else {
+                showingMicrophonePermissionHelp = true
+                return
+            }
             showingPlacementReminder = true
         } else {
             showingSleepMode = true
             resumeMicrophoneSamplingIfNeeded()
         }
+    }
+
+    private var microphonePermissionDenied: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        AVAudioApplication.shared.recordPermission == .denied
+        #endif
     }
 
     private func beginSleepFromToday() {
@@ -446,6 +468,7 @@ struct DashboardView: View {
     private func finishSleepFromToday(quality: Int? = nil) {
         // The session ended (user woke up), so clear any pending wake-alarm nudges.
         reminders.cancelWakeAlarm()
+        sleepSoundPlayer.stop()
         let audioSamples = audioRecorder.stop()
         store.finishSleep(
             quality: max(1, quality ?? currentSleepQuality),
@@ -526,7 +549,9 @@ private struct TimeAsleepRing: View {
                 .trim(from: 0, to: CGFloat(min(1, max(0, fraction))))
                 .stroke(KoalaTheme.iris, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Text("🌙").font(.system(size: 24))
+            Image(systemName: "moon.fill")
+                .font(.system(size: 22, weight: .heavy))
+                .foregroundStyle(KoalaTheme.starGlow)
         }
         .frame(width: 74, height: 74)
         .accessibilityHidden(true)
@@ -593,67 +618,235 @@ private struct FloatingZ: View {
     }
 }
 
+private struct MicrophonePermissionHelpView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ZStack {
+            KoalaTheme.nightDeep.ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Spacer(minLength: 20)
+
+                Image("KoalaCharacter")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 190, height: 190)
+                    .shadow(color: KoalaTheme.lavender.opacity(0.30), radius: 24, y: 12)
+
+                VStack(spacing: 10) {
+                    Text("Microphone is off")
+                        .font(.system(size: 32, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+
+                    Text("Koala needs microphone access to start sleep tracking. Turn it on in Settings, then come back to start tonight's session.")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(spacing: 12) {
+                    Button {
+                        if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(settingsURL)
+                        }
+                    } label: {
+                        Label("Open Settings", systemImage: "gearshape.fill")
+                            .font(.headline.weight(.heavy))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 17)
+                            .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Not now")
+                            .font(.headline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                            .foregroundStyle(KoalaTheme.secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer(minLength: 20)
+            }
+            .padding(.horizontal, 24)
+        }
+    }
+}
+
 // MARK: - Alarm / goal editor
 
-private struct AlarmEditSheet: View {
+struct AlarmEditSheet: View {
     @EnvironmentObject private var store: KoalaStore
     @Environment(\.dismiss) private var dismiss
 
-    private var wakeBinding: Binding<Date> {
-        Binding(
-            get: { store.alarmSettings.wakeDate },
-            set: { store.setWakeTime($0) }
-        )
-    }
+    @State private var bedtime = Date()
+    @State private var wakeTime = Date()
+    @State private var smartAlarmOn = true
+    @State private var smartWindow = 25
+    @State private var didSeed = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Wake up") {
-                    DatePicker("Wake time", selection: wakeBinding, displayedComponents: .hourAndMinute)
-                        .datePickerStyle(.wheel)
-                }
-                Section {
-                    Toggle("Smart wake alarm", isOn: $store.alarmSettings.isEnabled)
-                    if store.alarmSettings.isEnabled {
-                        Stepper(
-                            value: $store.alarmSettings.smartWindowMinutes,
-                            in: 0...45,
-                            step: 5
-                        ) {
-                            Text(store.alarmSettings.smartWindowMinutes == 0
-                                 ? "Wake exactly on time"
-                                 : "Wake up to \(store.alarmSettings.smartWindowMinutes)m early")
-                        }
-                    }
-                } header: {
-                    Text("Alarm")
-                } footer: {
-                    Text(store.alarmSettings.isEnabled
-                         ? "Koala nudges you across the window before your wake time. Keep a backup alarm for must-wake mornings."
-                         : "The wake alarm is off — Koala won't nudge you in the morning.")
-                }
-                Section("Sleep goal") {
-                    Stepper(
-                        value: $store.alarmSettings.sleepGoalHours,
-                        in: 5...11,
-                        step: 0.5
-                    ) {
-                        Text("\(TimeInterval(store.alarmSettings.sleepGoalHours * 3_600).koalaDurationLabel) goal")
-                    }
-                    LabeledContent("Next bedtime", value: store.alarmSettings.formattedNextBedtime)
-                }
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 18) {
+                header
+
+                SleepScheduleDial(
+                    bedtime: $bedtime,
+                    wakeTime: $wakeTime,
+                    sleepGoalText: sleepGoalText
+                )
+                .frame(width: 300, height: 300)
+                .frame(maxWidth: .infinity)
+
+                summaryRow
+                alarmCard
             }
-            .navigationTitle("Bedtime & alarm")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 28)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
+        .presentationBackground(KoalaTheme.nightSheetGradient)
+        .presentationDragIndicator(.visible)
+        .onAppear(perform: seed)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.secondaryText)
+                Spacer()
+                KoalaSheetDoneButton { commit(); dismiss() }
+            }
+            Text("Bedtime & alarm")
+                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+        }
+        .padding(.top, 8)
+    }
+
+    private var summaryRow: some View {
+        HStack(spacing: 36) {
+            summary(title: "Bedtime", value: timeText(bedtime), symbol: "moon.fill", tint: KoalaTheme.lavender)
+            summary(title: "Wake Up", value: timeText(wakeTime), symbol: "sunrise.fill", tint: KoalaTheme.amber)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func summary(title: String, value: String, symbol: String, tint: Color) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 25, weight: .heavy))
+                .foregroundStyle(tint)
+                .frame(height: 28)
+            Text(value)
+                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(KoalaTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(value)")
+    }
+
+    private var alarmCard: some View {
+        HomeCard {
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Smart wake alarm")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(KoalaTheme.ink)
+                        Text(smartAlarmOn
+                             ? "Koala nudges you awake across the window before your wake time."
+                             : "Koala won't nudge you in the morning.")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Toggle("", isOn: $smartAlarmOn)
+                        .labelsHidden()
+                        .tint(KoalaTheme.goodGreen)
+                }
+
+                if smartAlarmOn {
+                    Divider().overlay(KoalaTheme.cardTrack)
+                    KoalaStepperRow(
+                        title: "Wake window",
+                        subtitle: smartWindow == 0 ? "Wake exactly on time" : "Up to \(smartWindow)m early",
+                        value: smartWindow == 0 ? "On time" : "\(smartWindow)m",
+                        canDecrement: smartWindow > 0,
+                        canIncrement: smartWindow < 45,
+                        onDecrement: { smartWindow = max(0, smartWindow - 5) },
+                        onIncrement: { smartWindow = min(45, smartWindow + 5) }
+                    )
+                }
+            }
+            .environment(\.colorScheme, .light)
+        }
+    }
+
+    // MARK: - Seed / commit
+
+    private func seed() {
+        guard !didSeed else { return }
+        bedtime = timeToday(from: store.alarmSettings.nextBedtimeDate)
+        wakeTime = timeToday(from: store.alarmSettings.wakeDate)
+        smartAlarmOn = store.alarmSettings.isEnabled
+        smartWindow = store.alarmSettings.smartWindowMinutes
+        didSeed = true
+    }
+
+    private func commit() {
+        var settings = store.alarmSettings
+        settings.setWakeTime(from: wakeTime)
+        settings.sleepGoalHours = Double(sleepGoalMinutes) / 60
+        settings.isEnabled = smartAlarmOn
+        settings.smartWindowMinutes = smartWindow
+        store.alarmSettings = settings
+    }
+
+    // MARK: - Derived values
+
+    private var sleepGoalMinutes: Int {
+        let bed = minutesSinceMidnight(bedtime)
+        let wake = minutesSinceMidnight(wakeTime)
+        let overnight = wake > bed ? wake - bed : wake + 24 * 60 - bed
+        return min(max(overnight, 5 * 60), 11 * 60)
+    }
+
+    private var sleepGoalText: String {
+        "\(sleepGoalMinutes / 60)h \(String(format: "%02d", sleepGoalMinutes % 60))m"
+    }
+
+    private func timeText(_ date: Date) -> String {
+        date.formatted(date: .omitted, time: .shortened)
+    }
+
+    private func minutesSinceMidnight(_ date: Date, calendar: Calendar = .current) -> Int {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+
+    private func timeToday(from date: Date, calendar: Calendar = .current) -> Date {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return calendar.date(bySettingHour: components.hour ?? 0, minute: components.minute ?? 0, second: 0, of: Date()) ?? Date()
     }
 }
 

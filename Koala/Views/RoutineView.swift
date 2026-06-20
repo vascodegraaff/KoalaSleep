@@ -2,9 +2,7 @@ import SwiftUI
 
 struct RoutineView: View {
     @EnvironmentObject private var store: KoalaStore
-    @EnvironmentObject private var subscriptions: SubscriptionStore
     @StateObject private var reminders = ReminderService()
-    @State private var paywallFeature: PremiumFeature?
 
     private var wakeBinding: Binding<Date> {
         Binding(
@@ -35,13 +33,7 @@ struct RoutineView: View {
                         }
                     }
 
-                    if subscriptions.hasPremium {
-                        guidedPlanPanel
-                    } else {
-                        PremiumLockedPanel(feature: .guidedPlans) {
-                            paywallFeature = .guidedPlans
-                        }
-                    }
+                    guidedPlanPanel
                 }
                 .padding(20)
                 .padding(.bottom, 24)
@@ -49,9 +41,6 @@ struct RoutineView: View {
             .background(KoalaTheme.background.ignoresSafeArea())
             .navigationTitle("Routine")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $paywallFeature) { feature in
-                PaywallView(feature: feature)
-            }
         }
     }
 
@@ -128,7 +117,7 @@ struct RoutineView: View {
 
     private var guidedPlanPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionTitle("Guided plan", action: "Premium")
+            SectionTitle("Guided plan")
             HStack(spacing: 14) {
                 Image(systemName: "sparkles")
                     .font(.headline)

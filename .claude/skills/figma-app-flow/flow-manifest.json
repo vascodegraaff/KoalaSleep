@@ -1,0 +1,94 @@
+{
+  "$comment": "Source of truth for the figma-app-flow skill. capture.sh writes one PNG per node into screensDir (filename = nodeKey with '/' -> '__'). The Figma sync places a frame per captured node, lays groups left-to-right, draws connector arrows from `edges`, builds keyframe rows from `animations`, and attaches `note` text. Update-in-place keys on the frame name `koala/<nodeKey>`. To add a screen: add a snap() in KoalaFlowSnapshotTests, then add the node + any edges here.",
+  "app": "KoalaSleep",
+  "device": "iPhone 16",
+  "screensDir": "design/figma-export/screens",
+  "figmaConfigPath": "design/figma-export/figma.json",
+  "frameNamePrefix": "koala/",
+  "layout": { "frameWidth": 300, "frameGap": 90, "groupGap": 220, "rowGap": 130, "topPad": 160, "leftPad": 120 },
+
+  "groups": [
+    { "id": "launch",      "title": "Launch" },
+    { "id": "onboarding",  "title": "Onboarding" },
+    { "id": "home",        "title": "Home" },
+    { "id": "sleepmode",   "title": "Sleep Mode" },
+    { "id": "stats",       "title": "Stats" },
+    { "id": "profile",     "title": "Profile" }
+  ],
+
+  "nodes": {
+    "screen/splash":               { "title": "Splash",                 "type": "screen", "group": "launch",     "note": "Intro: koala image scales 0.94->1.0, content fades + slides up 10pt over 0.45s easeOut; crossfades to next over 0.32s after 1.15s." },
+
+    "screen/onboarding-meet":        { "title": "1 · Meet your koala",   "type": "screen", "group": "onboarding" },
+    "screen/onboarding-schedule":    { "title": "2 · When do you sleep?","type": "screen", "group": "onboarding", "note": "Drag the moon/sunrise on the dial (0.22s easeInOut step transitions)." },
+    "screen/onboarding-permissions": { "title": "3 · Permissions",       "type": "screen", "group": "onboarding", "note": "'Enable & continue' shows a button spinner, then iOS mic + notification system alerts." },
+    "screen/onboarding-sleepaid":    { "title": "4 · Pick a sleep sound","type": "screen", "group": "onboarding" },
+    "screen/onboarding-ready":       { "title": "5 · You're all set",    "type": "screen", "group": "onboarding" },
+
+    "screen/dashboard-populated":  { "title": "Home (Today)",           "type": "screen", "group": "home", "primary": true, "note": "Koala 'breathes' (scale loop, 2.6s easeInOut repeatForever); stars twinkle (3s repeatForever); live elapsed clock when a session is active." },
+    "screen/dashboard-empty":      { "title": "Home — empty",           "type": "screen", "group": "home" },
+
+    "alert/remember":              { "title": "Remember (placement)",   "type": "alert",  "group": "sleepmode" },
+    "cover/sleep-mode-active":     { "title": "Sleep Mode — active",     "type": "cover",  "group": "sleepmode", "note": "Full-screen night view: live timer (TimelineView), breathing koala, twinkling stars; minimisable. Mic sampling is disabled on the simulator (DEBUG panel shows 'Mic unavailable')." },
+    "cover/sleep-mode-wake-picker":{ "title": "Sleep Mode — wake picker","type": "cover", "group": "sleepmode" },
+    "sheet/sleep-mode-sound-picker":{ "title": "Sleep Mode — sound picker","type": "sheet","group": "sleepmode" },
+    "cover/sleep-mode-morning":    { "title": "Morning summary",         "type": "cover",  "group": "sleepmode", "note": "Sunrise gradient; quality rater slider. Reached by sliding the 'Slide to stop' handle up." },
+
+    "screen/stats-populated":      { "title": "Stats",                  "type": "screen", "group": "stats", "primary": true, "note": "Day pager (snappy 0.32s); sleep-depth curve animates its draw; stage bar; hero score band recolours by score." },
+    "screen/stats-empty":          { "title": "Stats — empty",          "type": "screen", "group": "stats" },
+    "sheet/stats-month-calendar":  { "title": "Month calendar",         "type": "sheet",  "group": "stats", "note": "Calendar expands inline from the day-label header (snappy 0.32s)." },
+
+    "screen/account-populated":    { "title": "Profile",                "type": "screen", "group": "profile", "primary": true },
+    "screen/account-empty":        { "title": "Profile — empty",        "type": "screen", "group": "profile" },
+    "screen/challenges-board":     { "title": "Challenges board",       "type": "screen", "group": "profile" },
+    "sheet/sound-picker":          { "title": "Sleep sound picker",     "type": "sheet",  "group": "profile" },
+    "sheet/koala-name":            { "title": "Name your koala",        "type": "sheet",  "group": "profile" },
+    "anim/alarm-window-expanded":  { "title": "Alarm editor — window on","type": "anim",  "group": "profile" },
+    "anim/alarm-window-collapsed": { "title": "Alarm editor — window off","type": "anim", "group": "profile" }
+  },
+
+  "edges": [
+    { "from": "screen/splash", "to": "screen/onboarding-meet", "type": "replace", "label": "first run" },
+    { "from": "screen/splash", "to": "screen/dashboard-populated", "type": "replace", "label": "returning" },
+
+    { "from": "screen/onboarding-meet", "to": "screen/onboarding-schedule", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-schedule", "to": "screen/onboarding-permissions", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-permissions", "to": "screen/onboarding-sleepaid", "type": "replace", "label": "Enable & continue" },
+    { "from": "screen/onboarding-sleepaid", "to": "screen/onboarding-ready", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-ready", "to": "screen/dashboard-populated", "type": "replace", "label": "Go to Home" },
+
+    { "from": "screen/dashboard-populated", "to": "screen/stats-populated", "type": "tab", "label": "Stats tab" },
+    { "from": "screen/dashboard-populated", "to": "screen/account-populated", "type": "tab", "label": "Profile tab" },
+    { "from": "screen/dashboard-populated", "to": "alert/remember", "type": "alert", "label": "Start sleep" },
+    { "from": "screen/dashboard-populated", "to": "screen/dashboard-empty", "type": "state", "label": "no data" },
+
+    { "from": "alert/remember", "to": "cover/sleep-mode-active", "type": "cover", "label": "OK" },
+    { "from": "cover/sleep-mode-active", "to": "sheet/sleep-mode-sound-picker", "type": "sheet", "label": "Sleep Aid" },
+    { "from": "cover/sleep-mode-active", "to": "cover/sleep-mode-wake-picker", "type": "replace", "label": "tap clock" },
+    { "from": "cover/sleep-mode-active", "to": "cover/sleep-mode-morning", "type": "replace", "label": "Slide to stop" },
+    { "from": "cover/sleep-mode-morning", "to": "screen/dashboard-populated", "type": "dismiss", "label": "See full stats" },
+
+    { "from": "screen/stats-populated", "to": "sheet/stats-month-calendar", "type": "sheet", "label": "tap day label" },
+    { "from": "screen/stats-populated", "to": "screen/stats-empty", "type": "state", "label": "no data" },
+
+    { "from": "screen/account-populated", "to": "sheet/sound-picker", "type": "sheet", "label": "Sleep sound" },
+    { "from": "screen/account-populated", "to": "sheet/koala-name", "type": "sheet", "label": "Koala's name" },
+    { "from": "screen/account-populated", "to": "anim/alarm-window-expanded", "type": "sheet", "label": "Wake time" },
+    { "from": "screen/account-populated", "to": "screen/challenges-board", "type": "push", "label": "Challenges" },
+    { "from": "screen/account-populated", "to": "screen/account-empty", "type": "state", "label": "no data" }
+  ],
+
+  "animations": [
+    { "name": "Splash intro",            "keyframes": ["screen/splash"], "duration": "0.45s", "curve": "easeOut", "note": "Koala image scaleEffect 0.94 -> 1.0; content opacity 0 -> 1, offset y +10 -> 0." },
+    { "name": "Smart-wake window toggle","keyframes": ["anim/alarm-window-expanded", "anim/alarm-window-collapsed"], "duration": "0.2s", "curve": "easeInOut", "note": "Toggling 'Smart wake alarm' shows/hides the Wake-window stepper." },
+    { "name": "Month calendar expand",   "keyframes": ["screen/stats-populated", "sheet/stats-month-calendar"], "duration": "0.32s", "curve": "snappy", "note": "Day-label header expands into the full month grid." },
+    { "name": "Sleep -> morning",        "keyframes": ["cover/sleep-mode-active", "cover/sleep-mode-morning"], "duration": "gesture", "curve": "interactive", "note": "Sliding the 'Slide to stop' handle up ends the session and reveals the morning summary." },
+    { "name": "Alarm ring / snooze",     "keyframes": [], "annotateOn": "cover/sleep-mode-active", "duration": "0.3s", "curve": "easeInOut", "note": "TIME-DRIVEN (not auto-captured): at wake time the cover shows 'Good morning!' with Stop / Snooze; Snooze starts a 9-minute countdown ('Snoozing'). To capture these, add a launch hook that forces SleepModeView.alarmPhase." },
+    { "name": "Koala breathing",         "keyframes": [], "annotateOn": "screen/dashboard-populated", "duration": "2.6s", "curve": "easeInOut repeatForever", "note": "Ambient loop on Home + Sleep Mode; stars twinkle on a separate 3s loop." }
+  ],
+
+  "orphanedViews": {
+    "$comment": "These view structs exist in the codebase but have NO call sites — they are not reachable in the shipping app, so the flow excludes them. Wire them up (or add a screenshot host) to include them.",
+    "views": ["SoundsView", "TrendsView", "InsightsView", "RoutineView", "SleepView", "TrackSleepView"]
+  }
+}

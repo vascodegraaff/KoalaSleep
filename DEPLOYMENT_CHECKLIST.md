@@ -81,7 +81,7 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
   - [ ] Basic reminders.
   - [ ] 7-day trend summary.
   - [ ] Koala mascot basics.
-- [ ] Recommended premium tier:
+- [ ] Post-v1 monetization backlog:
   - [ ] Full habit library.
   - [ ] Progressive habit plans.
   - [ ] Advanced microphone-informed sleep trend analysis.
@@ -90,7 +90,11 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
   - [ ] Custom mascot themes.
   - [ ] Soundscape library.
   - [ ] Data export.
-- [ ] Configure RevenueCat:
+- [ ] Keep v1 free/local:
+  - [ ] Do not include a subscription SDK in the app target.
+  - [ ] Do not include paywalls, restore purchase UI, or premium gates.
+  - [ ] Do not configure App Store Connect in-app purchases for the first release.
+- [ ] Configure RevenueCat later if subscriptions return:
   - [ ] Create the Koala iOS app in RevenueCat.
   - [ ] Add the iOS public SDK key to `REVENUECAT_API_KEY`.
   - [ ] Create the `premium` entitlement.
@@ -106,12 +110,12 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
   - [ ] Restore purchases.
   - [ ] Terms and privacy links.
   - [ ] Subscription management language.
-- [ ] Use RevenueCat entitlement status as the source of truth for premium access.
-- [ ] Add server-side RevenueCat webhooks before social/premium backend features need backend entitlement sync.
-- [ ] Add graceful premium gates throughout the app.
-- [ ] Create App Store subscription metadata.
-- [ ] Test RevenueCat offerings locally.
-- [ ] Test sandbox purchase, restore, cancellation, billing retry, and expired subscription states through RevenueCat.
+- [ ] If subscriptions return, use RevenueCat entitlement status as the source of truth for premium access.
+- [ ] If subscriptions return, add server-side RevenueCat webhooks before social/premium backend features need backend entitlement sync.
+- [ ] If subscriptions return, add graceful premium gates throughout the app.
+- [ ] If subscriptions return, create App Store subscription metadata.
+- [ ] If subscriptions return, test RevenueCat offerings locally.
+- [ ] If subscriptions return, test sandbox purchase, restore, cancellation, billing retry, and expired subscription states through RevenueCat.
 
 ## 5. REM And Sleep Tracking
 
@@ -313,7 +317,7 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
 - [ ] Add unit tests for microphone feature classification and marker merging.
 - [ ] Add UI tests for onboarding, check-in, paywall, and restore purchases.
 - [ ] Add snapshot tests or visual regression checks for major screens.
-- [ ] Add error states for microphone permission, notifications, RevenueCat, and backend.
+- [ ] Add error states for microphone permission, notifications, future subscriptions, and backend.
 - [ ] Add loading states.
 - [ ] Add offline behavior.
 - [ ] Add logging that does not expose health data.
@@ -338,7 +342,7 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
 - [ ] Add marketing URL.
 - [ ] Add privacy policy URL.
 - [ ] Add terms URL.
-- [ ] Add review notes explaining microphone privacy, notifications, and subscriptions.
+- [ ] Add review notes explaining microphone privacy and notifications.
 - [ ] Test TestFlight build.
 - [ ] Run through App Review guideline checklist.
 
@@ -380,7 +384,7 @@ Koala's direction: a friendly sleep companion that helps people shape tonight be
 - [ ] Microphone-informed sleep sessions with clearly limited phase estimates.
 - [ ] Manual sleep logging for users who skip microphone tracking.
 - [ ] Basic trends without a pressure-inducing score.
-- [ ] RevenueCat paywall for premium habits, insights, and sounds.
+- [ ] No paywall, subscription SDK, account, backend, or friend features in v1.
 - [ ] No friend features in v1 unless we commit to backend, privacy controls, and moderation.
 
 ## Suggested V1.1/V1.2

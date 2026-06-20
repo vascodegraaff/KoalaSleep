@@ -57,6 +57,20 @@ enum KoalaTheme {
         startPoint: .top,
         endPoint: .bottom
     )
+
+    /// Green backdrop shared by the Challenges board (matches the in-app challenge palette).
+    static let challengeGreenGradient = LinearGradient(
+        colors: [Color(hex: 0x4bad63), Color(hex: 0x3fa85c), Color(hex: 0x2f8552)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    /// Night gradient shared by onboarding, the splash, and the redesigned editor sheets.
+    static let nightSheetGradient = LinearGradient(
+        colors: [nightDeep, nightMid, background],
+        startPoint: .top,
+        endPoint: .bottom
+    )
 }
 
 extension Color {

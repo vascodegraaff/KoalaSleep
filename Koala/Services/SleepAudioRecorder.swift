@@ -117,7 +117,7 @@ final class SleepAudioRecorder: ObservableObject {
         guard isInSession else { return }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
             try session.setActive(true)
             guard session.isInputAvailable else {
                 state = .unavailable("No microphone input is available on the current audio route.")

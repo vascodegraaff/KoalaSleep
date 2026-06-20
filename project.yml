@@ -3,10 +3,6 @@ options:
   bundleIdPrefix: com.vascodegraaff
   deploymentTarget:
     iOS: "18.0"
-packages:
-  RevenueCat:
-    url: https://github.com/RevenueCat/purchases-ios-spm.git
-    from: 5.0.0
 settings:
   base:
     MARKETING_VERSION: 1.0
@@ -24,9 +20,6 @@ targets:
         excludes:
           - "Info.plist"
           - "Koala.entitlements"
-    dependencies:
-      - package: RevenueCat
-        product: RevenueCat
     entitlements:
       path: Koala/Koala.entitlements
       # NOTE: com.apple.developer.usernotifications.time-sensitive was removed to allow
@@ -45,3 +38,32 @@ targets:
         SUPPORTS_MACCATALYST: false
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: true
+  # Screenshot harness for the figma-app-flow skill. Builds only when you run the
+  # test action; the app target and production builds are unaffected.
+  KoalaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: KoalaUITests
+    dependencies:
+      - target: Koala
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vascodegraaff.koala.sleeptracker.uitests
+        TEST_TARGET_NAME: Koala
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  Koala:
+    build:
+      targets:
+        Koala: all
+        KoalaUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - KoalaUITests

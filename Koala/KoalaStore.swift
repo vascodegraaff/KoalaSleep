@@ -6,6 +6,9 @@ final class KoalaStore: ObservableObject {
     @Published private(set) var habits: [RoutineHabit]
     @Published private(set) var activeSession: ActiveSleepSession?
     @Published private(set) var selectedSoundID: String
+    @Published private(set) var onboardingComplete: Bool
+    @Published private(set) var microphonePermissionGranted: Bool
+    @Published private(set) var notificationPermissionGranted: Bool
     @Published var alarmSettings: AlarmSettings {
         didSet { save() }
     }
@@ -20,45 +23,97 @@ final class KoalaStore: ObservableObject {
             let state = try? JSONDecoder().decode(PersistedState.self, from: data)
         {
             let migratedNights = state.nights.map(Self.withEstimatedPhasesIfNeeded)
-            // One-time cleanup: drop leftover demo/seed nights from installs created
-            // before demo data was removed, keeping every real tracked night so the
-            // Stats screen reflects only the user's actual sleep.
-            let realNights = migratedNights.filter { !KoalaSeedData.demoNoteSet.contains($0.note) }
-            // Strip any fabricated streaks/check-ins from the seeded starter habits.
-            let cleanedHabits = state.habits.map { habit -> RoutineHabit in
-                var fresh = habit
-                fresh.streak = 0
-                fresh.checkIns = []
-                return fresh
-            }
+            let realNights = migratedNights.filter { !Self.legacyDemoNightNotes.contains($0.note) }
+            let removedLegacyDemoNights = realNights.count != migratedNights.count
+            let loadedHabits = removedLegacyDemoNights
+                ? state.habits.map(Self.resetHabitProgress)
+                : state.habits.map(Self.normalizedHabitProgress)
 
             nights = realNights
-            habits = cleanedHabits
+            habits = loadedHabits
             activeSession = state.activeSession
             alarmSettings = state.alarmSettings
             selectedSoundID = state.selectedSoundID
-            if realNights != state.nights || cleanedHabits != state.habits {
+            onboardingComplete = state.onboardingComplete
+            microphonePermissionGranted = state.microphonePermissionGranted
+            notificationPermissionGranted = state.notificationPermissionGranted
+            if realNights != state.nights || loadedHabits != state.habits {
                 save()
             }
         } else {
-            // New users start with a clean slate — no demo sleep history. Keep the
-            // starter habit definitions but with no fabricated streaks/check-ins.
+            // New users start with a clean slate: no demo sleep history and no
+            // fabricated starter habit progress.
             nights = []
-            habits = KoalaSeedData.habits.map { habit in
-                var fresh = habit
-                fresh.streak = 0
-                fresh.checkIns = []
-                return fresh
-            }
+            habits = KoalaSeedData.habits
             activeSession = nil
             alarmSettings = AlarmSettings()
-            selectedSoundID = KoalaSeedData.soundscapes[0].id
+            selectedSoundID = KoalaSeedData.freeSoundscapeID
+            onboardingComplete = false
+            microphonePermissionGranted = false
+            notificationPermissionGranted = false
             save()
         }
 
         // If the app was killed mid-session and relaunched after the wake time, save the
         // abandoned night now so its data isn't lost.
         finalizeAbandonedSessionIfNeeded()
+    }
+
+    /// Entry point used by `KoalaApp`. In production this is just `KoalaStore()`. When the
+    /// `figma-app-flow` screenshot harness drives the app (`-KOALA_UITEST`), it builds the
+    /// store against an isolated, freshly-cleared UserDefaults suite so each run starts from
+    /// a deterministic slate that never touches the real user's data — then optionally seeds
+    /// demo nights and marks onboarding complete based on the launch flags.
+    static func makeForLaunch() -> KoalaStore {
+        guard AppConfiguration.isUITest else { return KoalaStore() }
+
+        let suiteName = "koala.uitest"
+        let suite = UserDefaults(suiteName: suiteName) ?? .standard
+        suite.removePersistentDomain(forName: suiteName)
+
+        let store = KoalaStore(defaults: suite)
+        if AppConfiguration.seedDemo { store.seedDemoData() }
+        if AppConfiguration.skipOnboarding { store.onboardingComplete = true }
+        return store
+    }
+
+    /// Deterministic sample history for screenshots: ten recent nights with a spread of
+    /// quality scores so every data-driven surface (score bands, trends, stages, streaks,
+    /// challenges) renders fully populated. Dates are anchored to launch day so labels like
+    /// "Last night" and the week strip read naturally.
+    private func seedDemoData() {
+        let calendar = Calendar.current
+        // (quality, disturbances, factors, note) per night, newest first.
+        let plan: [(Int, Int, [SleepFactor], String)] = [
+            (88, 0, [.exercise, .sunlight], "Wound down early and slept straight through."),
+            (72, 1, [.screenTime], "Scrolled a bit too long before lights out."),
+            (61, 2, [.lateMeal, .stress], "Mind was busy after a long day."),
+            (49, 3, [.caffeine, .alcohol], "Afternoon coffee definitely caught up with me."),
+            (91, 0, [.exercise], "Best rest in a while — cool, quiet room."),
+            (78, 1, [.sunlight], "Steady night, woke once near sunrise."),
+            (67, 2, [.travel], "Hotel bed, took a while to settle."),
+            (83, 0, [.exercise, .sunlight], "Morning light walk paid off tonight."),
+            (70, 1, [.screenTime], "Decent night despite a late show."),
+            (58, 2, [.stress, .lateMeal], "Heavy dinner sat with me for a while.")
+        ]
+
+        for (offset, entry) in plan.enumerated() {
+            let dayStart = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
+            // Bedtime the previous evening ~23:15, wake ~07:05.
+            let bedtime = calendar.date(byAdding: .minute, value: -(60 * 7 + 50), to: calendar.date(bySettingHour: 7, minute: 5, second: 0, of: dayStart) ?? dayStart) ?? dayStart
+            let wakeTime = calendar.date(bySettingHour: 7, minute: 5, second: 0, of: dayStart) ?? dayStart
+            addManualNight(
+                bedtime: bedtime,
+                wakeTime: wakeTime,
+                quality: entry.0,
+                disturbances: entry.1,
+                factors: Set(entry.2),
+                note: entry.3
+            )
+        }
+
+        // Light up a couple of routine streaks so the Profile / challenges surfaces look alive.
+        for habit in habits.prefix(2) { toggleHabit(habit) }
     }
 
     var lastNight: SleepNight? {
@@ -262,13 +317,46 @@ final class KoalaStore: ObservableObject {
         alarmSettings.setWakeTime(from: date)
     }
 
+    func updateOnboardingPermissions(microphone: Bool, notifications: Bool) {
+        microphonePermissionGranted = microphone
+        notificationPermissionGranted = notifications
+        save()
+    }
+
+    func completeOnboarding(
+        koalaName: String,
+        bedtime: Date,
+        wakeTime: Date,
+        selectedSoundID: String,
+        microphonePermissionGranted: Bool,
+        notificationPermissionGranted: Bool
+    ) {
+        var updatedAlarmSettings = alarmSettings
+        updatedAlarmSettings.isEnabled = true
+        updatedAlarmSettings.mascotName = Self.normalizedKoalaName(koalaName)
+        updatedAlarmSettings.setWakeTime(from: wakeTime)
+        updatedAlarmSettings.sleepGoalHours = Double(Self.sleepGoalMinutes(bedtime: bedtime, wakeTime: wakeTime)) / 60
+
+        alarmSettings = updatedAlarmSettings
+        self.selectedSoundID = KoalaSeedData.soundscapes.contains { $0.id == selectedSoundID }
+            ? selectedSoundID
+            : KoalaSeedData.freeSoundscapeID
+        self.microphonePermissionGranted = microphonePermissionGranted
+        self.notificationPermissionGranted = notificationPermissionGranted
+        onboardingComplete = true
+        save()
+    }
+
     private func save() {
         let state = PersistedState(
             nights: nights,
             habits: habits,
             activeSession: activeSession,
             alarmSettings: alarmSettings,
-            selectedSoundID: selectedSoundID
+            selectedSoundID: selectedSoundID,
+            onboardingComplete: onboardingComplete,
+            microphonePermissionGranted: microphonePermissionGranted,
+            notificationPermissionGranted: notificationPermissionGranted
         )
         guard let data = try? JSONEncoder().encode(state) else { return }
         defaults.set(data, forKey: storageKey)
@@ -295,6 +383,35 @@ final class KoalaStore: ObservableObject {
             .0
     }
 
+    private static func resetHabitProgress(_ habit: RoutineHabit) -> RoutineHabit {
+        var reset = habit
+        reset.streak = 0
+        reset.checkIns = []
+        return reset
+    }
+
+    private static func normalizedHabitProgress(_ habit: RoutineHabit) -> RoutineHabit {
+        var normalized = habit
+        normalized.streak = normalized.consecutiveCheckInStreak()
+        return normalized
+    }
+
+    private static func normalizedKoalaName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Kobi" : String(trimmed.prefix(20))
+    }
+
+    private static func sleepGoalMinutes(bedtime: Date, wakeTime: Date, calendar: Calendar = .current) -> Int {
+        let bedtimeComponents = calendar.dateComponents([.hour, .minute], from: bedtime)
+        let wakeComponents = calendar.dateComponents([.hour, .minute], from: wakeTime)
+        let bedtimeMinutes = (bedtimeComponents.hour ?? 23) * 60 + (bedtimeComponents.minute ?? 30)
+        let wakeMinutes = (wakeComponents.hour ?? 7) * 60 + (wakeComponents.minute ?? 30)
+        let overnightMinutes = wakeMinutes > bedtimeMinutes
+            ? wakeMinutes - bedtimeMinutes
+            : wakeMinutes + (24 * 60) - bedtimeMinutes
+        return min(max(overnightMinutes, 5 * 60), 11 * 60)
+    }
+
     private static func withEstimatedPhasesIfNeeded(_ night: SleepNight) -> SleepNight {
         var migrated = night
         guard night.phaseSegments.isEmpty || (!night.audioSamples.isEmpty && night.sleepEpochs.isEmpty) else {
@@ -318,6 +435,18 @@ final class KoalaStore: ObservableObject {
         }
         return migrated
     }
+
+    private static let legacyDemoNightNotes: Set<String> = [
+        "Calm wind-down and an easy wake.",
+        "A little restless after late messages.",
+        "Busy day, took longer to settle.",
+        "Late dinner pushed bedtime back.",
+        "Best night this week.",
+        "Travel day, still kept the wake target.",
+        "Woke up once around 4 AM.",
+        "Good morning light helped.",
+        "Felt heavy after dinner."
+    ]
 }
 
 private struct PersistedState: Codable {
@@ -326,4 +455,50 @@ private struct PersistedState: Codable {
     var activeSession: ActiveSleepSession?
     var alarmSettings: AlarmSettings
     var selectedSoundID: String
+    var onboardingComplete: Bool
+    var microphonePermissionGranted: Bool
+    var notificationPermissionGranted: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case nights
+        case habits
+        case activeSession
+        case alarmSettings
+        case selectedSoundID
+        case onboardingComplete
+        case microphonePermissionGranted
+        case notificationPermissionGranted
+    }
+
+    init(
+        nights: [SleepNight],
+        habits: [RoutineHabit],
+        activeSession: ActiveSleepSession?,
+        alarmSettings: AlarmSettings,
+        selectedSoundID: String,
+        onboardingComplete: Bool,
+        microphonePermissionGranted: Bool,
+        notificationPermissionGranted: Bool
+    ) {
+        self.nights = nights
+        self.habits = habits
+        self.activeSession = activeSession
+        self.alarmSettings = alarmSettings
+        self.selectedSoundID = selectedSoundID
+        self.onboardingComplete = onboardingComplete
+        self.microphonePermissionGranted = microphonePermissionGranted
+        self.notificationPermissionGranted = notificationPermissionGranted
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        nights = try container.decode([SleepNight].self, forKey: .nights)
+        habits = try container.decode([RoutineHabit].self, forKey: .habits)
+        activeSession = try container.decodeIfPresent(ActiveSleepSession.self, forKey: .activeSession)
+        alarmSettings = try container.decode(AlarmSettings.self, forKey: .alarmSettings)
+        selectedSoundID = try container.decode(String.self, forKey: .selectedSoundID)
+        onboardingComplete = try container.decodeIfPresent(Bool.self, forKey: .onboardingComplete) ?? false
+        microphonePermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .microphonePermissionGranted) ?? false
+        notificationPermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .notificationPermissionGranted) ?? false
+    }
 }

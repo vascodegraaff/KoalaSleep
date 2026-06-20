@@ -1,0 +1,25 @@
+Koala Sleep bundled audio
+
+The following bundled sleep sounds are derived from Wikimedia Commons audio files.
+
+Rain on Leaves
+Source: "Rain on leaves (Gravity Sound)" by Gravity Sound
+URL: https://commons.wikimedia.org/wiki/File:Rain_on_leaves_(Gravity_Sound).wav
+License: Creative Commons Attribution 4.0
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+Night Forest
+Source: "Forest ambience (Gravity Sound)" by Gravity Sound
+URL: https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav
+License: Creative Commons Attribution 4.0
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+Ocean Waves
+Source: "Oceanwavescrushing.ogg" by Luftrum
+URL: https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg
+Original source: https://www.freesound.org/people/Luftrum/sounds/48412/
+License: Creative Commons Attribution 3.0 Unported
+License URL: https://creativecommons.org/licenses/by/3.0/
+
+Changes made for app use: converted from source format to M4A and loudness-normalized for
+consistent playback volume.

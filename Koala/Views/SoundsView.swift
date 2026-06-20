@@ -2,10 +2,12 @@ import SwiftUI
 
 struct SoundsView: View {
     @EnvironmentObject private var store: KoalaStore
-    @EnvironmentObject private var subscriptions: SubscriptionStore
+    @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @State private var timerMinutes = 45.0
-    @State private var isPlaying = false
-    @State private var paywallFeature: PremiumFeature?
+
+    private var isSelectedSoundPlaying: Bool {
+        sleepSoundPlayer.isPlaying && sleepSoundPlayer.currentSoundID == store.selectedSoundID
+    }
 
     var body: some View {
         NavigationStack {
@@ -14,7 +16,7 @@ struct SoundsView: View {
                     KoalaHeader(
                         eyebrow: "Sounds",
                         title: "Sleep sounds",
-                        subtitle: "Pick a quiet soundscape for the sleep timer. Audio assets can be dropped in behind these controls later.",
+                        subtitle: "Pick a quiet soundscape for the sleep timer. Koala generates these sounds on device.",
                         symbol: "speaker.wave.2.fill"
                     )
 
@@ -23,17 +25,15 @@ struct SoundsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionTitle("Library")
                         ForEach(KoalaSeedData.soundscapes) { soundscape in
-                            let isLocked = !subscriptions.hasPremium && !KoalaSeedData.freeSoundscapeIDs.contains(soundscape.id)
                             SoundscapeRow(
                                 soundscape: soundscape,
                                 isSelected: soundscape.id == store.selectedSoundID,
-                                isLocked: isLocked
+                                isLocked: false
                             ) {
-                                if isLocked {
-                                    paywallFeature = .fullSoundLibrary
-                                } else {
-                                    store.selectSound(soundscape)
-                                    timerMinutes = max(15, Double(soundscape.minutes))
+                                store.selectSound(soundscape)
+                                timerMinutes = max(15, Double(soundscape.minutes))
+                                if sleepSoundPlayer.isPlaying {
+                                    sleepSoundPlayer.play(soundscape, durationMinutes: timerMinutes)
                                 }
                             }
                         }
@@ -45,9 +45,6 @@ struct SoundsView: View {
             .background(KoalaTheme.background.ignoresSafeArea())
             .navigationTitle("Sounds")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $paywallFeature) { feature in
-                PaywallView(feature: feature)
-            }
         }
     }
 
@@ -86,15 +83,27 @@ struct SoundsView: View {
             }
 
             Button {
-                isPlaying.toggle()
+                if isSelectedSoundPlaying {
+                    sleepSoundPlayer.stop()
+                } else {
+                    sleepSoundPlayer.play(store.selectedSound, durationMinutes: timerMinutes)
+                }
             } label: {
-                Label(isPlaying ? "Pause timer" : "Start timer", systemImage: isPlaying ? "pause.fill" : "play.fill")
+                Label(isSelectedSoundPlaying ? "Pause timer" : "Start timer", systemImage: isSelectedSoundPlaying ? "pause.fill" : "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(isPlaying ? KoalaTheme.amber : KoalaTheme.teal)
+            .tint(isSelectedSoundPlaying ? KoalaTheme.amber : KoalaTheme.teal)
+            .disabled(store.selectedSoundID == KoalaSeedData.noSoundscapeID)
+
+            if let message = sleepSoundPlayer.errorMessage {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(KoalaTheme.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(18)
         .koalaPanel()

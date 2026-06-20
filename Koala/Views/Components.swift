@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Lightweight haptic helpers used for key tactile moments (start sleep, end-session swipe).
+@MainActor
 enum Haptics {
     static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
         let generator = UIImpactFeedbackGenerator(style: style)
@@ -259,57 +260,76 @@ struct EmptyStatePanel: View {
     }
 }
 
-struct PremiumLockedPanel: View {
-    let feature: PremiumFeature
+/// Pill "Done"/CTA button used in the redesigned editor sheets (glass + iris tint).
+struct KoalaSheetDoneButton: View {
+    var title: String = "Done"
     let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: feature.symbol)
-                    .font(.headline)
-                    .foregroundStyle(KoalaTheme.amber)
-                    .frame(width: 42, height: 42)
-                    .background(KoalaTheme.amber.opacity(0.14))
-                    .clipShape(Circle())
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 7) {
-                        Text(feature.title)
-                            .font(.headline)
-                            .foregroundStyle(KoalaTheme.primaryText)
-                        PremiumBadge()
-                    }
-                    Text(feature.subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(KoalaTheme.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-
-            Button(action: action) {
-                Label("Unlock Premium", systemImage: "lock.open.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(KoalaTheme.teal)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 10)
+                .koalaGlass(in: Capsule(), tint: KoalaTheme.iris, interactive: true)
         }
-        .padding(18)
-        .koalaPanel()
+        .buttonStyle(.plain)
     }
 }
 
-struct PremiumBadge: View {
+/// Stepper row styled for white cards: title/subtitle on the left, −/value/+ on the
+/// right with circular iris buttons. Replaces the system `Stepper` in koala sheets.
+struct KoalaStepperRow: View {
+    let title: String
+    var subtitle: String? = nil
+    let value: String
+    var canDecrement: Bool = true
+    var canIncrement: Bool = true
+    let onDecrement: () -> Void
+    let onIncrement: () -> Void
+
     var body: some View {
-        Text("Premium")
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(Color.black.opacity(0.8))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(KoalaTheme.amber)
-            .clipShape(Capsule())
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(KoalaTheme.ink)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 12) {
+                stepButton("minus", enabled: canDecrement, action: onDecrement)
+                Text(value)
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .frame(minWidth: 66)
+                    .multilineTextAlignment(.center)
+                stepButton("plus", enabled: canIncrement, action: onIncrement)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(enabled ? KoalaTheme.iris : KoalaTheme.inkMuted.opacity(0.4))
+                .frame(width: 38, height: 38)
+                .background((enabled ? KoalaTheme.iris : KoalaTheme.inkMuted).opacity(0.14), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 }

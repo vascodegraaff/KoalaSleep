@@ -6,9 +6,9 @@ Koala is a native SwiftUI iOS app scaffold for sleep tracking. It combines a koa
 
 Koala uses a simplified 3-tab structure:
 
-- Today: koala sleep quality and coach home, the primary start/open Sleep Mode action, tonight's plan, premium nudge, and Account access in the toolbar.
-- Sleep: sleep tracking, morning notes, manual logs, smart alarm controls, wind-down habits, guided plans, and sleep sound controls.
-- Insights: sleep analysis, duration trends, microphone/manual phase estimates, recent history, notes, quality charts, wake-up trends, and signal summaries.
+- Stats: sleep analysis, duration trends, microphone/manual phase estimates, recent history, notes, quality charts, wake-up trends, and signal summaries.
+- Home: koala sleep quality and coach home, the primary start/open Sleep Mode action, tonight's plan, sleep tracking, manual logs, smart alarm controls, wind-down habits, guided plans, and sleep sound controls.
+- Profile: local journey stats, challenge progress, settings, and privacy notes.
 
 ## Included
 
@@ -22,7 +22,7 @@ Koala uses a simplified 3-tab structure:
 - Smart wake time, wake-window slider, and wind-down notification scheduling.
 - Sleep sound library and timer UI.
 - Weekly duration, quality, and signal trend charts.
-- RevenueCat-backed premium entitlement, paywall, restore purchases, and premium gates.
+- Free/local v1: no account, backend, subscription SDK, paywall, restore purchases, or premium gates.
 
 ## Sleep phase analysis
 
@@ -57,21 +57,9 @@ All phase labels are consumer wellness estimates and are not clinical sleep-stag
 
 Sleep Mode is a full-screen, low-distraction night view that opens after Start sleep from Today or Sleep. It keeps the koala tucked-in visual prominent, shows the live elapsed session timer, surfaces whether microphone features are being sampled, and repeats that phase estimates use derived restlessness metrics without saving raw audio. Users can minimize Sleep Mode while tracking continues; ending sleep requires a hold action followed by confirmation so the existing save path can store the session and collected samples.
 
-## RevenueCat setup
-
-1. Create the Koala app in RevenueCat and copy the iOS public SDK key.
-2. Replace `REVENUECAT_API_KEY` in `Koala/Info.plist`.
-3. Create a RevenueCat entitlement named `premium`.
-4. Create monthly and annual subscription products in App Store Connect.
-5. Attach those products to the current RevenueCat offering as monthly/annual packages.
-6. Enable the In-App Purchase capability for the Xcode target before submitting to the App Store.
-
-Debug builds include an Account "Enable Debug Premium" button, reachable from the Today toolbar, so premium UI can be tested before live RevenueCat products are configured.
-
 ## Build
 
 ```sh
 xcodegen generate
-xcodebuild -resolvePackageDependencies -project KoalaSleepTracker.xcodeproj -scheme Koala
-xcodebuild -project KoalaSleepTracker.xcodeproj -scheme Koala -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
+xcodebuild -project KoalaSleep.xcodeproj -scheme Koala -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```

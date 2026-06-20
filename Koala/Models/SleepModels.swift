@@ -722,15 +722,44 @@ struct RoutineHabit: Identifiable, Codable, Equatable {
         checkIns.contains { calendar.isDate($0, inSameDayAs: date) }
     }
 
+    func consecutiveCheckInStreak(calendar: Calendar = .current) -> Int {
+        let days = Set(checkIns.map { calendar.startOfDay(for: $0) })
+        guard var cursor = days.max() else { return 0 }
+
+        var count = 0
+        while days.contains(cursor) {
+            count += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+            cursor = previous
+        }
+        return count
+    }
+
+    func longestCheckInStreak(calendar: Calendar = .current) -> Int {
+        let days = Set(checkIns.map { calendar.startOfDay(for: $0) }).sorted()
+        guard !days.isEmpty else { return 0 }
+
+        var best = 1
+        var run = 1
+        for index in 1..<days.count {
+            if let expected = calendar.date(byAdding: .day, value: 1, to: days[index - 1]), expected == days[index] {
+                run += 1
+            } else {
+                run = 1
+            }
+            best = max(best, run)
+        }
+        return best
+    }
+
     mutating func toggleToday(calendar: Calendar = .current) {
         let today = Date()
         if let existing = checkIns.firstIndex(where: { calendar.isDate($0, inSameDayAs: today) }) {
             checkIns.remove(at: existing)
-            streak = max(0, streak - 1)
         } else {
             checkIns.append(today)
-            streak += 1
         }
+        streak = consecutiveCheckInStreak(calendar: calendar)
     }
 }
 
@@ -840,37 +869,6 @@ struct SleepInsights: Equatable {
 }
 
 enum KoalaSeedData {
-    static var nights: [SleepNight] {
-        let calendar = Calendar.current
-        return (0..<9).compactMap { offset in
-            guard
-                let day = calendar.date(byAdding: .day, value: -offset, to: Date())
-            else {
-                return nil
-            }
-
-            let bedReferenceDay = bedtimeHours[offset] >= 18 ? calendar.date(byAdding: .day, value: -1, to: day) ?? day : day
-            guard
-                let bedtime = calendar.date(bySettingHour: bedtimeHours[offset], minute: bedtimeMinutes[offset], second: 0, of: bedReferenceDay),
-                let wake = calendar.date(bySettingHour: wakeHours[offset], minute: wakeMinutes[offset], second: 0, of: day)
-            else {
-                return nil
-            }
-
-            return SleepNight(
-                date: day,
-                bedtime: bedtime,
-                wakeTime: wake,
-                quality: quality[offset],
-                disturbances: disturbances[offset],
-                factors: factorSets[offset],
-                note: notes[offset],
-                source: offset % 3 == 0 ? .phone : .manual
-            )
-        }
-        .sorted { $0.date < $1.date }
-    }
-
     static var habits: [RoutineHabit] {
         [
             RoutineHabit(
@@ -878,32 +876,32 @@ enum KoalaSeedData {
                 detail: "Keep the alarm within a 30 minute window.",
                 symbol: "alarm.fill",
                 tintName: "sky",
-                streak: 5,
-                checkIns: recentCheckIns(count: 5)
+                streak: 0,
+                checkIns: []
             ),
             RoutineHabit(
                 title: "Screen-free wind-down",
                 detail: "Put bright screens away before bed.",
                 symbol: "moon.zzz.fill",
                 tintName: "lavender",
-                streak: 3,
-                checkIns: recentCheckIns(count: 3)
+                streak: 0,
+                checkIns: []
             ),
             RoutineHabit(
                 title: "Morning light",
                 detail: "Get outside or near a bright window.",
                 symbol: "sun.max.fill",
                 tintName: "amber",
-                streak: 6,
-                checkIns: recentCheckIns(count: 6)
+                streak: 0,
+                checkIns: []
             ),
             RoutineHabit(
                 title: "No late caffeine",
                 detail: "Stop caffeine after lunch.",
                 symbol: "cup.and.saucer.fill",
                 tintName: "moss",
-                streak: 4,
-                checkIns: recentCheckIns(count: 4)
+                streak: 0,
+                checkIns: []
             )
         ]
     }
@@ -927,46 +925,7 @@ enum KoalaSeedData {
     ]
 
     static let freeSoundscapeID = "rain"
-    static let freeSoundscapeIDs: Set<String> = [freeSoundscapeID, noSoundscapeID]
-
-    private static let bedtimeHours = [23, 22, 23, 0, 22, 23, 23, 22, 0]
-    private static let bedtimeMinutes = [18, 54, 36, 10, 48, 5, 42, 50, 4]
-    private static let wakeHours = [7, 6, 7, 7, 6, 7, 8, 6, 7]
-    private static let wakeMinutes = [12, 58, 26, 40, 52, 30, 2, 45, 38]
-    private static let quality = [84, 78, 72, 66, 88, 74, 69, 82, 63]
-    private static let disturbances = [1, 2, 3, 4, 0, 2, 3, 1, 5]
-    private static let factorSets: [[SleepFactor]] = [
-        [.sunlight, .exercise],
-        [.screenTime],
-        [.stress, .caffeine],
-        [.lateMeal, .screenTime],
-        [.sunlight],
-        [.travel],
-        [.stress],
-        [.exercise, .sunlight],
-        [.lateMeal, .alcohol]
-    ]
-    private static let notes = [
-        "Calm wind-down and an easy wake.",
-        "A little restless after late messages.",
-        "Busy day, took longer to settle.",
-        "Late dinner pushed bedtime back.",
-        "Best night this week.",
-        "Travel day, still kept the wake target.",
-        "Woke up once around 4 AM.",
-        "Good morning light helped.",
-        "Felt heavy after dinner."
-    ]
-
-    /// Notes carried by the demo/seed nights. Used by a one-time migration to purge
-    /// leftover demo data from installs created before demo data was removed, without
-    /// touching real tracked nights (which use "Tracked …" notes or the user's own text).
-    static let demoNoteSet = Set(notes)
-
-    private static func recentCheckIns(count: Int) -> [Date] {
-        let calendar = Calendar.current
-        return (0..<count).compactMap { calendar.date(byAdding: .day, value: -$0, to: Date()) }
-    }
+    static let freeSoundscapeIDs: Set<String> = Set(soundscapes.map(\.id))
 }
 
 extension TimeInterval {
