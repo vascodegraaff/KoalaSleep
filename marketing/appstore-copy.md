@@ -41,8 +41,8 @@ CALMER NIGHTS, ONE HABIT AT A TIME
 • Streaks, badges, and small wins — pressure-free
 
 PRIVATE BY DESIGN
-Your sleep stays on your device. During a tracked session the microphone is used only
-to estimate restlessness from loudness patterns — raw audio is never saved.
+Your sleep stays on your device. During a tracked session Koala saves local sleep audio
+for playback and estimates restlessness, snoring, and talking from sound patterns.
 
 Koala Sleep is a wellness app, not a medical device, and doesn't diagnose, treat, or
 prevent any condition.
