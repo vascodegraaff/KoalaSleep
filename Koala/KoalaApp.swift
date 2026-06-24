@@ -9,12 +9,21 @@ struct KoalaApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(store)
-                .environmentObject(audioRecorder)
-                .environmentObject(sleepSoundPlayer)
-                .environmentObject(reminders)
+            if let achievement = AppConfiguration.achievementSnapshot(in: store) {
+                AchievementUnlockView(
+                    achievement: achievement,
+                    onClose: {},
+                    onOpenChallenges: {}
+                )
                 .preferredColorScheme(.dark)
+            } else {
+                ContentView()
+                    .environmentObject(store)
+                    .environmentObject(audioRecorder)
+                    .environmentObject(sleepSoundPlayer)
+                    .environmentObject(reminders)
+                    .preferredColorScheme(.dark)
+            }
         }
     }
 }
@@ -50,4 +59,17 @@ enum AppConfiguration {
 
     /// Populate deterministic demo nights/habits so data-driven screens render full.
     static var seedDemo: Bool { isUITest && uiTestFlags.contains("-KOALA_SEED_DEMO") }
+
+    @MainActor
+    static func achievementSnapshot(in store: KoalaStore) -> Achievement? {
+        guard isUITest,
+              let flagIndex = uiTestFlags.firstIndex(of: "-KOALA_ACHIEVEMENT_SNAPSHOT"),
+              uiTestFlags.indices.contains(flagIndex + 1)
+        else {
+            return nil
+        }
+
+        let id = uiTestFlags[flagIndex + 1]
+        return Achievement.all(for: store).first { $0.id == id }
+    }
 }

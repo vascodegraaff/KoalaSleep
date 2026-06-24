@@ -53,7 +53,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         snap("screen/splash")
     }
 
-    /// The five onboarding steps.
+    /// The onboarding steps (meet → goal → schedule → blockers → permissions → sound → plan → ready).
     func testCaptureOnboarding() {
         addPermissionMonitor()
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_FORCE_ONBOARDING"])
@@ -63,9 +63,19 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         }
         snap("screen/onboarding-meet")
 
-        if tap("Continue"), waitFor("When do you sleep?", 8) {
+        if tap("Continue"), waitFor("What do you want help with?", 8) {
+            settle()
+            snap("screen/onboarding-goal")
+        }
+
+        if tap("Fall asleep faster"), tap("Continue"), waitFor("When do you sleep?", 8) {
             settle()
             snap("screen/onboarding-schedule")
+        }
+
+        if tap("Continue"), waitFor("What gets in the way?", 8) {
+            settle()
+            snap("screen/onboarding-blockers")
         }
 
         if tap("Continue"), waitFor("Notifications", 8) {
@@ -80,9 +90,13 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             if waitFor("Pick a sleep sound", 10) {
                 settle()
                 snap("screen/onboarding-sleepaid")
-                if tap("Continue"), waitFor("You're all set", 8) {
+                if tap("Continue"), waitFor("Building tonight's plan", 10) {
                     settle()
-                    snap("screen/onboarding-ready")
+                    snap("screen/onboarding-building")
+                    if waitFor("Tonight's plan is ready", 12) {
+                        settle()
+                        snap("screen/onboarding-ready")
+                    }
                 }
             }
         }
@@ -136,10 +150,14 @@ final class KoalaFlowSnapshotTests: XCTestCase {
                 settle()
                 snap("anim/alarm-window-expanded")   // smart wake on by default -> window visible
                 if tap("Smart wake alarm") { settle(); snap("anim/alarm-window-collapsed") }
-                _ = tap("Cancel"); settle(0.4)
+                _ = tap("Cancel")
+                _ = waitUntilGone("Bedtime & alarm", 4)
+                settle(0.4)
             }
-            if tap("Sleep sound"), waitFor("Cancel", 6) {
-                settle(); snap("sheet/sound-picker"); _ = tap("Cancel"); settle(0.4)
+            app.swipeUp(velocity: .slow)
+            settle(0.5)
+            if tap("Sleep sound"), waitFor("Rain on Leaves", 6) {
+                settle(); snap("sheet/sound-picker"); _ = tap("Cancel"); _ = waitUntilGone("Cancel", 4); settle(0.4)
             }
             // "Koala's name" sits below the fold — scroll it into view first.
             app.swipeUp(velocity: .slow); settle(0.5)
@@ -159,6 +177,24 @@ final class KoalaFlowSnapshotTests: XCTestCase {
 
         if tapTab("Stats"), waitFor("Stats", 8) { settle(); snap("screen/stats-empty") }
         if tapTab("Profile"), waitFor("Profile", 8) { settle(); snap("screen/account-empty") }
+    }
+
+    /// Achievement completion covers. These are event-driven in the live app, so the app
+    /// exposes a UI-test-only root hook to render a specific unlocked achievement.
+    func testCaptureAchievementUnlocks() {
+        launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO", "-KOALA_ACHIEVEMENT_SNAPSHOT", "streak-7"])
+        if waitFor("Streak unlocked", 8) {
+            settle()
+            snap("cover/achievement-streak")
+        }
+
+        app.terminate()
+
+        launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO", "-KOALA_ACHIEVEMENT_SNAPSHOT", "score-90"])
+        if waitFor("Challenge complete", 8) {
+            settle()
+            snap("cover/achievement-challenge")
+        }
     }
 
     // MARK: - Sleep Mode flow (shared)
@@ -241,6 +277,19 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     @discardableResult
     private func waitFor(_ value: String, _ timeout: TimeInterval = 8) -> Bool {
         anyMatch(value).waitForExistence(timeout: timeout)
+    }
+
+    @discardableResult
+    private func waitUntilGone(_ value: String, _ timeout: TimeInterval = 8) -> Bool {
+        let element = anyMatch(value)
+        guard element.exists else { return true }
+
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if !element.exists { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return !element.exists
     }
 
     @discardableResult

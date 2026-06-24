@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		051FC24F12E13762F68F344F /* AchievementUnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */; };
 		16FF7155667136DFFBC7C62F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420E72F612FB782FA1AA739D /* Components.swift */; };
 		1D674D0F9961ACD5D37618F4 /* KoalaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB2295FA5C0BC5136096830 /* KoalaApp.swift */; };
 		2810D01EFC399B0BCC021820 /* ReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64D7220D7AF248A14DC1CEA /* ReminderService.swift */; };
@@ -68,6 +69,7 @@
 		D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KoalaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */ = {isa = PBXFileReference; path = "rain-on-leaves.m4a"; sourceTree = "<group>"; };
 		E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepModels.swift; sourceTree = "<group>"; };
+		E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementUnlockView.swift; sourceTree = "<group>"; };
 		F64D7220D7AF248A14DC1CEA /* ReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderService.swift; sourceTree = "<group>"; };
 		F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		F8C5DD388F23C445DD4E2311 /* night-forest.m4a */ = {isa = PBXFileReference; path = "night-forest.m4a"; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				8EFB39CF0E8EB130141DEF7A /* AccountView.swift */,
+				E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */,
 				420E72F612FB782FA1AA739D /* Components.swift */,
 				1CB3CF97F4A2B8384C5E915A /* ContentView.swift */,
 				F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */,
@@ -280,6 +283,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				37425C82DE3FBE1F1C57D7DE /* AccountView.swift in Sources */,
+				051FC24F12E13762F68F344F /* AchievementUnlockView.swift in Sources */,
 				80D95FC68679098BD9949C4F /* AlarmPlayer.swift in Sources */,
 				16FF7155667136DFFBC7C62F /* Components.swift in Sources */,
 				D6883C7BD7D541D5F72D7C7E /* ContentView.swift in Sources */,

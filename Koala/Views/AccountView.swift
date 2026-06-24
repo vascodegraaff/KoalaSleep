@@ -187,17 +187,11 @@ struct AccountView: View {
 
     private var sleepSettingsCard: some View {
         ProfileSettingsCard(title: "Sleep & alarm") {
-            ProfileSettingRow(icon: "alarm.fill", tint: KoalaTheme.amber, title: "Wake time",
-                              value: store.alarmSettings.formattedWakeTime) { activeSheet = .alarm }
-            settingsDivider
-            ProfileSettingRow(icon: "moon.zzz.fill", tint: KoalaTheme.iris, title: "Sleep goal",
-                              value: TimeInterval(store.alarmSettings.sleepGoalHours * 3_600).koalaDurationLabel) { activeSheet = .alarm }
+            ProfileSettingRow(icon: store.alarmSettings.alarmSound.symbol, tint: store.alarmSettings.alarmSound.tint, title: "Alarm sound",
+                              value: store.alarmSettings.alarmSound.title) { activeSheet = .alarm }
             settingsDivider
             ProfileSettingRow(icon: store.selectedSound.symbol, tint: KoalaTheme.sky, title: "Sleep sound",
                               value: store.selectedSound.title) { activeSheet = .sound }
-            settingsDivider
-            ProfileToggleRow(icon: "sparkles", tint: KoalaTheme.teal, title: "Smart wake alarm",
-                             isOn: $store.alarmSettings.isEnabled)
         }
     }
 
@@ -327,6 +321,21 @@ struct ChallengesBoardView: View {
 
 // MARK: - Achievement model
 
+enum AchievementKind {
+    case challenge
+    case sleepStreak
+    case habitStreak
+
+    var isStreak: Bool {
+        switch self {
+        case .sleepStreak, .habitStreak:
+            true
+        case .challenge:
+            false
+        }
+    }
+}
+
 struct Achievement: Identifiable {
     let id: String
     let title: String
@@ -336,9 +345,13 @@ struct Achievement: Identifiable {
     /// Raw progress toward the goal (may exceed 1 — clamp before drawing).
     let progress: Double
     let valueLabel: String
+    var kind: AchievementKind = .challenge
+    var currentValue: Int = 0
+    var targetValue: Int = 1
 
     var isUnlocked: Bool { progress >= 1 }
     var ringProgress: CGFloat { CGFloat(min(1, max(0, progress))) }
+    var clampedCurrentValue: Int { min(max(currentValue, 0), max(targetValue, 1)) }
 }
 
 extension Achievement {
@@ -364,7 +377,9 @@ extension Achievement {
                 symbol: "moon.stars.fill",
                 tint: KoalaTheme.lightBar,
                 progress: Double(min(count, 1)),
-                valueLabel: count >= 1 ? "Unlocked" : "0 / 1"
+                valueLabel: count >= 1 ? "Unlocked" : "0 / 1",
+                currentValue: count,
+                targetValue: 1
             ),
             Achievement(
                 id: "score-90",
@@ -373,7 +388,9 @@ extension Achievement {
                 symbol: "star.fill",
                 tint: KoalaTheme.gold,
                 progress: Double(bestScore) / 90,
-                valueLabel: bestScore >= 90 ? "Unlocked" : "\(bestScore) / 90"
+                valueLabel: bestScore >= 90 ? "Unlocked" : "\(bestScore) / 90",
+                currentValue: bestScore,
+                targetValue: 90
             ),
             Achievement(
                 id: "streak-7",
@@ -382,7 +399,10 @@ extension Achievement {
                 symbol: "flame.fill",
                 tint: KoalaTheme.coral,
                 progress: Double(bestStreak) / 7,
-                valueLabel: bestStreak >= 7 ? "Unlocked" : "\(min(bestStreak, 7)) / 7"
+                valueLabel: bestStreak >= 7 ? "Unlocked" : "\(min(bestStreak, 7)) / 7",
+                kind: .sleepStreak,
+                currentValue: bestStreak,
+                targetValue: 7
             ),
             Achievement(
                 id: "deep-1h",
@@ -391,7 +411,9 @@ extension Achievement {
                 symbol: "moon.zzz.fill",
                 tint: KoalaTheme.deepBar,
                 progress: bestDeep / 3_600,
-                valueLabel: bestDeep >= 3_600 ? "Unlocked" : "\(bestDeep.koalaDurationLabel) / 1h"
+                valueLabel: bestDeep >= 3_600 ? "Unlocked" : "\(bestDeep.koalaDurationLabel) / 1h",
+                currentValue: Int(bestDeep / 60),
+                targetValue: 60
             ),
             Achievement(
                 id: "goal-5",
@@ -400,7 +422,9 @@ extension Achievement {
                 symbol: "target",
                 tint: KoalaTheme.goodGreen,
                 progress: Double(goalHits) / 5,
-                valueLabel: goalHits >= 5 ? "Unlocked" : "\(min(goalHits, 5)) / 5"
+                valueLabel: goalHits >= 5 ? "Unlocked" : "\(min(goalHits, 5)) / 5",
+                currentValue: goalHits,
+                targetValue: 5
             ),
             Achievement(
                 id: "restful",
@@ -409,7 +433,9 @@ extension Achievement {
                 symbol: "heart.fill",
                 tint: KoalaTheme.heart,
                 progress: restful ? 1 : 0,
-                valueLabel: restful ? "Unlocked" : "0 / 1"
+                valueLabel: restful ? "Unlocked" : "0 / 1",
+                currentValue: restful ? 1 : 0,
+                targetValue: 1
             ),
             Achievement(
                 id: "marathon",
@@ -418,7 +444,9 @@ extension Achievement {
                 symbol: "bed.double.fill",
                 tint: KoalaTheme.iris,
                 progress: longestSleep / (9 * 3_600),
-                valueLabel: longestSleep >= 9 * 3_600 ? "Unlocked" : "\(longestSleep.koalaDurationLabel) / 9h"
+                valueLabel: longestSleep >= 9 * 3_600 ? "Unlocked" : "\(longestSleep.koalaDurationLabel) / 9h",
+                currentValue: Int(longestSleep / 3_600),
+                targetValue: 9
             ),
             Achievement(
                 id: "habit-7",
@@ -427,7 +455,10 @@ extension Achievement {
                 symbol: "checklist",
                 tint: KoalaTheme.lavender,
                 progress: Double(bestHabitStreak) / 7,
-                valueLabel: bestHabitStreak >= 7 ? "Unlocked" : "\(min(bestHabitStreak, 7)) / 7"
+                valueLabel: bestHabitStreak >= 7 ? "Unlocked" : "\(min(bestHabitStreak, 7)) / 7",
+                kind: .habitStreak,
+                currentValue: bestHabitStreak,
+                targetValue: 7
             ),
             Achievement(
                 id: "nights-30",
@@ -436,7 +467,9 @@ extension Achievement {
                 symbol: "calendar",
                 tint: KoalaTheme.sky,
                 progress: Double(count) / 30,
-                valueLabel: count >= 30 ? "Unlocked" : "\(min(count, 30)) / 30"
+                valueLabel: count >= 30 ? "Unlocked" : "\(min(count, 30)) / 30",
+                currentValue: count,
+                targetValue: 30
             )
         ]
     }
@@ -445,7 +478,7 @@ extension Achievement {
     /// streak badge stays earned even after the current streak resets.
     private static func longestStreak(_ nights: [SleepNight]) -> Int {
         let calendar = Calendar.current
-        let days = Set(nights.map { calendar.startOfDay(for: $0.date) }).sorted()
+        let days = Set(nights.map { $0.sleepDay(calendar: calendar) }).sorted()
         guard !days.isEmpty else { return 0 }
 
         var best = 1
@@ -637,27 +670,6 @@ private struct ProfileSettingRow: View {
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
-    }
-}
-
-private struct ProfileToggleRow: View {
-    let icon: String
-    let tint: Color
-    let title: String
-    @Binding var isOn: Bool
-
-    var body: some View {
-        HStack(spacing: 14) {
-            SettingIconBox(icon: icon, tint: tint)
-            Text(title)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(KoalaTheme.ink)
-            Spacer(minLength: 8)
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .tint(KoalaTheme.goodGreen)
-        }
-        .padding(.vertical, 8)
     }
 }
 

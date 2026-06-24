@@ -8,9 +8,24 @@ struct ContentView: View {
     @State private var selectedTab: MainTab = .home
     @State private var completedForcedOnboardingThisLaunch = false
     @State private var showingSplash = !AppConfiguration.skipSplash
+    @State private var seenUnlockedAchievementIDs: Set<String> = []
+    @State private var pendingAchievementUnlocks: [Achievement] = []
+    @State private var activeAchievementUnlock: Achievement?
 
     private var shouldShowOnboarding: Bool {
         !completedForcedOnboardingThisLaunch && (!store.onboardingComplete || AppConfiguration.forceOnboarding)
+    }
+
+    private var unlockedAchievements: [Achievement] {
+        Achievement.all(for: store).filter(\.isUnlocked)
+    }
+
+    private var unlockedAchievementIDs: Set<String> {
+        Set(unlockedAchievements.map(\.id))
+    }
+
+    private var unlockedAchievementToken: String {
+        unlockedAchievements.map(\.id).joined(separator: "|")
     }
 
     var body: some View {
@@ -32,6 +47,16 @@ struct ContentView: View {
                     .transition(.opacity)
                     .zIndex(1)
             }
+        }
+        .fullScreenCover(item: $activeAchievementUnlock, onDismiss: presentNextAchievementUnlock) { achievement in
+            AchievementUnlockView(
+                achievement: achievement,
+                onClose: { finishAchievementUnlock(openChallenges: false) },
+                onOpenChallenges: { finishAchievementUnlock(openChallenges: true) }
+            )
+        }
+        .onAppear {
+            seedAchievementUnlockBaselineIfNeeded()
         }
         .task {
             guard !AppConfiguration.skipSplash else { return }
@@ -58,6 +83,41 @@ struct ContentView: View {
                 store.finalizeAbandonedSessionIfNeeded()
             }
         }
+        .onChange(of: unlockedAchievementToken) { _, _ in
+            queueNewAchievementUnlocks()
+        }
+    }
+
+    private func seedAchievementUnlockBaselineIfNeeded() {
+        guard seenUnlockedAchievementIDs.isEmpty,
+              pendingAchievementUnlocks.isEmpty,
+              activeAchievementUnlock == nil
+        else {
+            return
+        }
+
+        seenUnlockedAchievementIDs = unlockedAchievementIDs
+    }
+
+    private func queueNewAchievementUnlocks() {
+        let newUnlocks = unlockedAchievements.filter { !seenUnlockedAchievementIDs.contains($0.id) }
+        guard !newUnlocks.isEmpty else { return }
+
+        seenUnlockedAchievementIDs.formUnion(newUnlocks.map(\.id))
+        pendingAchievementUnlocks.append(contentsOf: newUnlocks)
+        presentNextAchievementUnlock()
+    }
+
+    private func presentNextAchievementUnlock() {
+        guard activeAchievementUnlock == nil, !pendingAchievementUnlocks.isEmpty else { return }
+        activeAchievementUnlock = pendingAchievementUnlocks.removeFirst()
+    }
+
+    private func finishAchievementUnlock(openChallenges: Bool) {
+        if openChallenges {
+            selectedTab = .profile
+        }
+        activeAchievementUnlock = nil
     }
 
     private var mainTabShell: some View {

@@ -10,6 +10,8 @@ struct OnboardingView: View {
 
     @State private var step: OnboardingStep = .meet
     @State private var koalaName = "Kobi"
+    @State private var selectedGoal: SleepHelpGoal?
+    @State private var selectedBlockers: Set<SleepBlocker> = []
     @State private var bedtime = Self.timeToday(hour: 23, minute: 30)
     @State private var wakeTime = Self.timeToday(hour: 7, minute: 30)
     @State private var selectedSoundID = KoalaSeedData.freeSoundscapeID
@@ -35,6 +37,8 @@ struct OnboardingView: View {
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
                     .padding(.bottom, 28)
+                    .opacity(step == .buildingPlan ? 0 : 1)
+                    .allowsHitTesting(step != .buildingPlan)
             }
         }
         .foregroundStyle(KoalaTheme.primaryText)
@@ -54,12 +58,18 @@ struct OnboardingView: View {
         switch step {
         case .meet:
             meetStep
+        case .goal:
+            goalStep
         case .schedule:
             scheduleStep
+        case .blockers:
+            blockersStep
         case .permissions:
             permissionsStep
         case .sleepAid:
             sleepAidStep
+        case .buildingPlan:
+            buildingPlanStep
         case .ready:
             readyStep
         }
@@ -97,6 +107,82 @@ struct OnboardingView: View {
                 Text("You can rename them later.")
                     .font(.subheadline)
                     .foregroundStyle(KoalaTheme.secondaryText)
+            }
+        }
+    }
+
+    private var goalStep: some View {
+        OnboardingStepLayout(
+            title: "What do you want help with?",
+            subtitle: "Koala will focus your first week around one goal."
+        ) {
+            VStack(spacing: 12) {
+                ForEach(SleepHelpGoal.allCases) { goal in
+                    Button {
+                        selectedGoal = goal
+                    } label: {
+                        OnboardingSelectionRow(
+                            symbol: goal.symbol,
+                            title: goal.label,
+                            detail: goal.detail,
+                            tint: goal.tint,
+                            isSelected: selectedGoal == goal
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var blockersStep: some View {
+        OnboardingStepLayout(
+            title: "What gets in the way?",
+            subtitle: "Pick anything that sounds familiar. Koala will suggest one wind-down step."
+        ) {
+            VStack(spacing: 12) {
+                ForEach(SleepBlocker.allCases) { blocker in
+                    Button {
+                        toggleBlocker(blocker)
+                    } label: {
+                        OnboardingSelectionRow(
+                            symbol: blockerSelectionSymbol(blocker),
+                            title: blocker.label,
+                            detail: nil,
+                            tint: KoalaTheme.lavender,
+                            isSelected: selectedBlockers.contains(blocker)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var buildingPlanStep: some View {
+        OnboardingStepLayout(
+            title: "Building tonight's plan",
+            subtitle: "\(displayName) is lining up bedtime, sound, and your first wind-down step."
+        ) {
+            VStack(spacing: 28) {
+                mascotImage(size: 190, sitting: true)
+
+                VStack(spacing: 14) {
+                    ProgressView()
+                        .tint(KoalaTheme.teal)
+                        .scaleEffect(1.15)
+
+                    Text("Personalizing for \(goalLabel)")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .onAppear {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(1_400))
+                    move(to: .ready)
+                }
             }
         }
     }
@@ -143,7 +229,7 @@ struct OnboardingView: View {
                 OnboardingPermissionCard(
                     symbol: "mic.fill",
                     title: "Microphone",
-                    detail: "Track sleep sounds",
+                    detail: "Record local sleep audio",
                     caption: "Needed for sleep mode",
                     tint: KoalaTheme.sky
                 )
@@ -216,10 +302,10 @@ struct OnboardingView: View {
 
     private var readyStep: some View {
         OnboardingStepLayout(
-            title: "You're all set",
-            subtitle: nil
+            title: "Tonight's plan is ready",
+            subtitle: readySubtitle
         ) {
-            mascotImage(size: 210)
+            mascotImage(size: 170, sitting: true)
 
             VStack(alignment: .leading, spacing: 16) {
                 Text("Tonight's plan")
@@ -227,13 +313,17 @@ struct OnboardingView: View {
                     .foregroundStyle(KoalaTheme.ink)
 
                 VStack(spacing: 10) {
+                    summaryRow("Focus", goalLabel)
                     summaryRow("Bedtime", timeText(bedtime))
                     summaryRow("Wake up", timeText(wakeTime))
                     summaryRow("Goal", sleepGoalText)
                     summaryRow("Sound", selectedSleepAidTitle)
+                    if let windDown = recommendedWindDownTitle {
+                        summaryRow("Wind-down", windDown)
+                    }
                 }
 
-                Text("\(displayName) will remind you at \(timeText(bedtime)) and help track your sleep tonight.")
+                Text(readyPlanMessage)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,8 +390,17 @@ struct OnboardingView: View {
             .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(isRequestingPermissions)
+        .disabled(isRequestingPermissions || isPrimaryButtonDisabled)
         .accessibilityLabel(step.ctaTitle)
+    }
+
+    private var isPrimaryButtonDisabled: Bool {
+        switch step {
+        case .goal:
+            selectedGoal == nil
+        default:
+            false
+        }
     }
 
     private var onboardingBackground: LinearGradient {
@@ -340,17 +439,77 @@ struct OnboardingView: View {
         Self.sleepAidOptions.first { $0.id == selectedSoundID }?.title ?? "Rain on Leaves"
     }
 
+    private var goalLabel: String {
+        selectedGoal?.label ?? "Better sleep"
+    }
+
+    private var readySubtitle: String? {
+        "\(displayName) built a plan to help you \(goalReadyPhrase)."
+    }
+
+    private var goalReadyPhrase: String {
+        switch selectedGoal {
+        case .fallAsleepFaster: "fall asleep faster"
+        case .wakeEasier: "wake up easier"
+        case .fixSchedule: "fix your schedule"
+        case .understandQuality: "understand your sleep"
+        case nil: "sleep better"
+        }
+    }
+
+    private var recommendedWindDownTitle: String? {
+        guard let blocker = selectedBlockers.first else { return nil }
+        return blocker.recommendedHabitTitle
+    }
+
+    private var readyPlanMessage: String {
+        let reminder = "\(displayName) will remind you at \(timeText(bedtime))."
+        if let windDown = recommendedWindDownTitle {
+            return "\(reminder) Start with \(windDown) before bed."
+        }
+        return "\(reminder) Open Home when you're ready to wind down."
+    }
+
+    private var builtSleepProfile: SleepProfile {
+        SleepProfile(primaryGoal: selectedGoal, blockers: Array(selectedBlockers))
+    }
+
+    private func toggleBlocker(_ blocker: SleepBlocker) {
+        if selectedBlockers.contains(blocker) {
+            selectedBlockers.remove(blocker)
+        } else {
+            selectedBlockers.insert(blocker)
+        }
+    }
+
+    private func blockerSelectionSymbol(_ blocker: SleepBlocker) -> String {
+        switch blocker {
+        case .phoneInBed: "iphone"
+        case .stress: "brain.head.profile"
+        case .lateCaffeine: "cup.and.saucer.fill"
+        case .inconsistentBedtime: "clock.badge.exclamationmark"
+        case .noise: "speaker.wave.2.fill"
+        case .wakingOften: "bed.double.fill"
+        }
+    }
+
     private func advance() async {
         switch step {
         case .meet:
             koalaName = displayName
+            move(to: .goal)
+        case .goal:
             move(to: .schedule)
         case .schedule:
+            move(to: .blockers)
+        case .blockers:
             move(to: .permissions)
         case .permissions:
             await requestPermissions()
             move(to: .sleepAid)
         case .sleepAid:
+            move(to: .buildingPlan)
+        case .buildingPlan:
             move(to: .ready)
         case .ready:
             store.completeOnboarding(
@@ -358,6 +517,7 @@ struct OnboardingView: View {
                 bedtime: bedtime,
                 wakeTime: wakeTime,
                 selectedSoundID: selectedSoundID,
+                sleepProfile: builtSleepProfile,
                 microphonePermissionGranted: microphonePermissionGranted,
                 notificationPermissionGranted: notificationPermissionGranted
             )
@@ -366,6 +526,13 @@ struct OnboardingView: View {
     }
 
     private func requestPermissions() async {
+        if AppConfiguration.isUITest {
+            microphonePermissionGranted = true
+            notificationPermissionGranted = true
+            store.updateOnboardingPermissions(microphone: true, notifications: true)
+            return
+        }
+
         isRequestingPermissions = true
         defer { isRequestingPermissions = false }
 
@@ -407,6 +574,8 @@ struct OnboardingView: View {
     private func seedFromStore() {
         guard !didSeedFromStore else { return }
         koalaName = store.alarmSettings.mascotName
+        selectedGoal = store.sleepProfile.primaryGoal
+        selectedBlockers = Set(store.sleepProfile.blockers)
         bedtime = Self.timeToday(from: store.alarmSettings.nextBedtimeDate)
         wakeTime = Self.timeToday(from: store.alarmSettings.wakeDate)
         selectedSoundID = store.selectedSoundID
@@ -427,8 +596,8 @@ struct OnboardingView: View {
         sleepSoundPlayer.play(soundscape, durationMinutes: nil)
     }
 
-    private func mascotImage(size: CGFloat) -> some View {
-        Image("KoalaCharacter")
+    private func mascotImage(size: CGFloat, sitting: Bool = false) -> some View {
+        Image(sitting ? "KoalaCharacterSitting" : "KoalaCharacter")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
@@ -500,9 +669,12 @@ struct OnboardingView: View {
 
 private enum OnboardingStep: Int, CaseIterable {
     case meet
+    case goal
     case schedule
+    case blockers
     case permissions
     case sleepAid
+    case buildingPlan
     case ready
 
     var ctaTitle: String {
@@ -780,6 +952,48 @@ private struct OnboardingStepLayout<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct OnboardingSelectionRow: View {
+    let symbol: String
+    let title: String
+    let detail: String?
+    let tint: Color
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.headline)
+                .foregroundStyle(tint)
+                .frame(width: 42, height: 42)
+                .background(tint.opacity(0.14), in: Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(KoalaTheme.ink)
+                if let detail {
+                    Text(detail)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                }
+            }
+
+            Spacer()
+
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(isSelected ? KoalaTheme.moss : KoalaTheme.inkMuted)
+        }
+        .padding(16)
+        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(isSelected ? KoalaTheme.teal.opacity(0.35) : Color.black.opacity(0.06), lineWidth: isSelected ? 2 : 1)
+        }
+        .shadow(color: Color.black.opacity(0.12), radius: 12, y: 7)
     }
 }
 
