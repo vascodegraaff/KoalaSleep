@@ -805,9 +805,9 @@ private struct AudioProfile {
 
     private static func adjustedRestlessness(_ sample: SleepAudioSample) -> Double {
         switch sample.eventKind {
-        case .soundSpike:
+        case .soundSpike, .likelyTalking:
             min(sample.restlessnessScore, 0.35)
-        case .steadyNoise:
+        case .steadyNoise, .likelySnoring:
             min(sample.restlessnessScore, 0.25)
         case .poorSignal:
             0
@@ -840,12 +840,14 @@ private struct AudioProfile {
     }
 
     private static func isSpike(_ sample: SleepAudioSample) -> Bool {
-        sample.eventKind == .soundSpike || sample.transientScore >= 0.68
+        sample.eventKind == .soundSpike || sample.eventKind == .likelyTalking || sample.transientScore >= 0.68
     }
 
     private static func isLikelyAwake(_ sample: SleepAudioSample) -> Bool {
         guard
             sample.eventKind != .soundSpike,
+            sample.eventKind != .likelySnoring,
+            sample.eventKind != .likelyTalking,
             sample.eventKind != .steadyNoise,
             sample.eventKind != .poorSignal,
             sample.sampleQuality >= 0.40
@@ -907,6 +909,141 @@ private enum AudioWakeSignal {
     case likelyAwake
 }
 
+enum SleepSoundEventAnalyzer {
+    static func events(
+        bedtime: Date,
+        wakeTime: Date,
+        audioSamples: [SleepAudioSample]
+    ) -> [SleepSoundEventSegment] {
+        let classified = audioSamples
+            .filter { $0.timestamp >= bedtime && $0.timestamp <= wakeTime && $0.sampleQuality >= 0.34 }
+            .sorted { $0.timestamp < $1.timestamp }
+            .compactMap { sample -> ClassifiedSoundSample? in
+                guard let classification = classify(sample) else { return nil }
+                return ClassifiedSoundSample(
+                    sample: sample,
+                    kind: classification.kind,
+                    confidence: classification.confidence
+                )
+            }
+
+        guard !classified.isEmpty else { return [] }
+
+        var clusters: [[ClassifiedSoundSample]] = []
+        for item in classified {
+            guard
+                var lastCluster = clusters.last,
+                let last = lastCluster.last,
+                last.kind == item.kind,
+                item.sample.timestamp.timeIntervalSince(last.sample.timestamp) <= 120
+            else {
+                clusters.append([item])
+                continue
+            }
+
+            lastCluster.append(item)
+            clusters[clusters.count - 1] = lastCluster
+        }
+
+        return clusters.compactMap { cluster in
+            guard let first = cluster.first, let last = cluster.last else { return nil }
+            let minimumSamples = first.kind == .snoring ? 2 : 1
+            guard cluster.count >= minimumSamples else { return nil }
+
+            let startPadding: TimeInterval = first.kind == .snoring ? 20 : 10
+            let endPadding: TimeInterval = first.kind == .snoring ? 35 : 25
+            let start = maxDate(bedtime, first.sample.timestamp.addingTimeInterval(-30 - startPadding))
+            let end = minDate(wakeTime, last.sample.timestamp.addingTimeInterval(endPadding))
+            guard end.timeIntervalSince(start) >= (first.kind == .snoring ? 45 : 20) else { return nil }
+
+            let confidence = cluster.map(\.confidence).reduce(0, +) / Double(cluster.count)
+            return SleepSoundEventSegment(
+                kind: first.kind,
+                startDate: start,
+                endDate: end,
+                confidence: confidence,
+                sampleCount: cluster.count
+            )
+        }
+    }
+
+    private static func classify(_ sample: SleepAudioSample) -> (kind: SleepSoundEventKind, confidence: Double)? {
+        guard sample.eventKind != .poorSignal, sample.sampleQuality >= 0.34 else { return nil }
+
+        let signalScore = normalized(sample.signalToNoiseRatio, floor: 5, ceiling: 18)
+        let variationScore = normalized(sample.loudnessVariation, floor: 1.4, ceiling: 7.5)
+        let transientScore = min(max(sample.transientScore, 0), 1)
+        let restlessnessScore = min(max(sample.restlessnessScore, 0), 1)
+
+        var snoreScore = signalScore * 0.32
+            + (1 - variationScore) * 0.22
+            + normalized(restlessnessScore, floor: 0.18, ceiling: 0.58) * 0.16
+            + sample.sampleQuality * 0.14
+            + (1 - transientScore) * 0.16
+        var talkScore = signalScore * 0.24
+            + variationScore * 0.28
+            + transientScore * 0.28
+            + restlessnessScore * 0.12
+            + sample.sampleQuality * 0.08
+
+        switch sample.eventKind {
+        case .likelySnoring:
+            snoreScore += 0.26
+            talkScore -= 0.10
+        case .likelyTalking:
+            talkScore += 0.24
+            snoreScore -= 0.10
+        case .steadyNoise:
+            snoreScore += 0.08
+            talkScore -= 0.18
+        case .soundSpike:
+            talkScore += 0.10
+            snoreScore -= 0.18
+        case .likelyAwake:
+            talkScore += 0.06
+            snoreScore -= 0.12
+        case .restlessMovement:
+            talkScore += 0.03
+            snoreScore -= 0.08
+        case .quiet, .poorSignal:
+            break
+        }
+
+        let boundedSnore = bounded(snoreScore, lower: 0, upper: 1)
+        let boundedTalk = bounded(talkScore, lower: 0, upper: 1)
+
+        if boundedSnore >= 0.60 && boundedSnore >= boundedTalk + 0.08 {
+            return (.snoring, boundedSnore)
+        }
+        if boundedTalk >= 0.62 && boundedTalk >= boundedSnore + 0.04 {
+            return (.talking, boundedTalk)
+        }
+        return nil
+    }
+
+    private static func normalized(_ value: Double, floor: Double, ceiling: Double) -> Double {
+        bounded((value - floor) / (ceiling - floor), lower: 0, upper: 1)
+    }
+
+    private static func bounded(_ value: Double, lower: Double, upper: Double) -> Double {
+        min(max(value.isFinite ? value : lower, lower), upper)
+    }
+
+    private static func minDate(_ lhs: Date, _ rhs: Date) -> Date {
+        lhs < rhs ? lhs : rhs
+    }
+
+    private static func maxDate(_ lhs: Date, _ rhs: Date) -> Date {
+        lhs > rhs ? lhs : rhs
+    }
+
+    private struct ClassifiedSoundSample {
+        var sample: SleepAudioSample
+        var kind: SleepSoundEventKind
+        var confidence: Double
+    }
+}
+
 private protocol SleepEpochClassifying {
     func epoch(from sample: SleepAudioSample, bedtime: Date, wakeTime: Date) -> SleepEpochEstimate?
 }
@@ -953,6 +1090,16 @@ private struct HeuristicSleepEpochClassifier: SleepEpochClassifying {
             unknown += 0.14
             rem -= 0.04
             deep -= 0.06
+        case .likelySnoring:
+            core += 0.08
+            unknown += 0.08
+            deep -= 0.04
+            rem -= 0.03
+        case .likelyTalking:
+            wake += 0.12
+            core += 0.08
+            unknown += 0.08
+            deep -= 0.08
         case .soundSpike:
             wake += 0.16
             unknown += 0.08
@@ -1021,6 +1168,16 @@ private struct HeuristicSleepEpochClassifier: SleepEpochClassifying {
             speechSeconds = 0
             snoreSeconds = bounded(sample.signalToNoiseRatio * 0.7, lower: 3, upper: 18)
             noiseSeconds = bounded((1 - quietScore) * 18, lower: 4, upper: 22)
+        case .likelySnoring:
+            movementSeconds = 0
+            speechSeconds = 0
+            snoreSeconds = bounded(sample.signalToNoiseRatio * 0.9, lower: 8, upper: 26)
+            noiseSeconds = bounded((1 - quietScore) * 12, lower: 2, upper: 18)
+        case .likelyTalking:
+            movementSeconds = bounded(sample.restlessnessScore * 8, lower: 0, upper: 12)
+            speechSeconds = bounded((sample.transientScore + sample.loudnessVariation / 8) * 12, lower: 6, upper: 24)
+            snoreSeconds = 0
+            noiseSeconds = bounded(sample.transientScore * 14, lower: 3, upper: 18)
         case .soundSpike:
             movementSeconds = bounded(sample.restlessnessScore * 10, lower: 0, upper: 12)
             speechSeconds = bounded(sample.transientScore * 12, lower: 2, upper: 16)
@@ -1066,6 +1223,12 @@ private struct HeuristicSleepEpochClassifier: SleepEpochClassifying {
         }
         if sample.eventKind == .steadyNoise {
             quiet -= 0.12
+        }
+        if sample.eventKind == .likelySnoring {
+            quiet -= 0.08
+        }
+        if sample.eventKind == .likelyTalking {
+            quiet -= 0.16
         }
         return bounded(quiet * sample.sampleQuality, lower: 0, upper: 1)
     }

@@ -202,7 +202,7 @@ private struct SleepDurationChart: View {
             SectionTitle("Duration", action: averageDurationLabel)
             Chart(nights) { night in
                 BarMark(
-                    x: .value("Night", night.date, unit: .day),
+                    x: .value("Night", night.sleepDay(), unit: .day),
                     y: .value("Hours", night.hours)
                 )
                 .foregroundStyle(KoalaTheme.teal.gradient)
@@ -247,14 +247,14 @@ private struct SleepQualityChart: View {
             SectionTitle("Quality and wake-ups", action: "\(Int(averageQuality.rounded())) avg")
             Chart(nights) { night in
                 LineMark(
-                    x: .value("Night", night.date, unit: .day),
+                    x: .value("Night", night.sleepDay(), unit: .day),
                     y: .value("Quality", night.quality)
                 )
                 .foregroundStyle(KoalaTheme.lavender)
                 .interpolationMethod(.catmullRom)
 
                 PointMark(
-                    x: .value("Night", night.date, unit: .day),
+                    x: .value("Night", night.sleepDay(), unit: .day),
                     y: .value("Quality", night.quality)
                 )
                 .foregroundStyle(KoalaTheme.lavender)
@@ -371,7 +371,7 @@ private struct SleepPhaseBreakdownPanel: View {
     private var sourceDetail: String {
         let sources = Set(segments.map(\.source))
         if sources == [.koalaAudioEstimate] {
-            return SleepPhaseSource.koalaAudioEstimate.detail + " Raw audio is not saved, and this is not a clinical sleep-stage measurement."
+            return SleepPhaseSource.koalaAudioEstimate.detail + " This is not a clinical sleep-stage measurement."
         }
         if sources == [.manualEstimate] {
             return SleepPhaseSource.manualEstimate.detail + " This is not a clinical sleep-stage measurement."
@@ -448,7 +448,7 @@ private struct SleepHistoryRow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(night.date.formatted(date: .abbreviated, time: .omitted))
+                    Text(night.sleepDay().formatted(date: .abbreviated, time: .omitted))
                         .font(.headline)
                         .foregroundStyle(KoalaTheme.primaryText)
                     Text(night.sleepWindow)

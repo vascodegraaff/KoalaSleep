@@ -15,7 +15,8 @@ Koala uses a simplified 3-tab structure:
 - Today dashboard with the dynamic koala quality card, average sleep, consistency, routine completion, tonight plan, and last-night summary.
 - Start a local sleep session from Today or Sleep, then continue in the full-screen Sleep Mode experience with elapsed time, microphone feature sampling state, selected sound, smart alarm details, and a deliberate end-and-save flow.
 - Manual night logging.
-- Privacy-preserving microphone feature samples for local sessions: timestamp, average power, peak power, rolling noise floor, signal-to-noise ratio, loudness variation, transient score, sample quality, restlessness score, and a coarse event label. Koala does not save raw audio.
+- Local sleep audio recording for playback, plus microphone feature samples for local sessions: timestamp, average power, peak power, rolling noise floor, signal-to-noise ratio, loudness variation, transient score, sample quality, restlessness score, and a coarse event label.
+- Snoring- and talking-like sound summaries estimated from local microphone features.
 - Audio-informed sleep phase estimates for local sessions, including awake, REM, light/core, and deep segments with source and conservative confidence metadata.
 - Manual sleep phase estimates for manual nights when microphone samples are not available.
 - Routine habits with streaks and check-ins.
@@ -26,7 +27,7 @@ Koala uses a simplified 3-tab structure:
 
 ## Sleep phase analysis
 
-Koala stores estimated phase segments on each `SleepNight`. Local phone sessions use `SleepAudioRecorder` to request microphone permission and process input locally during the session. The recorder aggregates roughly 30-second windows into privacy-preserving feature samples:
+Koala stores estimated phase segments on each `SleepNight`. Local phone sessions use `SleepAudioRecorder` to request microphone permission, save a compressed local `.m4a` sleep recording for playback, and process input locally during the session. The recorder aggregates roughly 30-second windows into feature samples:
 
 - `timestamp`
 - `averagePower` and `peakPower`, stored as decibel-style input levels
@@ -36,9 +37,9 @@ Koala stores estimated phase segments on each `SleepNight`. Local phone sessions
 - `transientScore`, used to separate isolated sound spikes from sustained activity
 - `sampleQuality`, reduced by clipping, unusually loud constant room noise, or likely dead input
 - `restlessnessScore`
-- `eventKind`, one of quiet, steady noise, sound spike, restless movement, likely awake, or poor signal
+- `eventKind`, one of quiet, steady noise, sound spike, likely snoring, likely talking, restless movement, likely awake, or poor signal
 
-Koala does not save raw audio files, clips, transcripts, or speech content. The stored samples are derived feature metrics only.
+Sleep audio files are stored locally in the app container and referenced from the saved `SleepNight` so the user can play the night back. Koala does not create transcripts or upload audio.
 
 `SleepPhaseAnalyzer` combines the sleep window, rest quality, wake-up count, and microphone feature samples:
 
@@ -55,7 +56,7 @@ All phase labels are consumer wellness estimates and are not clinical sleep-stag
 
 ## Sleep Mode UX
 
-Sleep Mode is a full-screen, low-distraction night view that opens after Start sleep from Today or Sleep. It keeps the koala tucked-in visual prominent, shows the live elapsed session timer, surfaces whether microphone features are being sampled, and repeats that phase estimates use derived restlessness metrics without saving raw audio. Users can minimize Sleep Mode while tracking continues; ending sleep requires a hold action followed by confirmation so the existing save path can store the session and collected samples.
+Sleep Mode is a full-screen, low-distraction night view that opens after Start sleep from Today or Sleep. It keeps the koala tucked-in visual prominent, shows the live elapsed session timer, and surfaces whether local audio recording and microphone feature sampling are active. Users can minimize Sleep Mode while tracking continues; ending sleep requires a hold action followed by confirmation so the existing save path can store the session, recording metadata, and collected samples.
 
 ## Build
 

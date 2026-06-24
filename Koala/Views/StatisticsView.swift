@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Single-night statistics screen. Pick any night from the week strip (which
@@ -11,6 +12,9 @@ struct StatisticsView: View {
     @State private var visibleMonth = Calendar.koalaWeek.startOfDay(for: Date())
     @State private var isCalendarExpanded = false
     @State private var didInitSelection = false
+    @State private var nightPendingDeletion: SleepNight?
+    @State private var selectedSoundEventID: SleepSoundEventSegment.ID?
+    @StateObject private var recordingPlayer = SleepRecordingPlayer()
 
     private var cal: Calendar { .koalaWeek }
     private var today: Date { cal.startOfDay(for: Date()) }
@@ -72,7 +76,7 @@ struct StatisticsView: View {
         .onAppear {
             guard !didInitSelection else { return }
             if let last = store.lastNight {
-                selectedDay = cal.startOfDay(for: last.date)
+                selectedDay = last.sleepDay(calendar: cal)
                 visibleMonth = selectedDay
             }
             didInitSelection = true
@@ -80,6 +84,18 @@ struct StatisticsView: View {
         .onChange(of: selectedDay) { _, _ in
             // One light tick per day change — covers both swipes and date-strip taps.
             Haptics.impact(.light)
+            selectedSoundEventID = nil
+            recordingPlayer.stop()
+        }
+        .alert(item: $nightPendingDeletion) { night in
+            Alert(
+                title: Text("Delete this night's data?"),
+                message: Text("This will remove the sleep score, stages, and notes for \(dayControlLabel(night.sleepDay(calendar: cal)))."),
+                primaryButton: .destructive(Text("Delete")) {
+                    deleteNight(night)
+                },
+                secondaryButton: .cancel()
+            )
         }
     }
 
@@ -263,7 +279,7 @@ struct StatisticsView: View {
     /// Days the pager can swipe through: from the earliest tracked night (or ~6 weeks
     /// back, whichever is earlier) up to today, always including the selected day.
     private var dayWindow: [Date] {
-        let earliest = store.nights.map { cal.startOfDay(for: $0.date) }.min()
+        let earliest = store.nights.map { $0.sleepDay(calendar: cal) }.min()
         let defaultBack = cal.date(byAdding: .day, value: -42, to: today) ?? today
         var start = min(earliest ?? defaultBack, defaultBack)
         start = min(start, selectedDay)
@@ -291,8 +307,10 @@ struct StatisticsView: View {
                 heroCard(night)
                 sleepPatternCard(night)
                 statGrid(night)
+                sleepSoundsCard(night)
                 stagesCard(night)
                 insightCard(night)
+                deleteNightButton(night)
             }
         } else {
             emptyDayCard(for: day)
@@ -403,6 +421,266 @@ struct StatisticsView: View {
         .shadow(color: .black.opacity(0.16), radius: 12, y: 6)
     }
 
+    // MARK: - Snoring / talking
+
+    private func sleepSoundsCard(_ night: SleepNight) -> some View {
+        let events = night.soundEvents.sorted { $0.startDate < $1.startDate }
+        let selectedEvent = selectedSoundEvent(in: events)
+
+        return HomeCard(padding: 20) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    cardTitle("Snoring & talking")
+                    Spacer()
+                    if !events.isEmpty {
+                        Text(soundCountLabel(events.count))
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                    }
+                }
+
+                if let recording = night.audioRecording {
+                    fullRecordingPlaybackRow(night: night, recording: recording, events: events)
+
+                    if !events.isEmpty {
+                        soundEventList(night: night, recording: recording, events: events)
+                    }
+                } else if let selectedEvent {
+                    soundPlaybackPanel(night: night, recording: nil, event: selectedEvent, events: events)
+                    if events.count > 1 {
+                        soundEventList(night: night, recording: nil, events: events)
+                    }
+                } else {
+                    soundEmptyRow(
+                        symbol: "mic.slash.fill",
+                        title: "No audio playback",
+                        detail: "This night was saved before local audio recording was enabled."
+                    )
+                }
+            }
+        }
+    }
+
+    private func soundPlaybackPanel(
+        night: SleepNight,
+        recording: SleepAudioRecording?,
+        event: SleepSoundEventSegment,
+        events: [SleepSoundEventSegment]
+    ) -> some View {
+        let isPlaying = recording.map {
+            recordingPlayer.playingID == $0.id && recordingPlayer.playingEventID == event.id
+        } ?? false
+
+        return soundAudioRow(
+            isPlaying: isPlaying,
+            tint: event.kind.tint,
+            duration: event.duration,
+            waveform: {
+                SleepSoundWaveformStrip(night: night, event: event, events: events, barTint: .white, drawsBackground: false, showsEventHighlights: false)
+            },
+            action: {
+                guard let recording else { return }
+                toggleSoundEvent(recording, event)
+            }
+        )
+        .accessibilityLabel(isPlaying ? "Pause event audio" : "Play event audio")
+    }
+
+    private func soundEventList(
+        night: SleepNight,
+        recording: SleepAudioRecording?,
+        events: [SleepSoundEventSegment]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if events.count > 1 {
+                Text("Detected periods")
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .padding(.top, 2)
+            }
+
+            ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+                soundEventRow(
+                    night: night,
+                    recording: recording,
+                    event,
+                    events: events,
+                    isSelected: event.id == selectedSoundEvent(in: events)?.id
+                )
+
+                if index < events.count - 1 {
+                    Divider()
+                        .overlay(KoalaTheme.cardTrack)
+                        .padding(.leading, 58)
+                }
+            }
+        }
+    }
+
+    private func soundEventRow(
+        night: SleepNight,
+        recording: SleepAudioRecording?,
+        _ event: SleepSoundEventSegment,
+        events: [SleepSoundEventSegment],
+        isSelected: Bool
+    ) -> some View {
+        let isPlaying = recording.map {
+            recordingPlayer.playingID == $0.id && recordingPlayer.playingEventID == event.id
+        } ?? false
+
+        return soundAudioRow(
+            isPlaying: isPlaying,
+            tint: event.kind.tint,
+            duration: event.duration,
+            waveform: {
+                SleepSoundWaveformStrip(night: night, event: event, events: events, barTint: .white, drawsBackground: false, showsEventHighlights: false)
+            },
+            action: {
+                guard let recording else {
+                    selectedSoundEventID = event.id
+                    return
+                }
+                toggleSoundEvent(recording, event)
+            }
+        )
+        .padding(.horizontal, isSelected ? 8 : 0)
+        .padding(.vertical, isSelected ? 6 : 0)
+        .background(isSelected ? event.kind.tint.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityLabel("\(soundEventTitle(event, in: events, style: .selected)), \(event.duration.koalaDurationLabel)")
+    }
+
+    private func fullRecordingPlaybackRow(
+        night: SleepNight,
+        recording: SleepAudioRecording,
+        events: [SleepSoundEventSegment]
+    ) -> some View {
+        let isPlaying = recordingPlayer.playingID == recording.id && recordingPlayer.playingEventID == nil
+
+        return soundAudioRow(
+            isPlaying: isPlaying,
+            tint: KoalaTheme.sky,
+            duration: recording.duration,
+            waveform: {
+                SleepSoundWaveformStrip(night: night, event: nil, events: events, barTint: .white, drawsBackground: false, showsEventHighlights: false)
+            },
+            action: {
+                recordingPlayer.toggle(recording)
+            }
+        )
+        .accessibilityLabel(isPlaying ? "Pause full recording" : "Play full recording")
+    }
+
+    private func soundAudioRow<Waveform: View>(
+        isPlaying: Bool,
+        tint: Color,
+        duration: TimeInterval,
+        @ViewBuilder waveform: () -> Waveform,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(.white)
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 17, weight: .heavy))
+                        .foregroundStyle(tint)
+                        .offset(x: isPlaying ? 0 : 1)
+                }
+                .frame(width: 44, height: 44)
+
+                waveform()
+                    .frame(height: 34)
+                    .frame(maxWidth: .infinity)
+
+                Text(duration.koalaDurationLabel)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .frame(minWidth: 36, alignment: .trailing)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                LinearGradient(
+                    colors: [tint, tint.opacity(0.88)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                ),
+                in: Capsule()
+            )
+            .shadow(color: tint.opacity(0.22), radius: 10, y: 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func selectedSoundEvent(in events: [SleepSoundEventSegment]) -> SleepSoundEventSegment? {
+        if let selectedSoundEventID,
+           let event = events.first(where: { $0.id == selectedSoundEventID }) {
+            return event
+        }
+        return events.first
+    }
+
+    private func toggleSoundEvent(_ recording: SleepAudioRecording, _ event: SleepSoundEventSegment) {
+        Haptics.impact(.light)
+        selectedSoundEventID = event.id
+        recordingPlayer.toggle(recording, event: event)
+    }
+
+    private func soundEmptyRow(symbol: String, title: String, detail: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(KoalaTheme.inkMuted)
+                .frame(width: 38, height: 38)
+                .background(KoalaTheme.cardTrack, in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text(detail)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func soundCountLabel(_ count: Int) -> String {
+        count == 1 ? "1 event" : "\(count) events"
+    }
+
+    private enum SoundEventTitleStyle {
+        case selected
+        case row
+    }
+
+    private func soundEventTitle(
+        _ event: SleepSoundEventSegment,
+        in events: [SleepSoundEventSegment],
+        style: SoundEventTitleStyle
+    ) -> String {
+        let sameKind = events.filter { $0.kind == event.kind }
+        guard sameKind.count > 1,
+              let index = sameKind.firstIndex(where: { $0.id == event.id })
+        else {
+            return event.kind.label
+        }
+
+        switch style {
+        case .selected:
+            return "\(event.kind.label) \(index + 1) of \(sameKind.count)"
+        case .row:
+            return "\(event.kind.label) \(index + 1)"
+        }
+    }
+
     // MARK: - Sleep stages
 
     @ViewBuilder
@@ -490,6 +768,19 @@ struct StatisticsView: View {
         }
     }
 
+    private func deleteNightButton(_ night: SleepNight) -> some View {
+        Button(role: .destructive) {
+            nightPendingDeletion = night
+        } label: {
+            Text("Delete this night's data")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(KoalaTheme.coral.opacity(0.92))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 2)
+        .accessibilityLabel("Delete this night's data")
+    }
+
     private func cardTitle(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 18, weight: .heavy, design: .rounded))
@@ -521,7 +812,20 @@ struct StatisticsView: View {
     // MARK: - Derived values
 
     private func night(on day: Date) -> SleepNight? {
-        store.nights.first { cal.isDate($0.date, inSameDayAs: day) }
+        store.nights.first { cal.isDate($0.sleepDay(calendar: cal), inSameDayAs: day) }
+    }
+
+    private func deleteNight(_ night: SleepNight) {
+        Haptics.impact(.medium)
+
+        withAnimation(.snappy(duration: 0.28)) {
+            store.deleteNight(id: night.id)
+            if store.nights.isEmpty {
+                selectedDay = today
+                visibleMonth = today
+                isCalendarExpanded = false
+            }
+        }
     }
 
     /// Total time actually asleep = time in bed minus awake time (falls back to the
@@ -784,3 +1088,311 @@ private struct StageBar: View {
     }
 }
 
+private struct SleepSoundWaveformStrip: View {
+    let night: SleepNight
+    let event: SleepSoundEventSegment?
+    let events: [SleepSoundEventSegment]
+    var barTint: Color?
+    var drawsBackground = true
+    var showsEventHighlights = true
+
+    var body: some View {
+        Canvas { context, size in
+            let centerY = size.height / 2
+            let (windowStart, windowEnd) = waveformWindow
+            let total = max(windowEnd.timeIntervalSince(windowStart), 1)
+
+            if showsEventHighlights {
+                for soundEvent in events where soundEvent.endDate >= windowStart && soundEvent.startDate <= windowEnd {
+                    let startProgress = bounded(soundEvent.startDate.timeIntervalSince(windowStart) / total, lower: 0, upper: 1)
+                    let eventWidth = size.width * CGFloat(soundEvent.duration / total)
+                    let x = size.width * CGFloat(startProgress)
+                    let rect = CGRect(
+                        x: x,
+                        y: 6,
+                        width: min(max(12, eventWidth), max(0, size.width - x)),
+                        height: max(0, size.height - 12)
+                    )
+                    context.fill(
+                        Path(roundedRect: rect, cornerRadius: 12),
+                        with: .color(soundEvent.kind.tint.opacity(soundEvent.id == event?.id ? 0.18 : 0.10))
+                    )
+                }
+            }
+
+            var dotted = Path()
+            dotted.move(to: CGPoint(x: 0, y: centerY))
+            dotted.addLine(to: CGPoint(x: size.width, y: centerY))
+            context.stroke(
+                dotted,
+                with: .color((barTint ?? KoalaTheme.inkMuted).opacity(barTint == nil ? 0.24 : 0.34)),
+                style: StrokeStyle(lineWidth: barTint == nil ? 2 : 1.6, lineCap: .round, dash: [1, 6])
+            )
+
+            let samples = night.audioSamples.filter { $0.timestamp >= windowStart && $0.timestamp <= windowEnd }
+            let barCount = max(barTint == nil ? 24 : 32, Int(size.width / (barTint == nil ? 7 : 5)))
+            let sampleBuckets = binnedSampleStrengths(
+                samples,
+                count: barCount,
+                windowStart: windowStart,
+                total: total
+            )
+            let realStrengths = sampleBuckets.compactMap { $0 }
+            let realMin = realStrengths.min() ?? 0
+            let realMax = realStrengths.max() ?? 0
+            let realSpread = realMax - realMin
+            let useSamples = realStrengths.count >= min(8, max(1, barCount / 3)) && realSpread > 0.05
+            let step = size.width / CGFloat(max(barCount - 1, 1))
+            let lineWidth = barTint == nil ? min(4, max(2.25, step * 0.34)) : min(3.2, max(1.9, step * 0.42))
+
+            for index in 0..<barCount {
+                let progress = Double(index) / Double(max(barCount - 1, 1))
+                let date = windowStart.addingTimeInterval(total * progress)
+                let fallback = fallbackStrength(index: index, progress: progress, date: date)
+                let strength: Double
+                if useSamples, let realStrength = sampleBuckets[index] {
+                    strength = normalizedRealStrength(realStrength, lower: realMin, upper: realMax)
+                } else if useSamples {
+                    strength = fallback * 0.62
+                } else {
+                    strength = fallback
+                }
+
+                let height = min(size.height - 10, max(8, CGFloat(strength) * (size.height - 8)))
+                let x = CGFloat(index) * step
+                var bar = Path()
+                bar.move(to: CGPoint(x: x, y: centerY - height / 2))
+                bar.addLine(to: CGPoint(x: x, y: centerY + height / 2))
+                context.stroke(
+                    bar,
+                    with: .color((barTint ?? tint(for: date)).opacity(barTint == nil ? opacity(for: date) : 0.82)),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                )
+            }
+        }
+        .background {
+            if drawsBackground {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(KoalaTheme.cardTrack.opacity(0.46))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var waveformWindow: (start: Date, end: Date) {
+        if let event {
+            return (
+                maxDate(night.bedtime, event.startDate.addingTimeInterval(-90)),
+                minDate(night.wakeTime, event.endDate.addingTimeInterval(90))
+            )
+        }
+        return (night.bedtime, night.wakeTime)
+    }
+
+    private func binnedSampleStrengths(
+        _ samples: [SleepAudioSample],
+        count: Int,
+        windowStart: Date,
+        total: TimeInterval
+    ) -> [Double?] {
+        guard count > 0 else { return [] }
+
+        var buckets = Array<Double?>(repeating: nil, count: count)
+        for sample in samples {
+            let progress = bounded(sample.timestamp.timeIntervalSince(windowStart) / total, lower: 0, upper: 1)
+            let index = min(count - 1, max(0, Int((Double(count - 1) * progress).rounded())))
+            let strength = sampleStrength(sample)
+            buckets[index] = max(buckets[index] ?? 0, strength)
+        }
+        return buckets
+    }
+
+    private func sampleStrength(_ sample: SleepAudioSample) -> Double {
+        let signalScore = normalized(sample.signalToNoiseRatio, floor: 3, ceiling: 22)
+        let peakScore = normalized(sample.peakPower - sample.noiseFloorPower, floor: 4, ceiling: 26)
+        let averageScore = normalized(sample.averagePower - sample.noiseFloorPower, floor: 3, ceiling: 22)
+        let variationScore = normalized(sample.loudnessVariation, floor: 0.8, ceiling: 8)
+        let transientScore = bounded(sample.transientScore, lower: 0, upper: 1)
+        let restlessScore = bounded(sample.restlessnessScore, lower: 0, upper: 1)
+
+        return bounded(
+            signalScore * 0.22
+                + peakScore * 0.22
+                + averageScore * 0.13
+                + variationScore * 0.18
+                + transientScore * 0.17
+                + restlessScore * 0.08,
+            lower: 0.05,
+            upper: 1
+        )
+    }
+
+    private func normalizedRealStrength(_ strength: Double, lower: Double, upper: Double) -> Double {
+        let spread = max(upper - lower, 0.01)
+        return bounded(0.16 + ((strength - lower) / spread) * 0.78, lower: 0.10, upper: 0.94)
+    }
+
+    private func fallbackStrength(index: Int, progress: Double, date: Date) -> Double {
+        let activity = activityBase(at: date)
+        let cadence = abs(sin(Double(index) * 0.91 + progress * .pi)) * 0.36
+        let jitter = abs(sin(Double(index) * 2.17 + 0.35)) * 0.22
+        let taper = event.map { eventEnvelope($0, at: date) } ?? 1
+
+        return bounded(activity * (0.62 + cadence + jitter) * taper, lower: 0.09, upper: 0.94)
+    }
+
+    private func activityBase(at date: Date) -> Double {
+        if let event {
+            return contains(date, in: event) ? 0.42 + event.confidence * 0.38 : 0.15
+        }
+
+        if let soundEvent = events.first(where: { contains(date, in: $0) }) {
+            return 0.34 + soundEvent.confidence * 0.36
+        }
+
+        return 0.26
+    }
+
+    private func eventEnvelope(_ event: SleepSoundEventSegment, at date: Date) -> Double {
+        guard contains(date, in: event) else { return 0.55 }
+
+        let progress = bounded(date.timeIntervalSince(event.startDate) / max(event.duration, 1), lower: 0, upper: 1)
+        return 0.68 + sin(progress * .pi) * 0.32
+    }
+
+    private func tint(for date: Date) -> Color {
+        if let event, contains(date, in: event) {
+            return event.kind.tint
+        }
+
+        if let soundEvent = events.first(where: { contains(date, in: $0) }) {
+            return soundEvent.kind.tint
+        }
+
+        return KoalaTheme.inkSub
+    }
+
+    private func opacity(for date: Date) -> Double {
+        if let event {
+            return contains(date, in: event) ? 0.84 : 0.38
+        }
+        return events.contains(where: { contains(date, in: $0) }) ? 0.78 : 0.46
+    }
+
+    private func contains(_ date: Date, in event: SleepSoundEventSegment) -> Bool {
+        date >= event.startDate && date <= event.endDate
+    }
+
+    private func normalized(_ value: Double, floor: Double, ceiling: Double) -> Double {
+        bounded((value - floor) / (ceiling - floor), lower: 0, upper: 1)
+    }
+
+    private func bounded(_ value: Double, lower: Double, upper: Double) -> Double {
+        min(max(value.isFinite ? value : lower, lower), upper)
+    }
+
+    private func minDate(_ lhs: Date, _ rhs: Date) -> Date {
+        lhs < rhs ? lhs : rhs
+    }
+
+    private func maxDate(_ lhs: Date, _ rhs: Date) -> Date {
+        lhs > rhs ? lhs : rhs
+    }
+}
+
+@MainActor
+private final class SleepRecordingPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    @Published private(set) var playingID: SleepAudioRecording.ID?
+    @Published private(set) var playingEventID: SleepSoundEventSegment.ID?
+    @Published var errorMessage: String?
+
+    private var player: AVAudioPlayer?
+    private var stopTask: Task<Void, Never>?
+
+    func toggle(_ recording: SleepAudioRecording) {
+        if playingID == recording.id {
+            stop()
+        } else {
+            play(recording)
+        }
+    }
+
+    func toggle(_ recording: SleepAudioRecording, event: SleepSoundEventSegment) {
+        if playingID == recording.id, playingEventID == event.id {
+            stop()
+        } else {
+            play(recording, event: event)
+        }
+    }
+
+    func play(_ recording: SleepAudioRecording) {
+        play(recording, event: nil)
+    }
+
+    func play(_ recording: SleepAudioRecording, event: SleepSoundEventSegment?) {
+        stop()
+        errorMessage = nil
+
+        guard let url = SleepAudioRecordingStore.url(for: recording),
+              FileManager.default.fileExists(atPath: url.path)
+        else {
+            errorMessage = "Recording file not found."
+            return
+        }
+
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = self
+            player.prepareToPlay()
+            if let event {
+                player.currentTime = max(0, min(player.duration, event.startDate.timeIntervalSince(recording.startedAt)))
+            }
+            guard player.play() else {
+                errorMessage = "Recording could not be played."
+                return
+            }
+            self.player = player
+            playingID = recording.id
+            playingEventID = event?.id
+            if let event {
+                scheduleStop(after: min(event.duration + 1.0, max(1, player.duration - player.currentTime)))
+            }
+        } catch {
+            errorMessage = "Recording could not be played."
+        }
+    }
+
+    func stop() {
+        stopTask?.cancel()
+        stopTask = nil
+        player?.stop()
+        player = nil
+        playingID = nil
+        playingEventID = nil
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            self.player = nil
+            self.playingID = nil
+            self.playingEventID = nil
+            self.stopTask?.cancel()
+            self.stopTask = nil
+        }
+    }
+
+    private func scheduleStop(after seconds: TimeInterval) {
+        stopTask = Task { [weak self] in
+            let nanoseconds = UInt64(max(0.2, seconds) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.stop()
+            }
+        }
+    }
+}

@@ -1,6 +1,30 @@
 import AVFoundation
 import Foundation
 
+enum SleepAudioRecordingStore {
+    private static let directoryName = "SleepRecordings"
+
+    static func recordingsDirectory() throws -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let directory = base.appendingPathComponent(directoryName, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    static func makeRecordingURL(id: UUID = UUID()) throws -> URL {
+        try recordingsDirectory().appendingPathComponent("sleep-audio-\(id.uuidString).m4a")
+    }
+
+    static func url(for recording: SleepAudioRecording) -> URL? {
+        try? recordingsDirectory().appendingPathComponent(recording.fileName)
+    }
+
+    static func delete(_ recording: SleepAudioRecording) {
+        guard let url = url(for: recording) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
 enum SleepAudioRecorderState: Equatable {
     case idle
     case requestingPermission
@@ -23,11 +47,11 @@ enum SleepAudioRecorderState: Equatable {
     var detail: String {
         switch self {
         case .idle:
-            return "Koala can sample local microphone features during a sleep session."
+            return "Koala can record local sleep audio and sample microphone features during a sleep session."
         case .requestingPermission:
             return "Waiting for microphone permission."
         case .recording:
-            return "Sampling local sound features for restlessness and signal quality. Raw audio is not saved."
+            return "Recording local sleep audio and sampling sound features for restlessness, snoring, and talking."
         case .denied:
             return "Microphone permission was denied, so phases will use the sleep window only."
         case .unavailable(let message), .failed(let message):
@@ -40,12 +64,12 @@ enum SleepAudioRecorderState: Equatable {
 final class SleepAudioRecorder: ObservableObject {
     @Published private(set) var state: SleepAudioRecorderState = .idle
     @Published private(set) var samples: [SleepAudioSample] = []
-    /// Live, throttled microphone level (0...1) for the DEBUG overlay so you can confirm
+    /// Live, throttled microphone level (0...1) so the session UI can confirm
     /// the mic is actually capturing sound in real time, well before the first 30s sample.
-    /// Scaled relative to an adaptive noise floor so sound above the room's ambient level
-    /// is clearly visible regardless of absolute input gain. DEBUG builds only.
+    /// Scaled relative to an adaptive noise floor so sound above the room's ambient
+    /// level is clearly visible regardless of absolute input gain.
     @Published private(set) var liveLevel: Double = 0
-    /// Rolling history of `liveLevel` for the DEBUG live audio chart (newest last).
+    /// Rolling history of `liveLevel` for live audio charts (newest last).
     @Published private(set) var levelHistory: [Double] = []
 
     /// Adaptive ambient floor (dBFS) the live level is measured against.
@@ -55,6 +79,10 @@ final class SleepAudioRecorder: ObservableObject {
     private let levelDynamicRangeDb = 24.0
 
     private var engine: AVAudioEngine?
+    private var audioFileRecorder: AVAudioRecorder?
+    private var recordingURL: URL?
+    private var recordingStartedAt: Date?
+    private var latestRecording: SleepAudioRecording?
     private var isTapInstalled = false
     private let sampleInterval: TimeInterval = 30
 
@@ -74,6 +102,8 @@ final class SleepAudioRecorder: ObservableObject {
         liveLevel = 0
         levelHistory = []
         noiseFloorDb = -55
+        latestRecording = nil
+        stopAudioFileRecording(deleteFile: true)
         stopEngine()
 
         #if targetEnvironment(simulator)
@@ -90,13 +120,20 @@ final class SleepAudioRecorder: ObservableObject {
         // survives interruptions, route changes, and media-services resets, then build it.
         isInSession = true
         registerSessionObservers()
+        startAudioFileRecording()
         buildAndStartEngine()
         #endif
     }
 
     @discardableResult
     func stop() -> [SleepAudioSample] {
+        stopCapture().samples
+    }
+
+    @discardableResult
+    func stopCapture() -> SleepAudioCapture {
         let collectedSamples = samples
+        let recording = stopAudioFileRecording() ?? latestRecording
         isInSession = false
         removeSessionObservers()
         stopEngine()
@@ -105,7 +142,7 @@ final class SleepAudioRecorder: ObservableObject {
         if state == .recording || state == .requestingPermission {
             state = .idle
         }
-        return collectedSamples
+        return SleepAudioCapture(samples: collectedSamples, recording: recording)
     }
 
     /// Configures the audio session and (re)builds the engine + tap. Used both for the
@@ -183,7 +220,9 @@ final class SleepAudioRecorder: ObservableObject {
         }
 
         let aboveFloor = db - noiseFloorDb
-        let level = min(max(aboveFloor / levelDynamicRangeDb, 0), 1)
+        let rawLevel = min(max(aboveFloor / levelDynamicRangeDb, 0), 1)
+        let smoothing = rawLevel > liveLevel ? 0.28 : 0.12
+        let level = liveLevel + (rawLevel - liveLevel) * smoothing
         liveLevel = level
         levelHistory.append(level)
         if levelHistory.count > levelHistoryCapacity {
@@ -200,6 +239,84 @@ final class SleepAudioRecorder: ObservableObject {
         engine = nil
 
         deactivateAudioSession()
+    }
+
+    private func startAudioFileRecording() {
+        #if !targetEnvironment(simulator)
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
+            try session.setActive(true)
+            let url = try SleepAudioRecordingStore.makeRecordingURL()
+            let settings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 16_000,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 24_000,
+                AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
+            ]
+            let recorder = try AVAudioRecorder(url: url, settings: settings)
+            recorder.prepareToRecord()
+            guard recorder.record() else {
+                try? FileManager.default.removeItem(at: url)
+                return
+            }
+            audioFileRecorder = recorder
+            recordingURL = url
+            recordingStartedAt = Date()
+        } catch {
+            latestRecording = nil
+        }
+        #endif
+    }
+
+    @discardableResult
+    private func stopAudioFileRecording(deleteFile: Bool = false) -> SleepAudioRecording? {
+        guard let recorder = audioFileRecorder else {
+            if deleteFile, let recordingURL {
+                try? FileManager.default.removeItem(at: recordingURL)
+            }
+            audioFileRecorder = nil
+            recordingURL = nil
+            recordingStartedAt = nil
+            return nil
+        }
+
+        let endedAt = Date()
+        recorder.stop()
+        audioFileRecorder = nil
+
+        guard let url = recordingURL else {
+            recordingStartedAt = nil
+            return nil
+        }
+        recordingURL = nil
+
+        if deleteFile {
+            try? FileManager.default.removeItem(at: url)
+            recordingStartedAt = nil
+            return nil
+        }
+
+        let startedAt = recordingStartedAt ?? endedAt
+        recordingStartedAt = nil
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let fileSize = attributes?[.size] as? Int64 ?? 0
+        guard fileSize > 0 else {
+            try? FileManager.default.removeItem(at: url)
+            latestRecording = nil
+            return nil
+        }
+
+        let recording = SleepAudioRecording(
+            fileName: url.lastPathComponent,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            duration: endedAt.timeIntervalSince(startedAt),
+            fileSizeBytes: fileSize
+        )
+        latestRecording = recording
+        return recording
     }
 
     private func deactivateAudioSession() {
@@ -338,19 +455,15 @@ final class SleepAudioRecorder: ObservableObject {
         recordSample: @escaping (SleepAudioSample) -> Void,
         reportLevel: @escaping (Double) -> Void
     ) -> AVAudioNodeTapBlock {
-        // Throttle live-level reporting (~10 Hz) so we don't flood the main actor; the
+        // Throttle live-level reporting so we don't flood the main actor; the
         // 30s feature samples still come from the aggregator.
-        let throttle = LevelReportThrottle(minimumInterval: 0.1)
+        let throttle = LevelReportThrottle(minimumInterval: 0.18)
         return { buffer, _ in
             guard let frameMetrics = frameMetrics(from: buffer) else { return }
             let now = Date()
-            #if DEBUG
-            // Live level/chart is a DEBUG-only overlay — skip the ~10 Hz main-actor
-            // updates entirely in release so overnight sessions don't pay for it.
             if throttle.shouldReport(at: now) {
                 reportLevel(frameMetrics.averagePower) // raw dBFS; scaled adaptively on the main actor
             }
-            #endif
             if let sample = aggregator.append(frameMetrics, timestamp: now) {
                 recordSample(sample)
             }
@@ -608,6 +721,23 @@ private final class AudioFeatureWindowAggregator {
     ) -> SleepAudioEventKind {
         if sampleQuality < 0.3 {
             return .poorSignal
+        }
+        if
+            loudFrameRatio >= 0.16,
+            signalToNoiseRatio >= 7,
+            loudnessVariation <= 3.3,
+            transientScore < 0.46,
+            noiseFloorPower < -38
+        {
+            return .likelySnoring
+        }
+        if
+            loudFrameRatio >= 0.07,
+            signalToNoiseRatio >= 8,
+            loudnessVariation >= 3.1,
+            transientScore >= 0.38
+        {
+            return .likelyTalking
         }
         if transientScore >= 0.68 && loudFrameRatio < 0.08 {
             return .soundSpike

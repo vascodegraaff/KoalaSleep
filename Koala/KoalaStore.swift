@@ -9,6 +9,7 @@ final class KoalaStore: ObservableObject {
     @Published private(set) var onboardingComplete: Bool
     @Published private(set) var microphonePermissionGranted: Bool
     @Published private(set) var notificationPermissionGranted: Bool
+    @Published private(set) var sleepProfile: SleepProfile
     @Published var alarmSettings: AlarmSettings {
         didSet { save() }
     }
@@ -22,7 +23,7 @@ final class KoalaStore: ObservableObject {
             let data = defaults.data(forKey: storageKey),
             let state = try? JSONDecoder().decode(PersistedState.self, from: data)
         {
-            let migratedNights = state.nights.map(Self.withEstimatedPhasesIfNeeded)
+            let migratedNights = state.nights.map(Self.normalizedNight)
             let realNights = migratedNights.filter { !Self.legacyDemoNightNotes.contains($0.note) }
             let removedLegacyDemoNights = realNights.count != migratedNights.count
             let loadedHabits = removedLegacyDemoNights
@@ -37,6 +38,7 @@ final class KoalaStore: ObservableObject {
             onboardingComplete = state.onboardingComplete
             microphonePermissionGranted = state.microphonePermissionGranted
             notificationPermissionGranted = state.notificationPermissionGranted
+            sleepProfile = state.sleepProfile
             if realNights != state.nights || loadedHabits != state.habits {
                 save()
             }
@@ -51,6 +53,7 @@ final class KoalaStore: ObservableObject {
             onboardingComplete = false
             microphonePermissionGranted = false
             notificationPermissionGranted = false
+            sleepProfile = SleepProfile()
             save()
         }
 
@@ -79,8 +82,8 @@ final class KoalaStore: ObservableObject {
 
     /// Deterministic sample history for screenshots: ten recent nights with a spread of
     /// quality scores so every data-driven surface (score bands, trends, stages, streaks,
-    /// challenges) renders fully populated. Dates are anchored to launch day so labels like
-    /// "Last night" and the week strip read naturally.
+    /// challenges) renders fully populated. Dates are anchored to the morning wake day so
+    /// labels like "Today" and the week strip read naturally.
     private func seedDemoData() {
         let calendar = Calendar.current
         // (quality, disturbances, factors, note) per night, newest first.
@@ -117,22 +120,22 @@ final class KoalaStore: ObservableObject {
     }
 
     var lastNight: SleepNight? {
-        nights.sorted { $0.date > $1.date }.first
+        nights.max(by: Self.isOlder)
     }
 
     var recentNights: [SleepNight] {
-        Array(nights.sorted { $0.date < $1.date }.suffix(7))
+        Array(nights.sorted(by: Self.isOlder).suffix(7))
     }
 
-    /// Nights ordered newest-first, used by the Home header to page back through history.
+    /// Nights ordered newest-first for surfaces that summarize recent sleep history.
     var nightsNewestFirst: [SleepNight] {
-        nights.sorted { $0.date > $1.date }
+        nights.sorted(by: Self.isNewer)
     }
 
     /// Consecutive calendar days (ending at the most recent logged night) that have a night.
     var nightStreak: Int {
         let calendar = Calendar.current
-        let loggedDays = Set(nights.map { calendar.startOfDay(for: $0.date) })
+        let loggedDays = Set(nights.map { $0.sleepDay(calendar: calendar) })
         guard let latest = loggedDays.max() else { return 0 }
 
         var streak = 0
@@ -185,7 +188,14 @@ final class KoalaStore: ObservableObject {
         save()
     }
 
-    func finishSleep(quality: Int, disturbances: Int, factors: Set<SleepFactor>, note: String, audioSamples: [SleepAudioSample] = []) {
+    func finishSleep(
+        quality: Int,
+        disturbances: Int,
+        factors: Set<SleepFactor>,
+        note: String,
+        audioSamples: [SleepAudioSample] = [],
+        audioRecording: SleepAudioRecording? = nil
+    ) {
         guard let activeSession else { return }
         let now = Date()
         let phaseSource: SleepPhaseSource = audioSamples.isEmpty ? .sleepWindowEstimate : .koalaAudioEstimate
@@ -197,8 +207,13 @@ final class KoalaStore: ObservableObject {
             audioSamples: audioSamples,
             source: phaseSource
         )
+        let soundEvents = SleepSoundEventAnalyzer.events(
+            bedtime: activeSession.startDate,
+            wakeTime: now,
+            audioSamples: audioSamples
+        )
         let night = SleepNight(
-            date: now,
+            date: Self.sleepDay(for: now),
             bedtime: activeSession.startDate,
             wakeTime: now,
             quality: quality,
@@ -208,7 +223,9 @@ final class KoalaStore: ObservableObject {
             source: .phone,
             phaseSegments: analysis.phaseSegments,
             sleepEpochs: analysis.epochs,
-            audioSamples: audioSamples
+            audioSamples: audioSamples,
+            soundEvents: soundEvents,
+            audioRecording: audioRecording
         )
         nights.append(night)
         self.activeSession = nil
@@ -254,7 +271,7 @@ final class KoalaStore: ObservableObject {
             source: .sleepWindowEstimate
         )
         let night = SleepNight(
-            date: wakeTime,
+            date: Self.sleepDay(for: wakeTime),
             bedtime: session.startDate,
             wakeTime: wakeTime,
             quality: quality,
@@ -273,8 +290,29 @@ final class KoalaStore: ObservableObject {
     /// Updates the most recently saved night's quality — used by the morning summary's
     /// rating slider after the session has already been saved on Stop.
     func updateLatestNightQuality(_ quality: Int) {
-        guard let latestIndex = nights.indices.max(by: { nights[$0].date < nights[$1].date }) else { return }
+        guard let latestIndex = nights.indices.max(by: { Self.isOlder(nights[$0], nights[$1]) }) else { return }
         nights[latestIndex].quality = min(max(quality, 1), 100)
+        save()
+    }
+
+    func deleteNight(id: SleepNight.ID) {
+        guard let index = nights.firstIndex(where: { $0.id == id }) else { return }
+        if let recording = nights[index].audioRecording {
+            SleepAudioRecordingStore.delete(recording)
+        }
+        nights.remove(at: index)
+        save()
+    }
+
+    func deleteSoundEvent(nightID: SleepNight.ID, eventID: SleepSoundEventSegment.ID) {
+        guard
+            let nightIndex = nights.firstIndex(where: { $0.id == nightID }),
+            let eventIndex = nights[nightIndex].soundEvents.firstIndex(where: { $0.id == eventID })
+        else {
+            return
+        }
+
+        nights[nightIndex].soundEvents.remove(at: eventIndex)
         save()
     }
 
@@ -288,7 +326,7 @@ final class KoalaStore: ObservableObject {
             source: .manualEstimate
         )
         let night = SleepNight(
-            date: adjustedWakeTime,
+            date: Self.sleepDay(for: adjustedWakeTime),
             bedtime: bedtime,
             wakeTime: adjustedWakeTime,
             quality: quality,
@@ -328,6 +366,7 @@ final class KoalaStore: ObservableObject {
         bedtime: Date,
         wakeTime: Date,
         selectedSoundID: String,
+        sleepProfile: SleepProfile,
         microphonePermissionGranted: Bool,
         notificationPermissionGranted: Bool
     ) {
@@ -341,10 +380,22 @@ final class KoalaStore: ObservableObject {
         self.selectedSoundID = KoalaSeedData.soundscapes.contains { $0.id == selectedSoundID }
             ? selectedSoundID
             : KoalaSeedData.freeSoundscapeID
+        self.sleepProfile = sleepProfile
         self.microphonePermissionGranted = microphonePermissionGranted
         self.notificationPermissionGranted = notificationPermissionGranted
+        habits = Self.habitsPrioritizingRecommended(sleepProfile.recommendedHabitTitle, in: habits)
         onboardingComplete = true
         save()
+    }
+
+    private static func habitsPrioritizingRecommended(_ title: String?, in habits: [RoutineHabit]) -> [RoutineHabit] {
+        guard let title, let index = habits.firstIndex(where: { $0.title == title }), index > 0 else {
+            return habits
+        }
+        var reordered = habits
+        let recommended = reordered.remove(at: index)
+        reordered.insert(recommended, at: 0)
+        return reordered
     }
 
     private func save() {
@@ -356,10 +407,28 @@ final class KoalaStore: ObservableObject {
             selectedSoundID: selectedSoundID,
             onboardingComplete: onboardingComplete,
             microphonePermissionGranted: microphonePermissionGranted,
-            notificationPermissionGranted: notificationPermissionGranted
+            notificationPermissionGranted: notificationPermissionGranted,
+            sleepProfile: sleepProfile
         )
         guard let data = try? JSONEncoder().encode(state) else { return }
         defaults.set(data, forKey: storageKey)
+    }
+
+    private static func sleepDay(for wakeTime: Date, calendar: Calendar = .current) -> Date {
+        calendar.startOfDay(for: wakeTime)
+    }
+
+    private static func isOlder(_ lhs: SleepNight, _ rhs: SleepNight) -> Bool {
+        let lhsDay = lhs.sleepDay()
+        let rhsDay = rhs.sleepDay()
+        if lhsDay != rhsDay {
+            return lhsDay < rhsDay
+        }
+        return lhs.wakeTime < rhs.wakeTime
+    }
+
+    private static func isNewer(_ lhs: SleepNight, _ rhs: SleepNight) -> Bool {
+        isOlder(rhs, lhs)
     }
 
     private static func averageDriftMinutes(_ values: [Int]) -> Int {
@@ -394,6 +463,10 @@ final class KoalaStore: ObservableObject {
         var normalized = habit
         normalized.streak = normalized.consecutiveCheckInStreak()
         return normalized
+    }
+
+    private static func normalizedNight(_ night: SleepNight) -> SleepNight {
+        withSoundEventsIfNeeded(withEstimatedPhasesIfNeeded(night)).withDateNormalizedToSleepDay()
     }
 
     private static func normalizedKoalaName(_ name: String) -> String {
@@ -436,6 +509,20 @@ final class KoalaStore: ObservableObject {
         return migrated
     }
 
+    private static func withSoundEventsIfNeeded(_ night: SleepNight) -> SleepNight {
+        guard night.soundEvents.isEmpty, !night.audioSamples.isEmpty else {
+            return night
+        }
+
+        var migrated = night
+        migrated.soundEvents = SleepSoundEventAnalyzer.events(
+            bedtime: night.bedtime,
+            wakeTime: night.wakeTime,
+            audioSamples: night.audioSamples
+        )
+        return migrated
+    }
+
     private static let legacyDemoNightNotes: Set<String> = [
         "Calm wind-down and an easy wake.",
         "A little restless after late messages.",
@@ -458,6 +545,7 @@ private struct PersistedState: Codable {
     var onboardingComplete: Bool
     var microphonePermissionGranted: Bool
     var notificationPermissionGranted: Bool
+    var sleepProfile: SleepProfile
 
     enum CodingKeys: String, CodingKey {
         case nights
@@ -468,6 +556,7 @@ private struct PersistedState: Codable {
         case onboardingComplete
         case microphonePermissionGranted
         case notificationPermissionGranted
+        case sleepProfile
     }
 
     init(
@@ -478,7 +567,8 @@ private struct PersistedState: Codable {
         selectedSoundID: String,
         onboardingComplete: Bool,
         microphonePermissionGranted: Bool,
-        notificationPermissionGranted: Bool
+        notificationPermissionGranted: Bool,
+        sleepProfile: SleepProfile
     ) {
         self.nights = nights
         self.habits = habits
@@ -488,6 +578,7 @@ private struct PersistedState: Codable {
         self.onboardingComplete = onboardingComplete
         self.microphonePermissionGranted = microphonePermissionGranted
         self.notificationPermissionGranted = notificationPermissionGranted
+        self.sleepProfile = sleepProfile
     }
 
     init(from decoder: Decoder) throws {
@@ -500,5 +591,6 @@ private struct PersistedState: Codable {
         onboardingComplete = try container.decodeIfPresent(Bool.self, forKey: .onboardingComplete) ?? false
         microphonePermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .microphonePermissionGranted) ?? false
         notificationPermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .notificationPermissionGranted) ?? false
+        sleepProfile = try container.decodeIfPresent(SleepProfile.self, forKey: .sleepProfile) ?? SleepProfile()
     }
 }

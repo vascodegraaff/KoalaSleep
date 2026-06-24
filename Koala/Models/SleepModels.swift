@@ -98,7 +98,7 @@ enum SleepPhaseSource: String, Codable, Identifiable {
 
     var detail: String {
         switch self {
-        case .koalaAudioEstimate: "Estimated from the sleep window plus local microphone feature metrics. Raw audio is not saved, and stage labels are not clinical measurements."
+        case .koalaAudioEstimate: "Estimated from the sleep window plus local microphone metrics. Sleep recordings are saved locally for playback when tracking is enabled, and stage labels are not clinical measurements."
         case .sleepWindowEstimate: "Estimated from the recorded sleep window, rest score, and wake-ups because microphone feature samples were not available."
         case .manualEstimate: "Estimated from a manual sleep window, rest score, and wake-ups without microphone feature samples."
         }
@@ -129,6 +129,8 @@ enum SleepAudioEventKind: String, Codable, Identifiable {
     case quiet
     case steadyNoise
     case soundSpike
+    case likelySnoring
+    case likelyTalking
     case restlessMovement
     case likelyAwake
     case poorSignal
@@ -140,11 +142,205 @@ enum SleepAudioEventKind: String, Codable, Identifiable {
         case .quiet: "Quiet"
         case .steadyNoise: "Steady noise"
         case .soundSpike: "Sound spike"
+        case .likelySnoring: "Likely snoring"
+        case .likelyTalking: "Likely talking"
         case .restlessMovement: "Restless"
         case .likelyAwake: "Likely awake"
         case .poorSignal: "Poor signal"
         }
     }
+}
+
+enum SleepSoundEventKind: String, CaseIterable, Codable, Identifiable {
+    case snoring
+    case talking
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .snoring: "Snoring"
+        case .talking: "Talking"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .snoring: "Snore"
+        case .talking: "Talk"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .snoring: "waveform"
+        case .talking: "quote.bubble.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .snoring: KoalaTheme.amber
+        case .talking: KoalaTheme.lavender
+        }
+    }
+}
+
+struct SleepSoundEventSegment: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var kind: SleepSoundEventKind
+    var startDate: Date
+    var endDate: Date
+    var confidence: Double
+    var sampleCount: Int
+
+    var duration: TimeInterval {
+        max(0, endDate.timeIntervalSince(startDate))
+    }
+
+    var confidenceLabel: String {
+        switch confidence {
+        case 0.70...1.0: "Stronger estimate"
+        case 0.52..<0.70: "Moderate estimate"
+        default: "Limited estimate"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case kind
+        case startDate
+        case endDate
+        case confidence
+        case sampleCount
+    }
+
+    init(
+        id: UUID = UUID(),
+        kind: SleepSoundEventKind,
+        startDate: Date,
+        endDate: Date,
+        confidence: Double,
+        sampleCount: Int
+    ) {
+        self.id = id
+        self.kind = kind
+        self.startDate = startDate
+        self.endDate = endDate
+        self.confidence = min(max(confidence.isFinite ? confidence : 0, 0), 1)
+        self.sampleCount = max(0, sampleCount)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
+            kind: try container.decode(SleepSoundEventKind.self, forKey: .kind),
+            startDate: try container.decode(Date.self, forKey: .startDate),
+            endDate: try container.decode(Date.self, forKey: .endDate),
+            confidence: try container.decodeIfPresent(Double.self, forKey: .confidence) ?? 0.4,
+            sampleCount: try container.decodeIfPresent(Int.self, forKey: .sampleCount) ?? 0
+        )
+    }
+}
+
+struct SleepSoundSummary: Equatable {
+    var snoringDuration: TimeInterval = 0
+    var talkingDuration: TimeInterval = 0
+    var snoringCount = 0
+    var talkingCount = 0
+    var averageConfidence: Double = 0
+
+    init(events: [SleepSoundEventSegment]) {
+        guard !events.isEmpty else { return }
+
+        var confidenceTotal = 0.0
+        for event in events {
+            confidenceTotal += event.confidence
+            switch event.kind {
+            case .snoring:
+                snoringDuration += event.duration
+                snoringCount += 1
+            case .talking:
+                talkingDuration += event.duration
+                talkingCount += 1
+            }
+        }
+        averageConfidence = confidenceTotal / Double(events.count)
+    }
+
+    var hasEvents: Bool {
+        snoringCount > 0 || talkingCount > 0
+    }
+
+    func duration(for kind: SleepSoundEventKind) -> TimeInterval {
+        switch kind {
+        case .snoring: snoringDuration
+        case .talking: talkingDuration
+        }
+    }
+
+    func count(for kind: SleepSoundEventKind) -> Int {
+        switch kind {
+        case .snoring: snoringCount
+        case .talking: talkingCount
+        }
+    }
+}
+
+struct SleepAudioRecording: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var fileName: String
+    var startedAt: Date
+    var endedAt: Date
+    var duration: TimeInterval
+    var fileSizeBytes: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case fileName
+        case startedAt
+        case endedAt
+        case duration
+        case fileSizeBytes
+    }
+
+    init(
+        id: UUID = UUID(),
+        fileName: String,
+        startedAt: Date,
+        endedAt: Date,
+        duration: TimeInterval,
+        fileSizeBytes: Int64
+    ) {
+        self.id = id
+        self.fileName = fileName
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.duration = max(0, duration)
+        self.fileSizeBytes = max(0, fileSizeBytes)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
+            fileName: try container.decode(String.self, forKey: .fileName),
+            startedAt: try container.decode(Date.self, forKey: .startedAt),
+            endedAt: try container.decode(Date.self, forKey: .endedAt),
+            duration: try container.decodeIfPresent(TimeInterval.self, forKey: .duration) ?? 0,
+            fileSizeBytes: try container.decodeIfPresent(Int64.self, forKey: .fileSizeBytes) ?? 0
+        )
+    }
+
+    var fileSizeLabel: String {
+        ByteCountFormatter.string(fromByteCount: fileSizeBytes, countStyle: .file)
+    }
+}
+
+struct SleepAudioCapture {
+    var samples: [SleepAudioSample]
+    var recording: SleepAudioRecording?
 }
 
 struct SleepAudioSample: Identifiable, Codable, Equatable {
@@ -575,6 +771,8 @@ struct SleepNight: Identifiable, Codable, Equatable {
     var phaseSegments: [SleepPhaseSegment]
     var sleepEpochs: [SleepEpochEstimate]
     var audioSamples: [SleepAudioSample]
+    var soundEvents: [SleepSoundEventSegment]
+    var audioRecording: SleepAudioRecording?
 
     init(
         id: UUID = UUID(),
@@ -588,7 +786,9 @@ struct SleepNight: Identifiable, Codable, Equatable {
         source: SleepSource,
         phaseSegments: [SleepPhaseSegment] = [],
         sleepEpochs: [SleepEpochEstimate] = [],
-        audioSamples: [SleepAudioSample] = []
+        audioSamples: [SleepAudioSample] = [],
+        soundEvents: [SleepSoundEventSegment] = [],
+        audioRecording: SleepAudioRecording? = nil
     ) {
         self.id = id
         self.date = date
@@ -602,6 +802,20 @@ struct SleepNight: Identifiable, Codable, Equatable {
         self.phaseSegments = phaseSegments
         self.sleepEpochs = sleepEpochs
         self.audioSamples = audioSamples
+        self.soundEvents = soundEvents
+        self.audioRecording = audioRecording
+    }
+
+    /// Calendar day that owns this record. A sleep night belongs to the morning
+    /// it ends on, so today contains last night's sleep.
+    func sleepDay(calendar: Calendar = .current) -> Date {
+        calendar.startOfDay(for: wakeTime)
+    }
+
+    func withDateNormalizedToSleepDay(calendar: Calendar = .current) -> SleepNight {
+        var normalized = self
+        normalized.date = sleepDay(calendar: calendar)
+        return normalized
     }
 
     enum CodingKeys: String, CodingKey {
@@ -617,6 +831,8 @@ struct SleepNight: Identifiable, Codable, Equatable {
         case phaseSegments
         case sleepEpochs
         case audioSamples
+        case soundEvents
+        case audioRecording
     }
 
     init(from decoder: Decoder) throws {
@@ -633,6 +849,8 @@ struct SleepNight: Identifiable, Codable, Equatable {
         phaseSegments = try container.decodeIfPresent([SleepPhaseSegment].self, forKey: .phaseSegments) ?? []
         sleepEpochs = try container.decodeIfPresent([SleepEpochEstimate].self, forKey: .sleepEpochs) ?? []
         audioSamples = try container.decodeIfPresent([SleepAudioSample].self, forKey: .audioSamples) ?? []
+        soundEvents = try container.decodeIfPresent([SleepSoundEventSegment].self, forKey: .soundEvents) ?? []
+        audioRecording = try container.decodeIfPresent(SleepAudioRecording.self, forKey: .audioRecording)
     }
 
     var duration: TimeInterval {
@@ -649,6 +867,10 @@ struct SleepNight: Identifiable, Codable, Equatable {
 
     var phaseSummary: SleepPhaseSummary {
         SleepPhaseSummary(segments: phaseSegments)
+    }
+
+    var soundSummary: SleepSoundSummary {
+        SleepSoundSummary(events: soundEvents)
     }
 
     var phaseSourceLabel: String {
@@ -687,11 +909,23 @@ struct SleepNight: Identifiable, Codable, Equatable {
 
     var audioSampleSummary: String {
         if audioSamples.isEmpty {
+            if audioRecording != nil {
+                return "Local audio recording saved"
+            }
             return "No microphone samples"
         }
         let eventCount = audioSamples.filter {
-            $0.eventKind == .likelyAwake || $0.eventKind == .restlessMovement || $0.eventKind == .soundSpike
+            $0.eventKind == .likelyAwake
+                || $0.eventKind == .restlessMovement
+                || $0.eventKind == .soundSpike
+                || $0.eventKind == .likelySnoring
+                || $0.eventKind == .likelyTalking
         }.count
+        let soundSummary = soundSummary
+        let soundEventCount = soundSummary.snoringCount + soundSummary.talkingCount
+        if soundEventCount > 0 {
+            return "\(audioSamples.count) microphone samples, \(soundEventCount) sound events"
+        }
         if eventCount > 0 {
             return "\(audioSamples.count) microphone feature samples, \(eventCount) events"
         }
@@ -763,12 +997,164 @@ struct RoutineHabit: Identifiable, Codable, Equatable {
     }
 }
 
+enum SmartWakeSensitivity: String, CaseIterable, Codable, Identifiable {
+    case gentle
+    case balanced
+    case responsive
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .gentle: "Gentle"
+        case .balanced: "Balanced"
+        case .responsive: "Responsive"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .gentle:
+            return "Wake early only when Koala has a stronger light-sleep or awake signal."
+        case .balanced:
+            return "Wake early on a moderate light-sleep signal."
+        case .responsive:
+            return "Wake earlier with a lower signal threshold inside the window."
+        }
+    }
+
+    var wakeProbabilityThreshold: Double {
+        switch self {
+        case .gentle: 0.44
+        case .balanced: 0.36
+        case .responsive: 0.28
+        }
+    }
+
+    var coreProbabilityThreshold: Double {
+        switch self {
+        case .gentle: 0.54
+        case .balanced: 0.46
+        case .responsive: 0.38
+        }
+    }
+
+    var minimumConfidence: Double {
+        switch self {
+        case .gentle: 0.34
+        case .balanced: 0.26
+        case .responsive: 0.18
+        }
+    }
+
+    var deepSleepCeiling: Double {
+        switch self {
+        case .gentle: 0.20
+        case .balanced: 0.28
+        case .responsive: 0.36
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(String.self)
+        self = SmartWakeSensitivity(rawValue: rawValue) ?? .balanced
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+struct AlarmSound: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let detail: String
+    let symbol: String
+    let tint: Color
+    let fileName: String
+    let aliases: [String]
+
+    static let defaultID = "soft-chimes"
+
+    static let options: [AlarmSound] = [
+        AlarmSound(
+            id: "soft-chimes",
+            title: "Morning chimes",
+            detail: "Soft glass tones with a slow, rounded rise.",
+            symbol: "bell.fill",
+            tint: KoalaTheme.amber,
+            fileName: "koala-alarm-morning-chimes-v2.wav",
+            aliases: ["Soft chimes"]
+        ),
+        AlarmSound(
+            id: "sunrise-bells",
+            title: "Gentle rise",
+            detail: "A warm arpeggio that builds without sharp beeps.",
+            symbol: "sunrise.fill",
+            tint: KoalaTheme.gold,
+            fileName: "koala-alarm-gentle-rise-v2.wav",
+            aliases: ["Sunrise bells"]
+        ),
+        AlarmSound(
+            id: "soft-marimba",
+            title: "Soft marimba",
+            detail: "A mellow plucked pattern with a clean wake cue.",
+            symbol: "music.note",
+            tint: KoalaTheme.teal,
+            fileName: "koala-alarm-soft-marimba-v2.wav",
+            aliases: []
+        ),
+        AlarmSound(
+            id: "classic-beep",
+            title: "Clear signal",
+            detail: "Brighter and more direct, but still rounded.",
+            symbol: "alarm.fill",
+            tint: KoalaTheme.coral,
+            fileName: "koala-alarm-clear-signal-v2.wav",
+            aliases: ["Classic beep"]
+        ),
+        AlarmSound(
+            id: "deep-pulse",
+            title: "Low pulse",
+            detail: "Steady lower tones for a less piercing alarm.",
+            symbol: "waveform",
+            tint: KoalaTheme.iris,
+            fileName: "koala-alarm-low-pulse-v2.wav",
+            aliases: ["Deep pulse"]
+        )
+    ]
+
+    static var defaultSound: AlarmSound {
+        option(for: defaultID)
+    }
+
+    static func option(for value: String) -> AlarmSound {
+        let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return options.first { sound in
+            sound.id.lowercased() == normalized
+                || sound.title.lowercased() == normalized
+                || sound.fileName.lowercased() == normalized
+                || sound.aliases.contains { $0.lowercased() == normalized }
+        } ?? options[0]
+    }
+}
+
 struct AlarmSettings: Codable, Equatable {
     var isEnabled = true
     var wakeHour = 7
     var wakeMinute = 15
+    var smartWakeEnabled = true
     var smartWindowMinutes = 25
-    var soundName = "Soft chimes"
+    var smartWakeSensitivity: SmartWakeSensitivity = .balanced
+    var snoozeMinutes = 9
+    var autoSnoozeMinutes = 2
+    var hapticsEnabled = true
+    var timeSensitiveNotificationsEnabled = true
+    var windDownReminderEnabled = true
+    var windDownMinutesBeforeBedtime = 30
+    var soundName = AlarmSound.defaultID
     var mascotName = "Kobi"
     var sleepGoalHours = 8.0
 
@@ -776,7 +1162,15 @@ struct AlarmSettings: Codable, Equatable {
         case isEnabled
         case wakeHour
         case wakeMinute
+        case smartWakeEnabled
         case smartWindowMinutes
+        case smartWakeSensitivity
+        case snoozeMinutes
+        case autoSnoozeMinutes
+        case hapticsEnabled
+        case timeSensitiveNotificationsEnabled
+        case windDownReminderEnabled
+        case windDownMinutesBeforeBedtime
         case soundName
         case mascotName
         case sleepGoalHours
@@ -786,29 +1180,57 @@ struct AlarmSettings: Codable, Equatable {
         isEnabled: Bool = true,
         wakeHour: Int = 7,
         wakeMinute: Int = 15,
+        smartWakeEnabled: Bool = true,
         smartWindowMinutes: Int = 25,
-        soundName: String = "Soft chimes",
+        smartWakeSensitivity: SmartWakeSensitivity = .balanced,
+        snoozeMinutes: Int = 9,
+        autoSnoozeMinutes: Int = 2,
+        hapticsEnabled: Bool = true,
+        timeSensitiveNotificationsEnabled: Bool = true,
+        windDownReminderEnabled: Bool = true,
+        windDownMinutesBeforeBedtime: Int = 30,
+        soundName: String = AlarmSound.defaultID,
         mascotName: String = "Kobi",
         sleepGoalHours: Double = 8.0
     ) {
         self.isEnabled = isEnabled
-        self.wakeHour = wakeHour
-        self.wakeMinute = wakeMinute
-        self.smartWindowMinutes = smartWindowMinutes
-        self.soundName = soundName
+        self.wakeHour = Self.clamped(wakeHour, lower: 0, upper: 23)
+        self.wakeMinute = Self.clamped(wakeMinute, lower: 0, upper: 59)
+        self.smartWakeEnabled = smartWakeEnabled
+        self.smartWindowMinutes = Self.clamped(smartWindowMinutes, lower: 0, upper: 45)
+        self.smartWakeSensitivity = smartWakeSensitivity
+        self.snoozeMinutes = Self.clamped(snoozeMinutes, lower: 1, upper: 30)
+        self.autoSnoozeMinutes = Self.clamped(autoSnoozeMinutes, lower: 0, upper: 10)
+        self.hapticsEnabled = hapticsEnabled
+        self.timeSensitiveNotificationsEnabled = timeSensitiveNotificationsEnabled
+        self.windDownReminderEnabled = windDownReminderEnabled
+        self.windDownMinutesBeforeBedtime = Self.clamped(windDownMinutesBeforeBedtime, lower: 0, upper: 120)
+        self.soundName = AlarmSound.option(for: soundName).id
         self.mascotName = mascotName
-        self.sleepGoalHours = sleepGoalHours
+        self.sleepGoalHours = min(max(sleepGoalHours, 5), 11)
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
-        wakeHour = try container.decodeIfPresent(Int.self, forKey: .wakeHour) ?? 7
-        wakeMinute = try container.decodeIfPresent(Int.self, forKey: .wakeMinute) ?? 15
-        smartWindowMinutes = try container.decodeIfPresent(Int.self, forKey: .smartWindowMinutes) ?? 25
-        soundName = try container.decodeIfPresent(String.self, forKey: .soundName) ?? "Soft chimes"
+        wakeHour = Self.clamped(try container.decodeIfPresent(Int.self, forKey: .wakeHour) ?? 7, lower: 0, upper: 23)
+        wakeMinute = Self.clamped(try container.decodeIfPresent(Int.self, forKey: .wakeMinute) ?? 15, lower: 0, upper: 59)
+        smartWakeEnabled = try container.decodeIfPresent(Bool.self, forKey: .smartWakeEnabled) ?? true
+        smartWindowMinutes = Self.clamped(try container.decodeIfPresent(Int.self, forKey: .smartWindowMinutes) ?? 25, lower: 0, upper: 45)
+        smartWakeSensitivity = try container.decodeIfPresent(SmartWakeSensitivity.self, forKey: .smartWakeSensitivity) ?? .balanced
+        snoozeMinutes = Self.clamped(try container.decodeIfPresent(Int.self, forKey: .snoozeMinutes) ?? 9, lower: 1, upper: 30)
+        autoSnoozeMinutes = Self.clamped(try container.decodeIfPresent(Int.self, forKey: .autoSnoozeMinutes) ?? 2, lower: 0, upper: 10)
+        hapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
+        timeSensitiveNotificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .timeSensitiveNotificationsEnabled) ?? true
+        windDownReminderEnabled = try container.decodeIfPresent(Bool.self, forKey: .windDownReminderEnabled) ?? true
+        windDownMinutesBeforeBedtime = Self.clamped(
+            try container.decodeIfPresent(Int.self, forKey: .windDownMinutesBeforeBedtime) ?? 30,
+            lower: 0,
+            upper: 120
+        )
+        soundName = AlarmSound.option(for: try container.decodeIfPresent(String.self, forKey: .soundName) ?? AlarmSound.defaultID).id
         mascotName = try container.decodeIfPresent(String.self, forKey: .mascotName) ?? "Kobi"
-        sleepGoalHours = try container.decodeIfPresent(Double.self, forKey: .sleepGoalHours) ?? 8.0
+        sleepGoalHours = min(max(try container.decodeIfPresent(Double.self, forKey: .sleepGoalHours) ?? 8.0, 5), 11)
     }
 
     var wakeDate: Date {
@@ -829,9 +1251,125 @@ struct AlarmSettings: Codable, Equatable {
         nextBedtimeDate.formatted(date: .omitted, time: .shortened)
     }
 
+    var smartWakeSummary: String {
+        guard isEnabled else { return "Off" }
+        guard smartWakeEnabled, smartWindowMinutes > 0 else { return "On time" }
+        return "\(smartWindowMinutes)m, \(smartWakeSensitivity.label)"
+    }
+
+    var alarmSound: AlarmSound {
+        AlarmSound.option(for: soundName)
+    }
+
+    var snoozeDuration: TimeInterval {
+        TimeInterval(snoozeMinutes * 60)
+    }
+
+    var autoSnoozeDuration: TimeInterval? {
+        autoSnoozeMinutes > 0 ? TimeInterval(autoSnoozeMinutes * 60) : nil
+    }
+
+    var windDownLeadTimeLabel: String {
+        windDownMinutesBeforeBedtime == 0 ? "At bedtime" : "\(windDownMinutesBeforeBedtime)m before"
+    }
+
     mutating func setWakeTime(from date: Date, calendar: Calendar = .current) {
         wakeHour = calendar.component(.hour, from: date)
         wakeMinute = calendar.component(.minute, from: date)
+    }
+
+    private static func clamped(_ value: Int, lower: Int, upper: Int) -> Int {
+        min(max(value, lower), upper)
+    }
+}
+
+enum SleepHelpGoal: String, CaseIterable, Codable, Identifiable {
+    case fallAsleepFaster
+    case wakeEasier
+    case fixSchedule
+    case understandQuality
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .fallAsleepFaster: "Fall asleep faster"
+        case .wakeEasier: "Wake up easier"
+        case .fixSchedule: "Fix my schedule"
+        case .understandQuality: "Understand sleep quality"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .fallAsleepFaster: "Wind down sooner and settle in calmly."
+        case .wakeEasier: "Gentle alarms and a steadier wake time."
+        case .fixSchedule: "Bedtime and wake time that stay consistent."
+        case .understandQuality: "See what helps and what gets in the way."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fallAsleepFaster: "moon.zzz.fill"
+        case .wakeEasier: "sunrise.fill"
+        case .fixSchedule: "clock.arrow.circlepath"
+        case .understandQuality: "chart.line.uptrend.xyaxis"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .fallAsleepFaster: KoalaTheme.lavender
+        case .wakeEasier: KoalaTheme.amber
+        case .fixSchedule: KoalaTheme.teal
+        case .understandQuality: KoalaTheme.sky
+        }
+    }
+}
+
+enum SleepBlocker: String, CaseIterable, Codable, Identifiable {
+    case phoneInBed
+    case stress
+    case lateCaffeine
+    case inconsistentBedtime
+    case noise
+    case wakingOften
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .phoneInBed: "Phone in bed"
+        case .stress: "Stress or racing thoughts"
+        case .lateCaffeine: "Late caffeine"
+        case .inconsistentBedtime: "Inconsistent bedtime"
+        case .noise: "Noise or distractions"
+        case .wakingOften: "Waking up often"
+        }
+    }
+
+    var recommendedHabitTitle: String {
+        switch self {
+        case .phoneInBed, .stress: "Screen-free wind-down"
+        case .lateCaffeine: "No late caffeine"
+        case .inconsistentBedtime, .wakingOften: "Same wake time"
+        case .noise: "Screen-free wind-down"
+        }
+    }
+}
+
+struct SleepProfile: Codable, Equatable {
+    var primaryGoal: SleepHelpGoal?
+    var blockers: [SleepBlocker] = []
+
+    var primaryBlocker: SleepBlocker? {
+        blockers.first
+    }
+
+    var recommendedHabitTitle: String? {
+        guard let blocker = primaryBlocker else { return nil }
+        return blocker.recommendedHabitTitle
     }
 }
 
