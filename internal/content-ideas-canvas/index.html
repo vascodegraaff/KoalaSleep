@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Koala Content Ideas Canvas</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f2;
+      --surface: #ffffff;
+      --surface-soft: #edf2ef;
+      --surface-warm: #fbf2ea;
+      --ink: #171922;
+      --muted: #667064;
+      --line: #d7ded5;
+      --line-strong: #bdc7bd;
+      --night: #202640;
+      --sage: #5d8a73;
+      --teal: #3b9c9b;
+      --coral: #d96a57;
+      --amber: #c28b2c;
+      --blue: #4f74a6;
+      --shadow: 0 16px 38px rgba(30, 36, 48, 0.12);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background:
+        linear-gradient(180deg, #fbfcfa 0%, var(--bg) 62%, #eef2ed 100%);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; letter-spacing: 0; }
+    button { cursor: pointer; }
+
+    .app {
+      min-height: 100svh;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(300px, 1fr) auto;
+      gap: 20px;
+      align-items: end;
+      padding: 24px 26px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(251, 252, 250, 0.94);
+      backdrop-filter: blur(14px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .titleBlock {
+      display: grid;
+      gap: 8px;
+    }
+
+    h1 {
+      font-size: 34px;
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+      max-width: 780px;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .stat {
+      min-width: 108px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .stat span {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    .intake {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto auto auto;
+      gap: 10px;
+      align-items: end;
+      padding: 14px 26px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+      z-index: 10;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    label {
+      color: #394034;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      min-height: 40px;
+      padding: 9px 10px;
+    }
+
+    textarea {
+      min-height: 84px;
+      resize: vertical;
+      line-height: 1.38;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(59, 156, 155, 0.14);
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 800;
+      padding: 0 13px;
+      white-space: nowrap;
+    }
+
+    .button.primary {
+      border-color: #1d5f5e;
+      background: var(--teal);
+      color: white;
+    }
+
+    .button.dark {
+      border-color: var(--night);
+      background: var(--night);
+      color: white;
+    }
+
+    .button.warn {
+      border-color: #ba5142;
+      color: #9d3d31;
+      background: #fff7f4;
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+    }
+
+    .boardPane {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      background: #eff2ed;
+      border-right: 1px solid var(--line);
+    }
+
+    .boardTools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(245, 246, 242, 0.9);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .filterButton {
+      min-height: 32px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .filterButton.active {
+      border-color: var(--night);
+      background: var(--night);
+      color: white;
+    }
+
+    .searchWrap {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .searchWrap input {
+      width: 230px;
+      min-height: 34px;
+      padding: 7px 9px;
+    }
+
+    .canvasViewport {
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+      background:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 32px 32px;
+      background-color: #f2f5f1;
+    }
+
+    .canvas {
+      position: relative;
+      width: 1680px;
+      height: 980px;
+    }
+
+    .laneLabel {
+      position: absolute;
+      top: 22px;
+      width: 210px;
+      padding: 8px 10px;
+      border: 1px solid rgba(32, 38, 64, 0.12);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.72);
+      color: #4e574c;
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .ideaCard {
+      position: absolute;
+      width: 244px;
+      min-height: 156px;
+      padding: 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .ideaCard.hidden {
+      display: none;
+    }
+
+    .ideaCard.selected {
+      border-color: var(--night);
+      box-shadow: 0 0 0 3px rgba(32, 38, 64, 0.14), var(--shadow);
+    }
+
+    .ideaCard.dragging {
+      cursor: grabbing;
+      z-index: 6;
+    }
+
+    .cardTop {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      max-width: 112px;
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #38403a;
+      background: var(--surface-soft);
+      font-size: 12px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pill.platform-instagram { background: #fff0eb; color: #974433; border-color: #f0c7bc; }
+    .pill.platform-tiktok { background: #edf7f7; color: #166a69; border-color: #bee0de; }
+    .pill.platform-web { background: #eef2f8; color: #355b8a; border-color: #c9d5e5; }
+
+    .statusDot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--sage);
+      flex: none;
+    }
+
+    .status-ready,
+    .status-ready-to-film,
+    .status-ready-to-edit { background: var(--teal); }
+    .status-posted,
+    .status-repeat { background: var(--sage); }
+    .status-kill { background: var(--coral); }
+    .status-needs-app-capture { background: var(--amber); }
+    .status-scripted { background: var(--blue); }
+
+    .ideaCard h3 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.18;
+    }
+
+    .cardHook {
+      color: #4c544c;
+      font-size: 13px;
+      line-height: 1.35;
+      margin-top: 8px;
+      min-height: 36px;
+    }
+
+    .cardMeta {
+      display: grid;
+      gap: 5px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .editor {
+      min-height: 0;
+      overflow: auto;
+      background: var(--surface);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .editorHead {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .editorHead h2 {
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .editorActions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .editorBody {
+      display: grid;
+      gap: 14px;
+      padding: 16px;
+      align-content: start;
+    }
+
+    .twoCol {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .emptyState {
+      display: grid;
+      place-items: center;
+      min-height: 320px;
+      color: var(--muted);
+      text-align: center;
+      padding: 22px;
+    }
+
+    .brief {
+      min-height: 190px;
+      background: #f8faf7;
+      color: #30372f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .toast {
+      min-height: 18px;
+      color: var(--sage);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 1080px) {
+      .topbar,
+      .intake {
+        grid-template-columns: 1fr;
+      }
+
+      .stats {
+        justify-content: flex-start;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .editor {
+        border-top: 1px solid var(--line);
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      h1 { font-size: 27px; }
+      .topbar { padding: 18px 14px 14px; }
+      .intake { padding: 12px 14px; }
+      .boardPane { height: 620px; }
+      .boardTools { align-items: stretch; }
+      .searchWrap { width: 100%; }
+      .searchWrap input { width: 100%; }
+      .canvas { width: 1220px; height: 880px; }
+      .twoCol { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <section class="titleBlock">
+        <h1>Koala Content Ideas Canvas</h1>
+        <p class="subtitle">Internal swipe-file canvas for turning Instagram Reels and TikTok links into Koala Sleep recreation briefs.</p>
+      </section>
+      <section class="stats" aria-label="Library stats">
+        <div class="stat"><strong id="totalCount">0</strong><span>Total ideas</span></div>
+        <div class="stat"><strong id="readyCount">0</strong><span>Ready queue</span></div>
+        <div class="stat"><strong id="postedCount">0</strong><span>Posted or repeat</span></div>
+      </section>
+    </header>
+
+    <form class="intake" id="intakeForm">
+      <div class="field">
+        <label for="sourceUrl">Source link</label>
+        <input id="sourceUrl" type="url" placeholder="https://www.instagram.com/reel/... or https://www.tiktok.com/..." autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="quickHook">Hook</label>
+        <input id="quickHook" type="text" placeholder="First line or first frame">
+      </div>
+      <button class="button primary" type="submit">Add idea</button>
+      <button class="button" type="button" id="newBlank">New blank</button>
+    </form>
+
+    <section class="workspace">
+      <section class="boardPane" aria-label="Ideas board">
+        <div class="boardTools">
+          <div class="filters" id="filters" aria-label="Status filters"></div>
+          <div class="searchWrap">
+            <input id="search" type="search" placeholder="Search ideas">
+            <button class="button" type="button" id="tidyBoard">Tidy board</button>
+          </div>
+        </div>
+        <div class="canvasViewport" id="canvasViewport">
+          <div class="canvas" id="canvas" aria-label="Content ideas canvas"></div>
+        </div>
+      </section>
+
+      <aside class="editor" aria-label="Selected idea editor">
+        <div class="editorHead">
+          <h2 id="editorTitle">Idea details</h2>
+          <div class="editorActions">
+            <button class="button dark" type="button" id="copySelected">Copy brief</button>
+            <button class="button" type="button" id="copyAll">Copy all</button>
+            <button class="button" type="button" id="downloadJson">Download JSON</button>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+        <div class="editorBody" id="editorBody"></div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "koala.contentIdeasCanvas.v1";
+
+    const statuses = [
+      "Inbox",
+      "Adapted",
+      "Scripted",
+      "Needs app capture",
+      "Ready to film",
+      "Ready to edit",
+      "Scheduled",
+      "Posted",
+      "Repeat",
+      "Kill"
+    ];
+
+    const formats = [
+      "POV",
+      "Text-on-screen confession",
+      "Founder build",
+      "App screen recording",
+      "Before/after",
+      "Routine montage",
+      "Green screen / stitch",
+      "Trend sound",
+      "Comment reply",
+      "Myth/reframe",
+      "Challenge",
+      "Other"
+    ];
+
+    const seedIdeas = [
+      {
+        id: "sample-1",
+        sourceUrl: "https://www.tiktok.com/@sleepcreator/video/0000000000000000000",
+        platform: "TikTok",
+        title: "Doomscroll confession",
+        hook: "I said I was going to bed 47 minutes ago.",
+        format: "Text-on-screen confession",
+        angle: "Show the gap between bedtime intention and the phone loop, then make Koala the small reset.",
+        cta: "Try one tiny bedtime win tonight.",
+        status: "Adapted",
+        notes: "Opening shot: dark room, phone brightness high. Cut to Koala plan screen with one wind-down action. Keep tone empathetic, not scolding.",
+        x: 64,
+        y: 92,
+        createdAt: "2026-06-23T00:00:00.000Z",
+        updatedAt: "2026-06-23T00:00:00.000Z"
+      },
+      {
+        id: "sample-2",
+        sourceUrl: "https://www.instagram.com/reel/00000000000/",
+        platform: "Instagram Reel",
+        title: "Phone across room routine",
+        hook: "The lowest-effort way I stopped snoozing three alarms.",
+        format: "Routine montage",
+        angle: "Turn a practical sleep habit into a quiet before-bed ritual with Koala as the reminder.",
+        cta: "Set your wake window before you start Sleep Mode.",
+        status: "Scripted",
+        notes: "Shots: charger across room, lights dim, Sleep Mode starts, morning score. Avoid medical claims; frame as routine support.",
+        x: 360,
+        y: 132,
+        createdAt: "2026-06-23T00:00:00.000Z",
+        updatedAt: "2026-06-23T00:00:00.000Z"
+      },
+      {
+        id: "sample-3",
+        sourceUrl: "",
+        platform: "Web",
+        title: "Private by design",
+        hook: "A sleep app should not make you feel watched.",
+        format: "Myth/reframe",
+        angle: "Reframe privacy anxiety into a product reason to try Koala.",
+        cta: "Start a local sleep session tonight.",
+        status: "Needs app capture",
+        notes: "Use product capture of sleep session start and gentle morning review. Say Koala does not save raw audio; do not overpromise accuracy.",
+        x: 660,
+        y: 92,
+        createdAt: "2026-06-23T00:00:00.000Z",
+        updatedAt: "2026-06-23T00:00:00.000Z"
+      }
+    ];
+
+    let ideas = loadIdeas();
+    let selectedId = ideas[0] ? ideas[0].id : null;
+    let statusFilter = "All";
+    let searchQuery = "";
+    let dragState = null;
+
+    const canvas = document.getElementById("canvas");
+    const editorBody = document.getElementById("editorBody");
+    const editorTitle = document.getElementById("editorTitle");
+    const filters = document.getElementById("filters");
+    const toast = document.getElementById("toast");
+
+    document.getElementById("intakeForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const sourceInput = document.getElementById("sourceUrl");
+      const hookInput = document.getElementById("quickHook");
+      const url = sourceInput.value.trim();
+      const hook = hookInput.value.trim();
+      if (!url && !hook) {
+        flash("Add a link or hook first.");
+        return;
+      }
+      const idea = createIdea({ sourceUrl: url, hook });
+      ideas.push(idea);
+      selectedId = idea.id;
+      sourceInput.value = "";
+      hookInput.value = "";
+      saveAndRender("Idea added.");
+    });
+
+    document.getElementById("newBlank").addEventListener("click", () => {
+      const idea = createIdea({});
+      idea.title = "Untitled Koala idea";
+      ideas.push(idea);
+      selectedId = idea.id;
+      saveAndRender("Blank idea added.");
+    });
+
+    document.getElementById("tidyBoard").addEventListener("click", () => {
+      const columns = ["Inbox", "Adapted", "Scripted", "Needs app capture", "Ready to film", "Ready to edit"];
+      const visibleIdeas = ideas.filter(matchesFilters);
+      visibleIdeas.forEach((idea, index) => {
+        const columnIndex = columns.indexOf(idea.status);
+        const safeColumn = columnIndex === -1 ? index % columns.length : columnIndex;
+        const row = Math.floor(index / columns.length);
+        idea.x = 48 + safeColumn * 270;
+        idea.y = 86 + row * 190;
+      });
+      saveAndRender("Board tidied.");
+    });
+
+    document.getElementById("search").addEventListener("input", (event) => {
+      searchQuery = event.target.value.trim().toLowerCase();
+      renderBoard();
+    });
+
+    document.getElementById("copySelected").addEventListener("click", () => {
+      const idea = getSelectedIdea();
+      if (!idea) {
+        flash("Select an idea first.");
+        return;
+      }
+      copyText(buildBrief(idea), "Brief copied.");
+    });
+
+    document.getElementById("copyAll").addEventListener("click", () => {
+      const text = ideas.map(buildBrief).join("\n\n---\n\n");
+      copyText(text, "All briefs copied.");
+    });
+
+    document.getElementById("downloadJson").addEventListener("click", () => {
+      const data = JSON.stringify({ exportedAt: new Date().toISOString(), ideas }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "koala-content-ideas.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      flash("JSON downloaded.");
+    });
+
+    editorBody.addEventListener("input", handleEditorChange);
+    editorBody.addEventListener("change", handleEditorChange);
+
+    canvas.addEventListener("pointerdown", (event) => {
+      const card = event.target.closest(".ideaCard");
+      if (!card) return;
+      const idea = ideas.find((item) => item.id === card.dataset.id);
+      if (!idea) return;
+
+      selectedId = idea.id;
+      renderEditor();
+      updateSelectionStyles();
+
+      const cardRect = card.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      dragState = {
+        id: idea.id,
+        card,
+        offsetX: event.clientX - cardRect.left,
+        offsetY: event.clientY - cardRect.top,
+        canvasLeft: canvasRect.left,
+        canvasTop: canvasRect.top,
+        moved: false
+      };
+      card.classList.add("dragging");
+      card.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (!dragState) return;
+      const idea = ideas.find((item) => item.id === dragState.id);
+      if (!idea) return;
+      const nextX = event.clientX - dragState.canvasLeft - dragState.offsetX;
+      const nextY = event.clientY - dragState.canvasTop - dragState.offsetY;
+      idea.x = Math.max(12, Math.min(1410, Math.round(nextX / 8) * 8));
+      idea.y = Math.max(54, Math.min(780, Math.round(nextY / 8) * 8));
+      dragState.card.style.left = `${idea.x}px`;
+      dragState.card.style.top = `${idea.y}px`;
+      dragState.moved = true;
+    });
+
+    canvas.addEventListener("pointerup", finishDrag);
+    canvas.addEventListener("pointercancel", finishDrag);
+
+    function finishDrag(event) {
+      if (!dragState) return;
+      dragState.card.classList.remove("dragging");
+      try {
+        dragState.card.releasePointerCapture(event.pointerId);
+      } catch (error) {
+        // Some browsers release pointer capture automatically.
+      }
+      if (dragState.moved) {
+        const idea = ideas.find((item) => item.id === dragState.id);
+        if (idea) idea.updatedAt = new Date().toISOString();
+        saveIdeas();
+      }
+      dragState = null;
+    }
+
+    function handleEditorChange(event) {
+      const target = event.target;
+      const field = target.dataset.field;
+      if (!field) return;
+      const idea = getSelectedIdea();
+      if (!idea) return;
+
+      idea[field] = target.value;
+      if (field === "sourceUrl") {
+        const parsed = parseSource(target.value);
+        idea.platform = parsed.platform;
+        const platformField = editorBody.querySelector("[data-field='platform']");
+        if (platformField) platformField.value = parsed.platform;
+      }
+      idea.updatedAt = new Date().toISOString();
+      saveIdeas();
+      renderBoard();
+      renderStats();
+      updateBriefPreview();
+    }
+
+    function createIdea({ sourceUrl = "", hook = "" }) {
+      const parsed = parseSource(sourceUrl);
+      const id = makeId();
+      const count = ideas.length;
+      return {
+        id,
+        sourceUrl,
+        platform: parsed.platform,
+        title: parsed.title || `${parsed.platform} idea`,
+        hook,
+        format: "POV",
+        angle: "",
+        cta: "",
+        status: "Inbox",
+        notes: "",
+        x: 64 + (count % 4) * 290,
+        y: 92 + Math.floor(count / 4) * 190,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function parseSource(value) {
+      if (!value) return { platform: "Web", title: "" };
+      try {
+        const url = new URL(value);
+        const host = url.hostname.replace(/^www\./, "");
+        const path = url.pathname.toLowerCase();
+        if (host.includes("tiktok.com")) {
+          const handle = url.pathname.split("/").find((part) => part.startsWith("@"));
+          return {
+            platform: "TikTok",
+            title: handle ? `TikTok ${handle}` : "TikTok idea"
+          };
+        }
+        if (host.includes("instagram.com")) {
+          const kind = path.includes("/reel/") || path.includes("/reels/") ? "Instagram Reel" : "Instagram";
+          return { platform: kind, title: `${kind} idea` };
+        }
+        return { platform: "Web", title: host || "Web idea" };
+      } catch (error) {
+        return { platform: "Web", title: "Pasted idea" };
+      }
+    }
+
+    function render() {
+      renderFilters();
+      renderStats();
+      renderBoard();
+      renderEditor();
+    }
+
+    function renderFilters() {
+      const options = ["All", "Inbox", "Adapted", "Scripted", "Needs app capture", "Ready to film", "Ready to edit", "Posted", "Repeat"];
+      filters.innerHTML = options.map((option) => {
+        const active = option === statusFilter ? " active" : "";
+        return `<button class="filterButton${active}" type="button" data-filter="${escapeHtml(option)}">${escapeHtml(option)}</button>`;
+      }).join("");
+      filters.querySelectorAll("[data-filter]").forEach((button) => {
+        button.addEventListener("click", () => {
+          statusFilter = button.dataset.filter;
+          renderFilters();
+          renderBoard();
+        });
+      });
+    }
+
+    function renderStats() {
+      document.getElementById("totalCount").textContent = ideas.length;
+      document.getElementById("readyCount").textContent = ideas.filter((idea) => ["Ready to film", "Ready to edit", "Scheduled"].includes(idea.status)).length;
+      document.getElementById("postedCount").textContent = ideas.filter((idea) => ["Posted", "Repeat"].includes(idea.status)).length;
+    }
+
+    function renderBoard() {
+      const laneNames = ["Inbox", "Adapted", "Scripted", "Needs app capture", "Ready to film", "Ready to edit"];
+      const labels = laneNames.map((name, index) => {
+        const left = 48 + index * 270;
+        return `<div class="laneLabel" style="left:${left}px">${escapeHtml(name)}</div>`;
+      }).join("");
+
+      const cards = ideas.map((idea) => {
+        const hidden = matchesFilters(idea) ? "" : " hidden";
+        const selected = idea.id === selectedId ? " selected" : "";
+        const platformClass = getPlatformClass(idea.platform);
+        const statusClass = slugify(idea.status);
+        return `
+          <article class="ideaCard${selected}${hidden}" data-id="${escapeHtml(idea.id)}" style="left:${idea.x}px; top:${idea.y}px">
+            <div class="cardTop">
+              <span class="pill ${platformClass}">${escapeHtml(idea.platform || "Web")}</span>
+              <span class="pill"><span class="statusDot status-${statusClass}"></span>&nbsp;${escapeHtml(idea.status || "Inbox")}</span>
+            </div>
+            <h3>${escapeHtml(idea.title || "Untitled idea")}</h3>
+            <p class="cardHook">${escapeHtml(idea.hook || "Hook TBD")}</p>
+            <div class="cardMeta">
+              <span>${escapeHtml(idea.format || "Format TBD")}</span>
+              <span>${escapeHtml(idea.cta || "CTA TBD")}</span>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      canvas.innerHTML = labels + cards;
+    }
+
+    function renderEditor() {
+      const idea = getSelectedIdea();
+      if (!idea) {
+        editorTitle.textContent = "Idea details";
+        editorBody.innerHTML = `<div class="emptyState"><p>Select an idea card or add a source link.</p></div>`;
+        return;
+      }
+
+      editorTitle.textContent = idea.title || "Untitled idea";
+      editorBody.innerHTML = `
+        <div class="field">
+          <label for="editTitle">Title</label>
+          <input id="editTitle" data-field="title" type="text" value="${escapeAttr(idea.title || "")}">
+        </div>
+        <div class="field">
+          <label for="editSource">Source URL</label>
+          <input id="editSource" data-field="sourceUrl" type="url" value="${escapeAttr(idea.sourceUrl || "")}">
+        </div>
+        <div class="twoCol">
+          <div class="field">
+            <label for="editPlatform">Platform</label>
+            <select id="editPlatform" data-field="platform">
+              ${selectOptions(["Instagram Reel", "Instagram", "TikTok", "Web"], idea.platform)}
+            </select>
+          </div>
+          <div class="field">
+            <label for="editStatus">Status</label>
+            <select id="editStatus" data-field="status">
+              ${selectOptions(statuses, idea.status)}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="editFormat">Format</label>
+          <select id="editFormat" data-field="format">
+            ${selectOptions(formats, idea.format)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="editHook">Hook</label>
+          <textarea id="editHook" data-field="hook">${escapeHtml(idea.hook || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="editAngle">Koala angle</label>
+          <textarea id="editAngle" data-field="angle">${escapeHtml(idea.angle || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="editCta">CTA</label>
+          <textarea id="editCta" data-field="cta">${escapeHtml(idea.cta || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="editNotes">Recreation notes</label>
+          <textarea id="editNotes" data-field="notes">${escapeHtml(idea.notes || "")}</textarea>
+        </div>
+        <div class="editorActions">
+          <button class="button" type="button" id="duplicateIdea">Duplicate</button>
+          <button class="button warn" type="button" id="deleteIdea">Delete</button>
+        </div>
+        <div class="field">
+          <label for="briefPreview">Structured brief</label>
+          <textarea id="briefPreview" class="brief" readonly>${escapeHtml(buildBrief(idea))}</textarea>
+        </div>
+      `;
+
+      document.getElementById("duplicateIdea").addEventListener("click", () => {
+        const duplicate = {
+          ...idea,
+          id: makeId(),
+          title: `${idea.title || "Untitled idea"} copy`,
+          status: "Inbox",
+          x: Math.min(1410, idea.x + 34),
+          y: Math.min(780, idea.y + 34),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        ideas.push(duplicate);
+        selectedId = duplicate.id;
+        saveAndRender("Idea duplicated.");
+      });
+
+      document.getElementById("deleteIdea").addEventListener("click", () => {
+        const confirmed = window.confirm("Delete this idea from local storage?");
+        if (!confirmed) return;
+        ideas = ideas.filter((item) => item.id !== idea.id);
+        selectedId = ideas[0] ? ideas[0].id : null;
+        saveAndRender("Idea deleted.");
+      });
+    }
+
+    function updateSelectionStyles() {
+      canvas.querySelectorAll(".ideaCard").forEach((card) => {
+        card.classList.toggle("selected", card.dataset.id === selectedId);
+      });
+    }
+
+    function updateBriefPreview() {
+      const preview = document.getElementById("briefPreview");
+      const idea = getSelectedIdea();
+      if (preview && idea) preview.value = buildBrief(idea);
+      if (idea) editorTitle.textContent = idea.title || "Untitled idea";
+    }
+
+    function matchesFilters(idea) {
+      const statusOk = statusFilter === "All" || idea.status === statusFilter;
+      if (!statusOk) return false;
+      if (!searchQuery) return true;
+      const haystack = [
+        idea.title,
+        idea.sourceUrl,
+        idea.platform,
+        idea.hook,
+        idea.format,
+        idea.angle,
+        idea.cta,
+        idea.status,
+        idea.notes
+      ].join(" ").toLowerCase();
+      return haystack.includes(searchQuery);
+    }
+
+    function buildBrief(idea) {
+      return [
+        `# ${idea.title || "Untitled idea"}`,
+        "",
+        `Source: ${idea.sourceUrl || "TBD"}`,
+        `Platform: ${idea.platform || "TBD"}`,
+        `Status: ${idea.status || "Inbox"}`,
+        `Format: ${idea.format || "TBD"}`,
+        "",
+        `Hook: ${idea.hook || "TBD"}`,
+        `Koala angle: ${idea.angle || "TBD"}`,
+        `CTA: ${idea.cta || "TBD"}`,
+        "",
+        "Recreation notes:",
+        idea.notes || "TBD",
+        "",
+        "Production guardrails:",
+        "- Keep the first frame readable without sound.",
+        "- Make Koala feel native to the idea, not pasted on as an ad.",
+        "- Keep sleep claims wellness-safe and avoid diagnosis or clinical accuracy language."
+      ].join("\n");
+    }
+
+    function saveAndRender(message) {
+      saveIdeas();
+      render();
+      if (message) flash(message);
+    }
+
+    function getSelectedIdea() {
+      return ideas.find((idea) => idea.id === selectedId) || null;
+    }
+
+    function loadIdeas() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return seedIdeas.map((idea) => ({ ...idea }));
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return seedIdeas.map((idea) => ({ ...idea }));
+        return parsed.map((idea, index) => ({
+          id: idea.id || makeId(),
+          sourceUrl: idea.sourceUrl || "",
+          platform: idea.platform || "Web",
+          title: idea.title || "Untitled idea",
+          hook: idea.hook || "",
+          format: idea.format || "POV",
+          angle: idea.angle || "",
+          cta: idea.cta || "",
+          status: idea.status || "Inbox",
+          notes: idea.notes || "",
+          x: Number.isFinite(idea.x) ? idea.x : 64 + (index % 4) * 290,
+          y: Number.isFinite(idea.y) ? idea.y : 92 + Math.floor(index / 4) * 190,
+          createdAt: idea.createdAt || new Date().toISOString(),
+          updatedAt: idea.updatedAt || new Date().toISOString()
+        }));
+      } catch (error) {
+        return seedIdeas.map((idea) => ({ ...idea }));
+      }
+    }
+
+    function saveIdeas() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(ideas));
+      } catch (error) {
+        flash("Local storage is unavailable.");
+      }
+    }
+
+    async function copyText(text, message) {
+      try {
+        await navigator.clipboard.writeText(text);
+        flash(message);
+      } catch (error) {
+        const fallback = document.createElement("textarea");
+        fallback.value = text;
+        fallback.setAttribute("readonly", "");
+        fallback.style.position = "fixed";
+        fallback.style.left = "-9999px";
+        document.body.appendChild(fallback);
+        fallback.select();
+        document.execCommand("copy");
+        fallback.remove();
+        flash(message);
+      }
+    }
+
+    function flash(message) {
+      toast.textContent = message;
+      window.clearTimeout(flash.timer);
+      flash.timer = window.setTimeout(() => {
+        toast.textContent = "";
+      }, 2400);
+    }
+
+    function selectOptions(options, selected) {
+      return options.map((option) => {
+        const isSelected = option === selected ? " selected" : "";
+        return `<option value="${escapeAttr(option)}"${isSelected}>${escapeHtml(option)}</option>`;
+      }).join("");
+    }
+
+    function getPlatformClass(platform) {
+      const lower = (platform || "").toLowerCase();
+      if (lower.includes("instagram")) return "platform-instagram";
+      if (lower.includes("tiktok")) return "platform-tiktok";
+      return "platform-web";
+    }
+
+    function slugify(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replace(/`/g, "&#096;");
+    }
+
+    function makeId() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return `idea-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    render();
+  </script>
+</body>
+</html>

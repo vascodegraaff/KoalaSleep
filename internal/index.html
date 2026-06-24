@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Koala Internal Tools</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f2;
+      --surface: #ffffff;
+      --ink: #161922;
+      --muted: #657064;
+      --line: #d9dfd4;
+      --night: #202640;
+      --teal: #317f82;
+      --sage: #5f866f;
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: linear-gradient(180deg, #fbfcfa 0%, var(--bg) 100%);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+
+    main {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 36px 0;
+    }
+
+    header {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    h1, h2, p { margin: 0; }
+
+    h1 {
+      font-size: 34px;
+      line-height: 1.05;
+    }
+
+    .subline {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.42;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .tool {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+      min-height: 196px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 12px 28px rgba(27, 33, 45, 0.08);
+    }
+
+    .tool:hover {
+      border-color: rgba(49, 127, 130, 0.55);
+      box-shadow: 0 0 0 3px rgba(49, 127, 130, 0.12), 0 12px 28px rgba(27, 33, 45, 0.08);
+    }
+
+    .eyebrow {
+      width: fit-content;
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: #eef3ef;
+      color: #465044;
+      font-size: 12px;
+      font-weight: 820;
+    }
+
+    .tool.primary .eyebrow { background: #e5f3f2; color: var(--teal); }
+    .tool.secondary .eyebrow { background: #eef1f8; color: var(--night); }
+    .tool.docs .eyebrow { background: #edf3ee; color: var(--sage); }
+
+    h2 {
+      font-size: 19px;
+      line-height: 1.18;
+    }
+
+    .tool p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .path {
+      margin-top: auto;
+      color: #3e4840;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      h1 { font-size: 29px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Koala Internal Tools</h1>
+      <p class="subline">Working surfaces for content research, app-flow planning, and the growth operating system.</p>
+    </header>
+
+    <section class="grid" aria-label="Internal tools">
+      <a class="tool primary" href="http://127.0.0.1:3000">
+        <span class="eyebrow">Growth</span>
+        <h2>Growth Studio</h2>
+        <p>Track competitor App Store stats, campaign-channel evidence, Reel or TikTok references, and Koala-ready briefs.</p>
+        <span class="path">internal/content-studio/</span>
+      </a>
+
+      <a class="tool secondary" href="../design/figma-export/editor.html">
+        <span class="eyebrow">App Flow</span>
+        <h2>Flow Editor</h2>
+        <p>Tag app screenshots by content use, capture difficulty, shot role, missing states, and production notes.</p>
+        <span class="path">design/figma-export/editor.html</span>
+      </a>
+
+      <a class="tool docs" href="./growth-wiki/internal-tooling-plan.md">
+        <span class="eyebrow">System</span>
+        <h2>Tooling Plan</h2>
+        <p>Roadmap for connecting references, app captures, production status, and post-performance review.</p>
+        <span class="path">internal/growth-wiki/internal-tooling-plan.md</span>
+      </a>
+    </section>
+  </main>
+</body>
+</html>
