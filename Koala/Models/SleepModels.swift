@@ -280,12 +280,6 @@ struct SleepSoundSummary: Equatable {
         }
     }
 
-    func count(for kind: SleepSoundEventKind) -> Int {
-        switch kind {
-        case .snoring: snoringCount
-        case .talking: talkingCount
-        }
-    }
 }
 
 struct SleepAudioRecording: Identifiable, Codable, Equatable {
@@ -487,15 +481,6 @@ struct SleepStageProbabilities: Codable, Equatable {
             return "Unknown/noisy"
         }
         return dominantKnownPhase.shortLabel
-    }
-
-    func probability(for phase: SleepPhaseKind) -> Double {
-        switch phase {
-        case .awake: wake
-        case .core: core
-        case .deep: deep
-        case .rem: rem
-        }
     }
 
     private static func clamped(_ value: Double) -> Double {
@@ -888,23 +873,6 @@ struct SleepNight: Identifiable, Codable, Equatable {
             return "Mixed phase estimates"
         }
         return "No phases"
-    }
-
-    var phaseSourceDetail: String {
-        let sources = Set(phaseSegments.map(\.source))
-        if sources == [.koalaAudioEstimate] {
-            return SleepPhaseSource.koalaAudioEstimate.detail
-        }
-        if sources == [.manualEstimate] {
-            return SleepPhaseSource.manualEstimate.detail
-        }
-        if sources == [.sleepWindowEstimate] {
-            return SleepPhaseSource.sleepWindowEstimate.detail
-        }
-        if !phaseSegments.isEmpty {
-            return "Estimated from available Koala sleep inputs. These are not clinical sleep-stage measurements."
-        }
-        return "Save a sleep session or manual log to see an estimated phase breakdown."
     }
 
     var audioSampleSummary: String {
@@ -1463,7 +1431,6 @@ enum KoalaSeedData {
     ]
 
     static let freeSoundscapeID = "rain"
-    static let freeSoundscapeIDs: Set<String> = Set(soundscapes.map(\.id))
 }
 
 extension TimeInterval {

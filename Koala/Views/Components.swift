@@ -161,34 +161,6 @@ struct StatTile: View {
     }
 }
 
-struct SleepScoreRing: View {
-    let score: Int
-    var lineWidth: CGFloat = 13
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(.white.opacity(0.08), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: CGFloat(score) / 100)
-                .stroke(
-                    KoalaTheme.sleepGradient,
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 0) {
-                Text("\(score)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(KoalaTheme.primaryText)
-                Text("rest")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(KoalaTheme.secondaryText)
-            }
-        }
-        .accessibilityLabel("Rest score \(score)")
-    }
-}
-
 struct FactorChip: View {
     let factor: SleepFactor
     let isSelected: Bool
@@ -233,30 +205,6 @@ struct SectionTitle: View {
                     .foregroundStyle(KoalaTheme.teal)
             }
         }
-    }
-}
-
-struct EmptyStatePanel: View {
-    let symbol: String
-    let title: String
-    let message: String
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.title)
-                .foregroundStyle(KoalaTheme.teal)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(KoalaTheme.primaryText)
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(KoalaTheme.secondaryText)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(22)
-        .koalaPanel()
     }
 }
 

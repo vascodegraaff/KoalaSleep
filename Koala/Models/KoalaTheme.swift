@@ -47,17 +47,6 @@ enum KoalaTheme {
     static let lightBar = Color(hex: 0x5ec5e8)
     static let awakeBar = Color(hex: 0xef6ea3)        // sleep-stage timeline "Awake" lane
 
-    static let homeHeroGradient = LinearGradient(
-        colors: [
-            Color(hex: 0x0c1030),
-            Color(hex: 0x1b2154),
-            Color(hex: 0x3a3f86),
-            Color(hex: 0x2e336e)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
     /// Green backdrop shared by the Challenges board (matches the in-app challenge palette).
     static let challengeGreenGradient = LinearGradient(
         colors: [Color(hex: 0x4bad63), Color(hex: 0x3fa85c), Color(hex: 0x2f8552)],

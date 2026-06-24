@@ -1093,10 +1093,6 @@ struct AlarmEditSheet: View {
         date.formatted(date: .omitted, time: .shortened)
     }
 
-    private var windDownLeadDescription: String {
-        windDownLeadMinutes == 0 ? "At bedtime" : "\(windDownLeadMinutes)m"
-    }
-
     private var windDownSubtitle: String {
         if windDownLeadMinutes == 0 {
             return "Nudge right at your \(timeText(bedtime)) bedtime."

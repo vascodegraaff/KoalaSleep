@@ -24,7 +24,6 @@
 		9849F0988C236E93D381B0A6 /* RoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */; };
 		AE9396B18CBCFBC10AEED25F /* SleepModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */; };
 		AEEA226ECAA4F5E5C3683832 /* night-forest.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F8C5DD388F23C445DD4E2311 /* night-forest.m4a */; };
-		B3833922FCAD1BE65D8C7775 /* TrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CFEFC4A7761DE9F4325771C /* TrendsView.swift */; };
 		B8F7151CB424404AED87CF88 /* KoalaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */; };
 		C4910B826539FE5CB2B6653C /* SleepAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */; };
 		C96584F99103A97A483337CE /* StatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D7DD67A10E13A248195B4C /* StatisticsView.swift */; };
@@ -56,7 +55,6 @@
 		5051AA442991C79996C093F3 /* AlarmPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmPlayer.swift; sourceTree = "<group>"; };
 		50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepPhaseAnalyzer.swift; sourceTree = "<group>"; };
 		521E746ECC301BFB00E04BA2 /* SoundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundsView.swift; sourceTree = "<group>"; };
-		6CFEFC4A7761DE9F4325771C /* TrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsView.swift; sourceTree = "<group>"; };
 		7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSoundPlayer.swift; sourceTree = "<group>"; };
 		803D5089ED0C425EAAF38F1D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaFlowSnapshotTests.swift; sourceTree = "<group>"; };
@@ -104,7 +102,6 @@
 				521E746ECC301BFB00E04BA2 /* SoundsView.swift */,
 				B4D7DD67A10E13A248195B4C /* StatisticsView.swift */,
 				269741A11918B278D0F6801A /* TrackSleepView.swift */,
-				6CFEFC4A7761DE9F4325771C /* TrendsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -301,7 +298,6 @@
 				60EDBF482695E7FD9AA7E0E8 /* SoundsView.swift in Sources */,
 				C96584F99103A97A483337CE /* StatisticsView.swift in Sources */,
 				282A95E135C30CD0884D83B0 /* TrackSleepView.swift in Sources */,
-				B3833922FCAD1BE65D8C7775 /* TrendsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
