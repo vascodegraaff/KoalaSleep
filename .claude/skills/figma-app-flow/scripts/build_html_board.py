@@ -8,6 +8,7 @@ MCP, or network needed. Useful as an offline deliverable or when the Figma quota
 Usage: build_html_board.py [out_html]   (default: design/figma-export/flow.html)
 """
 import base64
+import html as html_lib
 import json
 import os
 import sys
@@ -56,14 +57,20 @@ def main():
             node = m["nodes"][key]
             png = os.path.join(screens, key.replace("/", "__") + ".png")
             primary = " primary" if node.get("primary") else ""
+            safe_key = html_lib.escape(key, quote=True)
+            safe_title = html_lib.escape(node["title"], quote=True)
+            safe_type = html_lib.escape(node.get("type", ""), quote=True)
+            safe_group = html_lib.escape(node.get("group", ""), quote=True)
             if os.path.exists(png):
-                inner = f'<img src="{b64_img(png)}" alt="{key}"/>'
+                inner = f'<img src="{b64_img(png)}" alt="{safe_key}"/>'
             else:
                 inner = '<div class="ph">no capture</div>'
-            note = f'<div class="note">{node.get("note","")}</div>' if node.get("note") else ""
+            note_text = html_lib.escape(node.get("note", ""))
+            note = f'<div class="note">{note_text}</div>' if node.get("note") else ""
             frames_html.append(
-                f'<div class="lbl{primary}" style="left:{x}px;top:{y-26}px;width:{FW}px">{node["title"]}</div>'
-                f'<div class="frame" style="left:{x}px;top:{y}px;width:{FW}px;height:{FH}px">{inner}</div>'
+                f'<div class="lbl{primary}" style="left:{x}px;top:{y-26}px;width:{FW}px">{html_lib.escape(node["title"])}</div>'
+                f'<div class="frame" data-key="{safe_key}" data-title="{safe_title}" data-type="{safe_type}" '
+                f'data-group="{safe_group}" style="left:{x}px;top:{y}px;width:{FW}px;height:{FH}px">{inner}</div>'
                 f'<div class="noteWrap" style="left:{x}px;top:{y+FH+8}px;width:{FW}px">{note}</div>'
             )
             box[key] = (x, y, FW, FH)
@@ -102,7 +109,7 @@ def main():
         if e.get("label"):
             labels.append(
                 f'<text x="{(x0+x1)/2:.0f}" y="{(y0+y1)/2-6:.0f}" fill="{c}" font-size="11" '
-                f'text-anchor="middle" paint-order="stroke" stroke="#f4f4f6" stroke-width="3">{e["label"]}</text>'
+                f'text-anchor="middle" paint-order="stroke" stroke="#f4f4f6" stroke-width="3">{html_lib.escape(e["label"])}</text>'
             )
     for c in seen_colors:
         markers.append(
@@ -114,6 +121,125 @@ def main():
         f'<span style="color:{EDGE_COLOR[t]}">&#9632;</span> {t}'
         for t in ["tab", "sheet", "cover", "alert", "push", "dismiss", "state"]
     )
+
+    figma_config = os.path.join(ROOT, m.get("figmaConfigPath", "design/figma-export/figma.json"))
+    figma_url = ""
+    if os.path.exists(figma_config):
+        try:
+            figma_url = json.load(open(figma_config)).get("url", "")
+        except (OSError, json.JSONDecodeError):
+            figma_url = ""
+    figma_link = (
+        f'<a class="btn secondary" href="{html_lib.escape(figma_url, quote=True)}" target="_blank" '
+        f'rel="noreferrer">Open Figma</a>'
+        if figma_url else ""
+    )
+    toolbar = f"""
+  <div class="toolbar">
+    {figma_link}
+    <button class="btn" type="button" id="copyFigmaAssets">Copy assets to Figma</button>
+    <span class="copyStatus" id="copyStatus" aria-live="polite"></span>
+  </div>"""
+
+    copy_script = """
+<script>
+(() => {
+  const boardWidth = __BOARD_WIDTH__;
+  const boardHeight = __BOARD_HEIGHT__;
+  const appName = __APP_NAME__;
+  const status = document.getElementById("copyStatus");
+  const button = document.getElementById("copyFigmaAssets");
+
+  const px = value => Number.parseFloat(String(value || "0").replace("px", "")) || 0;
+  const esc = value => String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  function frameRect(frame) {
+    return {
+      x: px(frame.style.left),
+      y: px(frame.style.top),
+      w: px(frame.style.width),
+      h: px(frame.style.height),
+    };
+  }
+
+  function buildSvgPayload() {
+    const frames = Array.from(document.querySelectorAll(".frame[data-key]"))
+      .filter(frame => frame.querySelector("img"));
+    const defs = [];
+    const body = [
+      `<rect x="0" y="0" width="${boardWidth}" height="${boardHeight}" fill="#f4f4f6"/>`,
+      `<text x="120" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="40" font-weight="700" fill="#1c1c28">${esc(appName)} - App Flow</text>`,
+    ];
+
+    frames.forEach((frame, index) => {
+      const img = frame.querySelector("img");
+      const rect = frameRect(frame);
+      const clipId = `koalaClip${index}`;
+      const label = frame.dataset.title || frame.dataset.key || "";
+      defs.push(`<clipPath id="${clipId}"><rect x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}" rx="28" ry="28"/></clipPath>`);
+      body.push(`<text x="${rect.x}" y="${rect.y - 10}" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#5f6272">${esc(label)}</text>`);
+      body.push(`<image href="${img.src}" x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`);
+      body.push(`<rect x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}" rx="28" ry="28" fill="none" stroke="#000000" stroke-opacity="0.1" stroke-width="1"/>`);
+    });
+
+    return {
+      count: frames.length,
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${boardWidth}" height="${boardHeight}" viewBox="0 0 ${boardWidth} ${boardHeight}"><defs>${defs.join("")}</defs>${body.join("")}</svg>`,
+    };
+  }
+
+  async function copyTextFallback(text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    if (!ok) throw new Error("copy command was blocked");
+  }
+
+  async function copyAssets() {
+    const { count, svg } = buildSvgPayload();
+    if (!count) {
+      status.textContent = "No captured assets.";
+      return;
+    }
+
+    const html = `<!doctype html><html><body>${svg}</body></html>`;
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html], { type: "text/html" }),
+            "text/plain": new Blob([svg], { type: "text/plain" }),
+          }),
+        ]);
+      } else {
+        await copyTextFallback(svg);
+      }
+      status.textContent = `Copied ${count} assets. Paste in Figma.`;
+    } catch (error) {
+      try {
+        await copyTextFallback(svg);
+        status.textContent = `Copied SVG markup for ${count} assets.`;
+      } catch (fallbackError) {
+        status.textContent = "Clipboard copy was blocked.";
+        console.error(error, fallbackError);
+      }
+    }
+  }
+
+  button?.addEventListener("click", copyAssets);
+})();
+</script>
+""".replace("__BOARD_WIDTH__", str(W)).replace("__BOARD_HEIGHT__", str(H)).replace("__APP_NAME__", json.dumps(m["app"]))
 
     html = f"""<!doctype html><html><head><meta charset="utf-8">
 <title>{m['app']} — App Flow</title>
@@ -133,13 +259,23 @@ def main():
          color:#5b5b73; border:1px dashed #c8c8d2; box-sizing:border-box; }}
   .noteWrap {{ position:absolute; }}
   .note {{ font-size:11px; color:#7a7c8c; line-height:1.35; }}
+  .toolbar {{ position:fixed; top:18px; right:18px; z-index:20; display:flex; align-items:center; gap:8px;
+              padding:8px; border:1px solid rgba(28,28,40,.12); border-radius:8px;
+              background:rgba(255,255,255,.88); box-shadow:0 8px 24px rgba(20,20,40,.12);
+              backdrop-filter:blur(12px); }}
+  .btn {{ appearance:none; border:0; border-radius:8px; padding:9px 12px; background:#1c1c28;
+          color:#fff; font:600 13px -apple-system,Inter,system-ui,sans-serif; text-decoration:none;
+          cursor:pointer; white-space:nowrap; }}
+  .btn.secondary {{ border:1px solid rgba(28,28,40,.18); background:#fff; color:#1c1c28; }}
+  .btn:hover {{ filter:brightness(.96); }}
+  .copyStatus {{ min-width:156px; color:#55576a; font-size:12px; white-space:nowrap; }}
 </style></head>
-<body><div class="board">
+<body>{toolbar}<div class="board">
   <h1>{m['app']} — App Flow</h1>
   <div class="legend">{legend}</div>
   <svg class="edges"><defs>{''.join(markers)}</defs>{''.join(lines)}{''.join(labels)}</svg>
   {''.join(frames_html)}
-</div></body></html>"""
+</div>{copy_script}</body></html>"""
 
     with open(out, "w") as f:
         f.write(html)

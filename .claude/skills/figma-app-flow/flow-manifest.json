@@ -20,10 +20,13 @@
     "screen/splash":               { "title": "Splash",                 "type": "screen", "group": "launch",     "note": "Intro: koala image scales 0.94->1.0, content fades + slides up 10pt over 0.45s easeOut; crossfades to next over 0.32s after 1.15s." },
 
     "screen/onboarding-meet":        { "title": "1 · Meet your koala",   "type": "screen", "group": "onboarding" },
-    "screen/onboarding-schedule":    { "title": "2 · When do you sleep?","type": "screen", "group": "onboarding", "note": "Drag the moon/sunrise on the dial (0.22s easeInOut step transitions)." },
-    "screen/onboarding-permissions": { "title": "3 · Permissions",       "type": "screen", "group": "onboarding", "note": "'Enable & continue' shows a button spinner, then iOS mic + notification system alerts." },
-    "screen/onboarding-sleepaid":    { "title": "4 · Pick a sleep sound","type": "screen", "group": "onboarding" },
-    "screen/onboarding-ready":       { "title": "5 · You're all set",    "type": "screen", "group": "onboarding" },
+    "screen/onboarding-goal":        { "title": "2 · Sleep goal",        "type": "screen", "group": "onboarding" },
+    "screen/onboarding-schedule":    { "title": "3 · When do you sleep?","type": "screen", "group": "onboarding", "note": "Drag the moon/sunrise on the dial (0.22s easeInOut step transitions)." },
+    "screen/onboarding-blockers":    { "title": "4 · Sleep blockers",    "type": "screen", "group": "onboarding" },
+    "screen/onboarding-permissions": { "title": "5 · Permissions",       "type": "screen", "group": "onboarding", "note": "'Enable & continue' shows a button spinner, then iOS mic + notification system alerts." },
+    "screen/onboarding-sleepaid":    { "title": "6 · Pick a sleep sound","type": "screen", "group": "onboarding" },
+    "screen/onboarding-building":  { "title": "7 · Building plan",     "type": "screen", "group": "onboarding", "note": "Auto-advances to ready after ~1.4s." },
+    "screen/onboarding-ready":       { "title": "8 · Tonight's plan",    "type": "screen", "group": "onboarding" },
 
     "screen/dashboard-populated":  { "title": "Home (Today)",           "type": "screen", "group": "home", "primary": true, "note": "Koala 'breathes' (scale loop, 2.6s easeInOut repeatForever); stars twinkle (3s repeatForever); live elapsed clock when a session is active." },
     "screen/dashboard-empty":      { "title": "Home — empty",           "type": "screen", "group": "home" },
@@ -41,6 +44,8 @@
     "screen/account-populated":    { "title": "Profile",                "type": "screen", "group": "profile", "primary": true },
     "screen/account-empty":        { "title": "Profile — empty",        "type": "screen", "group": "profile" },
     "screen/challenges-board":     { "title": "Challenges board",       "type": "screen", "group": "profile" },
+    "cover/achievement-streak":    { "title": "Achievement — streak",   "type": "cover",  "group": "profile", "note": "Full-screen unlock cover. Streaks use a light number-first treatment inspired by BitePal's day-streak screen, with a draggable day strip." },
+    "cover/achievement-challenge": { "title": "Achievement — challenge","type": "cover",  "group": "profile", "note": "Full-screen unlock cover. Challenges use the green celebration treatment with a native ShareLink, Challenges shortcut, and draggable/tappable badge card." },
     "sheet/sound-picker":          { "title": "Sleep sound picker",     "type": "sheet",  "group": "profile" },
     "sheet/koala-name":            { "title": "Name your koala",        "type": "sheet",  "group": "profile" },
     "anim/alarm-window-expanded":  { "title": "Alarm editor — window on","type": "anim",  "group": "profile" },
@@ -51,10 +56,13 @@
     { "from": "screen/splash", "to": "screen/onboarding-meet", "type": "replace", "label": "first run" },
     { "from": "screen/splash", "to": "screen/dashboard-populated", "type": "replace", "label": "returning" },
 
-    { "from": "screen/onboarding-meet", "to": "screen/onboarding-schedule", "type": "replace", "label": "Continue" },
-    { "from": "screen/onboarding-schedule", "to": "screen/onboarding-permissions", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-meet", "to": "screen/onboarding-goal", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-goal", "to": "screen/onboarding-schedule", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-schedule", "to": "screen/onboarding-blockers", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-blockers", "to": "screen/onboarding-permissions", "type": "replace", "label": "Continue" },
     { "from": "screen/onboarding-permissions", "to": "screen/onboarding-sleepaid", "type": "replace", "label": "Enable & continue" },
-    { "from": "screen/onboarding-sleepaid", "to": "screen/onboarding-ready", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-sleepaid", "to": "screen/onboarding-building", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-building", "to": "screen/onboarding-ready", "type": "replace", "label": "auto" },
     { "from": "screen/onboarding-ready", "to": "screen/dashboard-populated", "type": "replace", "label": "Go to Home" },
 
     { "from": "screen/dashboard-populated", "to": "screen/stats-populated", "type": "tab", "label": "Stats tab" },
@@ -75,6 +83,10 @@
     { "from": "screen/account-populated", "to": "sheet/koala-name", "type": "sheet", "label": "Koala's name" },
     { "from": "screen/account-populated", "to": "anim/alarm-window-expanded", "type": "sheet", "label": "Wake time" },
     { "from": "screen/account-populated", "to": "screen/challenges-board", "type": "push", "label": "Challenges" },
+    { "from": "screen/challenges-board", "to": "cover/achievement-streak", "type": "cover", "label": "streak unlocked" },
+    { "from": "screen/challenges-board", "to": "cover/achievement-challenge", "type": "cover", "label": "challenge complete" },
+    { "from": "cover/achievement-streak", "to": "screen/challenges-board", "type": "dismiss", "label": "Challenges / Continue" },
+    { "from": "cover/achievement-challenge", "to": "screen/challenges-board", "type": "dismiss", "label": "Challenges / Continue" },
     { "from": "screen/account-populated", "to": "screen/account-empty", "type": "state", "label": "no data" }
   ],
 
@@ -83,6 +95,7 @@
     { "name": "Smart-wake window toggle","keyframes": ["anim/alarm-window-expanded", "anim/alarm-window-collapsed"], "duration": "0.2s", "curve": "easeInOut", "note": "Toggling 'Smart wake alarm' shows/hides the Wake-window stepper." },
     { "name": "Month calendar expand",   "keyframes": ["screen/stats-populated", "sheet/stats-month-calendar"], "duration": "0.32s", "curve": "snappy", "note": "Day-label header expands into the full month grid." },
     { "name": "Sleep -> morning",        "keyframes": ["cover/sleep-mode-active", "cover/sleep-mode-morning"], "duration": "gesture", "curve": "interactive", "note": "Sliding the 'Slide to stop' handle up ends the session and reveals the morning summary." },
+    { "name": "Achievement unlock",      "keyframes": ["cover/achievement-streak", "cover/achievement-challenge"], "duration": "0.7s", "curve": "spring", "note": "Cover enters as a full-screen reward. Mascot fades/slides in, medallion scales and spins once; streak strip and challenge badge respond to drag/tap with haptics." },
     { "name": "Alarm ring / snooze",     "keyframes": [], "annotateOn": "cover/sleep-mode-active", "duration": "0.3s", "curve": "easeInOut", "note": "TIME-DRIVEN (not auto-captured): at wake time the cover shows 'Good morning!' with Stop / Snooze; Snooze starts a 9-minute countdown ('Snoozing'). To capture these, add a launch hook that forces SleepModeView.alarmPhase." },
     { "name": "Koala breathing",         "keyframes": [], "annotateOn": "screen/dashboard-populated", "duration": "2.6s", "curve": "easeInOut repeatForever", "note": "Ambient loop on Home + Sleep Mode; stars twinkle on a separate 3s loop." }
   ],

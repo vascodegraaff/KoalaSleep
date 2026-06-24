@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KoalaSleep App Flow Editor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f5f1;
+      --grid: #dde3d8;
+      --surface: #ffffff;
+      --surface-soft: #eef3ef;
+      --ink: #161922;
+      --muted: #667064;
+      --line: #d8dfd4;
+      --line-strong: #b7c2b6;
+      --night: #202640;
+      --teal: #317f82;
+      --sage: #5f866f;
+      --coral: #cc6b58;
+      --blue: #5174a5;
+      --amber: #be8732;
+      --shadow: 0 14px 34px rgba(27, 33, 45, 0.13);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; letter-spacing: 0; }
+    button { cursor: pointer; }
+
+    .app {
+      min-height: 100svh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: minmax(300px, 1fr) auto;
+      gap: 18px;
+      align-items: end;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(249, 250, 247, 0.94);
+      backdrop-filter: blur(14px);
+    }
+
+    h1 {
+      font-size: 28px;
+      line-height: 1.08;
+    }
+
+    .subline {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 800;
+      padding: 0 12px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .button.primary {
+      border-color: #225e60;
+      background: var(--teal);
+      color: white;
+    }
+
+    .button.dark {
+      border-color: var(--night);
+      background: var(--night);
+      color: white;
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+    }
+
+    .boardPane {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      border-right: 1px solid var(--line);
+      background: #eef2ec;
+    }
+
+    .boardTools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(244, 245, 241, 0.94);
+    }
+
+    .filters,
+    .searchTools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .filterButton {
+      min-height: 32px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .filterButton.active {
+      border-color: var(--night);
+      background: var(--night);
+      color: white;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      min-height: 40px;
+      padding: 9px 10px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(49, 127, 130, 0.14);
+    }
+
+    textarea {
+      min-height: 82px;
+      resize: vertical;
+      line-height: 1.38;
+    }
+
+    label {
+      color: #3d4439;
+      font-size: 12px;
+      font-weight: 820;
+    }
+
+    .searchTools input {
+      width: 240px;
+      min-height: 34px;
+      padding: 7px 9px;
+    }
+
+    .canvasViewport {
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+      background:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 32px 32px;
+      background-color: #f2f5f0;
+    }
+
+    .canvas {
+      position: relative;
+      width: 2260px;
+      height: 4020px;
+      transform-origin: 0 0;
+    }
+
+    .edges {
+      position: absolute;
+      inset: 0;
+      width: 2260px;
+      height: 4020px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .groupLabel {
+      position: absolute;
+      z-index: 2;
+      min-width: 180px;
+      padding: 8px 10px;
+      border: 1px solid rgba(32, 38, 64, 0.12);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.74);
+      color: #4d564a;
+      font-size: 12px;
+      font-weight: 850;
+      text-transform: uppercase;
+    }
+
+    .frameNode {
+      position: absolute;
+      z-index: 3;
+      width: 186px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .frameNode.hidden { display: none; }
+
+    .frameNode.selected {
+      border-color: var(--night);
+      box-shadow: 0 0 0 3px rgba(32, 38, 64, 0.14), var(--shadow);
+    }
+
+    .frameNode.dragging {
+      cursor: grabbing;
+      z-index: 8;
+    }
+
+    .nodeHead {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 10px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nodeTitle {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .nodeType {
+      min-width: 48px;
+      border-radius: 999px;
+      padding: 3px 7px;
+      background: var(--surface-soft);
+      color: #485044;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 820;
+    }
+
+    .thumb {
+      width: 150px;
+      height: 325px;
+      margin: 10px auto;
+      overflow: hidden;
+      border-radius: 18px;
+      background: #171922;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .nodeMeta {
+      display: grid;
+      gap: 6px;
+      padding: 0 10px 10px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.28;
+    }
+
+    .statusPill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--sage);
+      flex: none;
+    }
+
+    .status-use-in-content .dot,
+    .status-filmable .dot { background: var(--teal); }
+    .status-needs-capture .dot { background: var(--amber); }
+    .status-review .dot { background: var(--blue); }
+    .status-archived .dot { background: var(--coral); }
+
+    .inspector {
+      min-height: 0;
+      overflow: auto;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      background: var(--surface);
+    }
+
+    .inspectorHead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .inspectorHead h2 {
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .inspectorActions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .toast {
+      min-height: 18px;
+      color: var(--sage);
+      font-size: 12px;
+      font-weight: 820;
+    }
+
+    .inspectorBody {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      padding: 16px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .twoCol {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .readonly {
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #f8faf7;
+      padding: 10px;
+      color: #374033;
+      font-size: 12px;
+      line-height: 1.42;
+    }
+
+    .brief {
+      min-height: 210px;
+      background: #f8faf7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .emptyState {
+      display: grid;
+      place-items: center;
+      min-height: 300px;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 1120px) {
+      .topbar,
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .actions { justify-content: flex-start; }
+      .inspector { border-top: 1px solid var(--line); }
+    }
+
+    @media (max-width: 760px) {
+      h1 { font-size: 23px; }
+      .topbar { padding: 15px 14px; }
+      .boardTools { align-items: stretch; }
+      .searchTools,
+      .searchTools input { width: 100%; }
+      .twoCol { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <section>
+        <h1>KoalaSleep App Flow Editor</h1>
+        <p class="subline">Editable internal layer for tagging app screens, content moments, and missing captures.</p>
+      </section>
+      <nav class="actions" aria-label="App flow actions">
+        <a class="button" href="./flow.html">Open static flow</a>
+        <button class="button dark" type="button" id="copySelected">Copy selected brief</button>
+        <button class="button" type="button" id="copyAll">Copy all notes</button>
+        <button class="button primary" type="button" id="downloadJson">Download JSON</button>
+      </nav>
+    </header>
+
+    <section class="workspace">
+      <section class="boardPane" aria-label="Editable app flow board">
+        <div class="boardTools">
+          <div class="filters" id="groupFilters" aria-label="Group filters"></div>
+          <div class="searchTools">
+            <input id="search" type="search" placeholder="Search screens, notes, status">
+            <button class="button" type="button" id="tidyBoard">Tidy board</button>
+          </div>
+        </div>
+        <div class="canvasViewport" id="canvasViewport">
+          <div class="canvas" id="canvas">
+            <svg class="edges" id="edges" aria-hidden="true"></svg>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Selected screen editor">
+        <div class="inspectorHead">
+          <h2 id="inspectorTitle">Screen details</h2>
+          <div class="inspectorActions">
+            <button class="button" type="button" id="markFilmable">Mark filmable</button>
+            <button class="button" type="button" id="resetSelected">Reset</button>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+        <div class="inspectorBody" id="inspectorBody"></div>
+      </aside>
+    </section>
+  </main>
+
+  <script id="flowManifest" type="application/json">
+{
+  "app": "KoalaSleep",
+  "groups": [
+    { "id": "launch", "title": "Launch" },
+    { "id": "onboarding", "title": "Onboarding" },
+    { "id": "home", "title": "Home" },
+    { "id": "sleepmode", "title": "Sleep Mode" },
+    { "id": "stats", "title": "Stats" },
+    { "id": "profile", "title": "Profile" }
+  ],
+  "nodes": {
+    "screen/splash": { "title": "Splash", "type": "screen", "group": "launch", "note": "Intro: koala image scales 0.94->1.0, content fades + slides up 10pt over 0.45s easeOut; crossfades to next over 0.32s after 1.15s." },
+    "screen/onboarding-meet": { "title": "1 - Meet your koala", "type": "screen", "group": "onboarding" },
+    "screen/onboarding-schedule": { "title": "2 - When do you sleep?", "type": "screen", "group": "onboarding", "note": "Drag the moon/sunrise on the dial (0.22s easeInOut step transitions)." },
+    "screen/onboarding-permissions": { "title": "3 - Permissions", "type": "screen", "group": "onboarding", "note": "'Enable & continue' shows a button spinner, then iOS mic + notification system alerts." },
+    "screen/onboarding-sleepaid": { "title": "4 - Pick a sleep sound", "type": "screen", "group": "onboarding" },
+    "screen/onboarding-ready": { "title": "5 - You're all set", "type": "screen", "group": "onboarding" },
+    "screen/dashboard-populated": { "title": "Home (Today)", "type": "screen", "group": "home", "primary": true, "note": "Koala 'breathes' (scale loop, 2.6s easeInOut repeatForever); stars twinkle (3s repeatForever); live elapsed clock when a session is active." },
+    "screen/dashboard-empty": { "title": "Home - empty", "type": "screen", "group": "home" },
+    "alert/remember": { "title": "Remember (placement)", "type": "alert", "group": "sleepmode" },
+    "cover/sleep-mode-active": { "title": "Sleep Mode - active", "type": "cover", "group": "sleepmode", "note": "Full-screen night view: live timer (TimelineView), breathing koala, twinkling stars; minimisable. Mic sampling is disabled on the simulator (DEBUG panel shows 'Mic unavailable')." },
+    "cover/sleep-mode-wake-picker": { "title": "Sleep Mode - wake picker", "type": "cover", "group": "sleepmode" },
+    "sheet/sleep-mode-sound-picker": { "title": "Sleep Mode - sound picker", "type": "sheet", "group": "sleepmode" },
+    "cover/sleep-mode-morning": { "title": "Morning summary", "type": "cover", "group": "sleepmode", "note": "Sunrise gradient; quality rater slider. Reached by sliding the 'Slide to stop' handle up." },
+    "screen/stats-populated": { "title": "Stats", "type": "screen", "group": "stats", "primary": true, "note": "Day pager (snappy 0.32s); sleep-depth curve animates its draw; stage bar; hero score band recolours by score." },
+    "screen/stats-empty": { "title": "Stats - empty", "type": "screen", "group": "stats" },
+    "sheet/stats-month-calendar": { "title": "Month calendar", "type": "sheet", "group": "stats", "note": "Calendar expands inline from the day-label header (snappy 0.32s)." },
+    "screen/account-populated": { "title": "Profile", "type": "screen", "group": "profile", "primary": true },
+    "screen/account-empty": { "title": "Profile - empty", "type": "screen", "group": "profile" },
+    "screen/challenges-board": { "title": "Challenges board", "type": "screen", "group": "profile" },
+    "cover/achievement-streak": { "title": "Achievement - streak", "type": "cover", "group": "profile", "note": "Full-screen unlock cover. Streaks use a light number-first treatment inspired by BitePal's day-streak screen, with a draggable day strip." },
+    "cover/achievement-challenge": { "title": "Achievement - challenge", "type": "cover", "group": "profile", "note": "Full-screen unlock cover. Challenges use the green celebration treatment with a native ShareLink, Challenges shortcut, and draggable/tappable badge card." },
+    "sheet/sound-picker": { "title": "Sleep sound picker", "type": "sheet", "group": "profile" },
+    "sheet/koala-name": { "title": "Name your koala", "type": "sheet", "group": "profile" },
+    "anim/alarm-window-expanded": { "title": "Alarm editor - window on", "type": "anim", "group": "profile" },
+    "anim/alarm-window-collapsed": { "title": "Alarm editor - window off", "type": "anim", "group": "profile" }
+  },
+  "edges": [
+    { "from": "screen/splash", "to": "screen/onboarding-meet", "type": "replace", "label": "first run" },
+    { "from": "screen/splash", "to": "screen/dashboard-populated", "type": "replace", "label": "returning" },
+    { "from": "screen/onboarding-meet", "to": "screen/onboarding-schedule", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-schedule", "to": "screen/onboarding-permissions", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-permissions", "to": "screen/onboarding-sleepaid", "type": "replace", "label": "Enable & continue" },
+    { "from": "screen/onboarding-sleepaid", "to": "screen/onboarding-ready", "type": "replace", "label": "Continue" },
+    { "from": "screen/onboarding-ready", "to": "screen/dashboard-populated", "type": "replace", "label": "Go to Home" },
+    { "from": "screen/dashboard-populated", "to": "screen/stats-populated", "type": "tab", "label": "Stats tab" },
+    { "from": "screen/dashboard-populated", "to": "screen/account-populated", "type": "tab", "label": "Profile tab" },
+    { "from": "screen/dashboard-populated", "to": "alert/remember", "type": "alert", "label": "Start sleep" },
+    { "from": "screen/dashboard-populated", "to": "screen/dashboard-empty", "type": "state", "label": "no data" },
+    { "from": "alert/remember", "to": "cover/sleep-mode-active", "type": "cover", "label": "OK" },
+    { "from": "cover/sleep-mode-active", "to": "sheet/sleep-mode-sound-picker", "type": "sheet", "label": "Sleep Aid" },
+    { "from": "cover/sleep-mode-active", "to": "cover/sleep-mode-wake-picker", "type": "replace", "label": "tap clock" },
+    { "from": "cover/sleep-mode-active", "to": "cover/sleep-mode-morning", "type": "replace", "label": "Slide to stop" },
+    { "from": "cover/sleep-mode-morning", "to": "screen/dashboard-populated", "type": "dismiss", "label": "See full stats" },
+    { "from": "screen/stats-populated", "to": "sheet/stats-month-calendar", "type": "sheet", "label": "tap day label" },
+    { "from": "screen/stats-populated", "to": "screen/stats-empty", "type": "state", "label": "no data" },
+    { "from": "screen/account-populated", "to": "sheet/sound-picker", "type": "sheet", "label": "Sleep sound" },
+    { "from": "screen/account-populated", "to": "sheet/koala-name", "type": "sheet", "label": "Koala's name" },
+    { "from": "screen/account-populated", "to": "anim/alarm-window-expanded", "type": "sheet", "label": "Wake time" },
+    { "from": "screen/account-populated", "to": "screen/challenges-board", "type": "push", "label": "Challenges" },
+    { "from": "screen/challenges-board", "to": "cover/achievement-streak", "type": "cover", "label": "streak unlocked" },
+    { "from": "screen/challenges-board", "to": "cover/achievement-challenge", "type": "cover", "label": "challenge complete" },
+    { "from": "cover/achievement-streak", "to": "screen/challenges-board", "type": "dismiss", "label": "Challenges / Continue" },
+    { "from": "cover/achievement-challenge", "to": "screen/challenges-board", "type": "dismiss", "label": "Challenges / Continue" },
+    { "from": "screen/account-populated", "to": "screen/account-empty", "type": "state", "label": "no data" }
+  ],
+  "animations": [
+    { "name": "Splash intro", "keyframes": ["screen/splash"], "duration": "0.45s", "curve": "easeOut", "note": "Koala image scaleEffect 0.94 -> 1.0; content opacity 0 -> 1, offset y +10 -> 0." },
+    { "name": "Smart-wake window toggle", "keyframes": ["anim/alarm-window-expanded", "anim/alarm-window-collapsed"], "duration": "0.2s", "curve": "easeInOut", "note": "Toggling 'Smart wake alarm' shows/hides the Wake-window stepper." },
+    { "name": "Month calendar expand", "keyframes": ["screen/stats-populated", "sheet/stats-month-calendar"], "duration": "0.32s", "curve": "snappy", "note": "Day-label header expands into the full month grid." },
+    { "name": "Sleep -> morning", "keyframes": ["cover/sleep-mode-active", "cover/sleep-mode-morning"], "duration": "gesture", "curve": "interactive", "note": "Sliding the 'Slide to stop' handle up ends the session and reveals the morning summary." },
+    { "name": "Achievement unlock", "keyframes": ["cover/achievement-streak", "cover/achievement-challenge"], "duration": "0.7s", "curve": "spring", "note": "Cover enters as a full-screen reward. Mascot fades/slides in, medallion scales and spins once; streak strip and challenge badge respond to drag/tap with haptics." },
+    { "name": "Alarm ring / snooze", "keyframes": [], "annotateOn": "cover/sleep-mode-active", "duration": "0.3s", "curve": "easeInOut", "note": "TIME-DRIVEN (not auto-captured): at wake time the cover shows 'Good morning!' with Stop / Snooze; Snooze starts a 9-minute countdown ('Snoozing'). To capture these, add a launch hook that forces SleepModeView.alarmPhase." },
+    { "name": "Koala breathing", "keyframes": [], "annotateOn": "screen/dashboard-populated", "duration": "2.6s", "curve": "easeInOut repeatForever", "note": "Ambient loop on Home + Sleep Mode; stars twinkle on a separate 3s loop." }
+  ]
+}
+  </script>
+
+  <script>
+    const STORAGE_KEY = "koala.appFlowEditor.v1";
+    const manifest = JSON.parse(document.getElementById("flowManifest").textContent);
+    const edgeColor = {
+      tab: "#5174a5",
+      sheet: "#317f82",
+      cover: "#775fb2",
+      alert: "#cc6b58",
+      push: "#5f866f",
+      dismiss: "#80869a",
+      replace: "#80869a",
+      state: "#6d7185"
+    };
+    const statuses = ["Candidate", "Use in content", "Filmable", "Needs capture", "Review", "Archived"];
+    const uses = ["Hook demo", "Product payoff", "Trust/privacy", "Setup/context", "CTA", "Not for content"];
+    const difficulties = ["Easy", "Medium", "Hard"];
+    const nodeWidth = 186;
+    const nodeHeight = 426;
+
+    let annotations = loadAnnotations();
+    let selectedId = Object.keys(manifest.nodes)[0];
+    let groupFilter = "All";
+    let searchQuery = "";
+    let dragState = null;
+
+    const canvas = document.getElementById("canvas");
+    const edgesSvg = document.getElementById("edges");
+    const inspectorBody = document.getElementById("inspectorBody");
+    const inspectorTitle = document.getElementById("inspectorTitle");
+    const groupFilters = document.getElementById("groupFilters");
+    const toast = document.getElementById("toast");
+
+    document.getElementById("search").addEventListener("input", event => {
+      searchQuery = event.target.value.trim().toLowerCase();
+      renderBoard();
+    });
+
+    document.getElementById("tidyBoard").addEventListener("click", () => {
+      Object.keys(manifest.nodes).forEach(key => {
+        const pos = defaultPosition(key);
+        getAnnotation(key).x = pos.x;
+        getAnnotation(key).y = pos.y;
+      });
+      saveAndRender("Board tidied.");
+    });
+
+    document.getElementById("copySelected").addEventListener("click", () => {
+      copyText(buildBrief(selectedId), "Selected brief copied.");
+    });
+
+    document.getElementById("copyAll").addEventListener("click", () => {
+      const text = Object.keys(manifest.nodes).map(buildBrief).join("\n\n---\n\n");
+      copyText(text, "All notes copied.");
+    });
+
+    document.getElementById("downloadJson").addEventListener("click", () => {
+      const data = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        app: manifest.app,
+        annotations
+      }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "koala-app-flow-annotations.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      flash("JSON downloaded.");
+    });
+
+    document.getElementById("markFilmable").addEventListener("click", () => {
+      if (!selectedId) return;
+      getAnnotation(selectedId).status = "Filmable";
+      getAnnotation(selectedId).contentUse = getAnnotation(selectedId).contentUse || "Product payoff";
+      saveAndRender("Marked filmable.");
+    });
+
+    document.getElementById("resetSelected").addEventListener("click", () => {
+      if (!selectedId) return;
+      const pos = defaultPosition(selectedId);
+      annotations[selectedId] = { x: pos.x, y: pos.y };
+      saveAndRender("Selected screen reset.");
+    });
+
+    inspectorBody.addEventListener("input", handleInspectorChange);
+    inspectorBody.addEventListener("change", handleInspectorChange);
+
+    canvas.addEventListener("pointerdown", event => {
+      const nodeEl = event.target.closest(".frameNode");
+      if (!nodeEl) return;
+      selectedId = nodeEl.dataset.key;
+      renderInspector();
+      updateSelectionStyles();
+
+      const rect = nodeEl.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      dragState = {
+        key: selectedId,
+        element: nodeEl,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+        canvasLeft: canvasRect.left,
+        canvasTop: canvasRect.top,
+        moved: false
+      };
+      nodeEl.classList.add("dragging");
+      nodeEl.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", event => {
+      if (!dragState) return;
+      const annotation = getAnnotation(dragState.key);
+      const nextX = event.clientX - dragState.canvasLeft - dragState.offsetX;
+      const nextY = event.clientY - dragState.canvasTop - dragState.offsetY;
+      annotation.x = Math.max(20, Math.min(2040, Math.round(nextX / 8) * 8));
+      annotation.y = Math.max(58, Math.min(3500, Math.round(nextY / 8) * 8));
+      dragState.element.style.left = `${annotation.x}px`;
+      dragState.element.style.top = `${annotation.y}px`;
+      dragState.moved = true;
+      renderEdges();
+    });
+
+    canvas.addEventListener("pointerup", finishDrag);
+    canvas.addEventListener("pointercancel", finishDrag);
+
+    function finishDrag(event) {
+      if (!dragState) return;
+      dragState.element.classList.remove("dragging");
+      try {
+        dragState.element.releasePointerCapture(event.pointerId);
+      } catch (error) {
+        // Pointer capture may already be released.
+      }
+      if (dragState.moved) saveAnnotations();
+      dragState = null;
+    }
+
+    function handleInspectorChange(event) {
+      const field = event.target.dataset.field;
+      if (!field || !selectedId) return;
+      getAnnotation(selectedId)[field] = event.target.value;
+      saveAnnotations();
+      renderBoard();
+      updateBriefPreview();
+    }
+
+    function render() {
+      renderFilters();
+      renderBoard();
+      renderInspector();
+    }
+
+    function renderFilters() {
+      const options = ["All", ...manifest.groups.map(group => group.title)];
+      groupFilters.innerHTML = options.map(option => {
+        const active = option === groupFilter ? " active" : "";
+        return `<button class="filterButton${active}" type="button" data-filter="${escapeAttr(option)}">${escapeHtml(option)}</button>`;
+      }).join("");
+      groupFilters.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+          groupFilter = button.dataset.filter;
+          renderFilters();
+          renderBoard();
+        });
+      });
+    }
+
+    function renderBoard() {
+      canvas.querySelectorAll(".frameNode,.groupLabel").forEach(element => element.remove());
+
+      manifest.groups.forEach(group => {
+        const keys = Object.entries(manifest.nodes)
+          .filter(([, node]) => node.group === group.id)
+          .map(([key]) => key);
+        if (!keys.length) return;
+        const x = Math.min(...keys.map(key => getAnnotation(key).x));
+        const y = Math.min(...keys.map(key => getAnnotation(key).y));
+        const label = document.createElement("div");
+        label.className = "groupLabel";
+        label.style.left = `${x}px`;
+        label.style.top = `${Math.max(18, y - 44)}px`;
+        label.textContent = group.title;
+        canvas.appendChild(label);
+      });
+
+      Object.entries(manifest.nodes).forEach(([key, node]) => {
+        const annotation = getAnnotation(key);
+        const hidden = matchesFilters(key) ? "" : " hidden";
+        const selected = key === selectedId ? " selected" : "";
+        const status = annotation.status || "Candidate";
+        const nodeEl = document.createElement("article");
+        nodeEl.className = `frameNode${selected}${hidden} status-${slugify(status)}`;
+        nodeEl.dataset.key = key;
+        nodeEl.style.left = `${annotation.x}px`;
+        nodeEl.style.top = `${annotation.y}px`;
+        nodeEl.innerHTML = `
+          <div class="nodeHead">
+            <div class="nodeTitle">${escapeHtml(annotation.title || node.title)}</div>
+            <div class="nodeType">${escapeHtml(node.type)}</div>
+          </div>
+          <div class="thumb"><img src="${escapeAttr(imagePath(key))}" alt="${escapeAttr(node.title)}"></div>
+          <div class="nodeMeta">
+            <span class="statusPill"><span class="dot"></span>${escapeHtml(status)}</span>
+            <span>${escapeHtml(annotation.contentUse || "Content use TBD")}</span>
+          </div>
+        `;
+        canvas.appendChild(nodeEl);
+      });
+
+      renderEdges();
+    }
+
+    function renderEdges() {
+      const visible = new Set(Object.keys(manifest.nodes).filter(matchesFilters));
+      const defs = `<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="context-stroke"/></marker></defs>`;
+      const lines = manifest.edges
+        .filter(edge => visible.has(edge.from) && visible.has(edge.to))
+        .map(edge => {
+          const a = rectFor(edge.from);
+          const b = rectFor(edge.to);
+          const p = edgePoints(a, b);
+          const color = edgeColor[edge.type] || "#80869a";
+          const mx = (p.x1 + p.x2) / 2;
+          const my = (p.y1 + p.y2) / 2 - 6;
+          return `
+            <line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${color}" stroke-width="2.4" marker-end="url(#arrow)"></line>
+            <text x="${mx}" y="${my}" fill="${color}" font-size="11" text-anchor="middle" paint-order="stroke" stroke="#f2f5f0" stroke-width="3">${escapeHtml(edge.label || edge.type)}</text>
+          `;
+        }).join("");
+      edgesSvg.innerHTML = defs + lines;
+    }
+
+    function renderInspector() {
+      const node = selectedId ? manifest.nodes[selectedId] : null;
+      if (!node) {
+        inspectorTitle.textContent = "Screen details";
+        inspectorBody.innerHTML = `<div class="emptyState"><p>Select a frame on the board.</p></div>`;
+        return;
+      }
+      const annotation = getAnnotation(selectedId);
+      const relatedAnimations = manifest.animations.filter(item =>
+        (item.keyframes || []).includes(selectedId) || item.annotateOn === selectedId
+      );
+      const incoming = manifest.edges.filter(edge => edge.to === selectedId);
+      const outgoing = manifest.edges.filter(edge => edge.from === selectedId);
+
+      inspectorTitle.textContent = annotation.title || node.title;
+      inspectorBody.innerHTML = `
+        <div class="field">
+          <label for="editTitle">Label override</label>
+          <input id="editTitle" data-field="title" type="text" value="${escapeAttr(annotation.title || node.title)}">
+        </div>
+        <div class="twoCol">
+          <div class="field">
+            <label for="editStatus">Status</label>
+            <select id="editStatus" data-field="status">${selectOptions(statuses, annotation.status || "Candidate")}</select>
+          </div>
+          <div class="field">
+            <label for="editUse">Content use</label>
+            <select id="editUse" data-field="contentUse">${selectOptions(uses, annotation.contentUse || "Hook demo")}</select>
+          </div>
+        </div>
+        <div class="twoCol">
+          <div class="field">
+            <label for="editDifficulty">Capture difficulty</label>
+            <select id="editDifficulty" data-field="captureDifficulty">${selectOptions(difficulties, annotation.captureDifficulty || "Easy")}</select>
+          </div>
+          <div class="field">
+            <label for="editOwner">Owner</label>
+            <input id="editOwner" data-field="owner" type="text" value="${escapeAttr(annotation.owner || "")}" placeholder="Unassigned">
+          </div>
+        </div>
+        <div class="field">
+          <label for="editShotRole">Shot role</label>
+          <textarea id="editShotRole" data-field="shotRole">${escapeHtml(annotation.shotRole || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="editNotes">Content notes</label>
+          <textarea id="editNotes" data-field="notes">${escapeHtml(annotation.notes || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="editMissingCapture">Missing capture</label>
+          <textarea id="editMissingCapture" data-field="missingCapture">${escapeHtml(annotation.missingCapture || "")}</textarea>
+        </div>
+        <div class="field">
+          <label>Manifest context</label>
+          <div class="readonly">${escapeHtml(manifestContext(selectedId, node, incoming, outgoing, relatedAnimations))}</div>
+        </div>
+        <div class="field">
+          <label for="briefPreview">Production brief</label>
+          <textarea id="briefPreview" class="brief" readonly>${escapeHtml(buildBrief(selectedId))}</textarea>
+        </div>
+      `;
+    }
+
+    function manifestContext(key, node, incoming, outgoing, animations) {
+      const rows = [
+        `Key: ${key}`,
+        `Type: ${node.type}`,
+        `Group: ${groupTitle(node.group)}`,
+        `Manifest note: ${node.note || "None"}`
+      ];
+      if (incoming.length) rows.push(`Incoming: ${incoming.map(edge => `${edge.from} (${edge.label || edge.type})`).join(", ")}`);
+      if (outgoing.length) rows.push(`Outgoing: ${outgoing.map(edge => `${edge.to} (${edge.label || edge.type})`).join(", ")}`);
+      if (animations.length) rows.push(`Animations: ${animations.map(item => `${item.name} - ${item.note}`).join(" | ")}`);
+      return rows.join("\n");
+    }
+
+    function buildBrief(key) {
+      const node = manifest.nodes[key];
+      const annotation = getAnnotation(key);
+      return [
+        `# ${annotation.title || node.title}`,
+        "",
+        `Frame key: ${key}`,
+        `Group: ${groupTitle(node.group)}`,
+        `Type: ${node.type}`,
+        `Status: ${annotation.status || "Candidate"}`,
+        `Content use: ${annotation.contentUse || "TBD"}`,
+        `Capture difficulty: ${annotation.captureDifficulty || "TBD"}`,
+        `Owner: ${annotation.owner || "Unassigned"}`,
+        "",
+        `Shot role: ${annotation.shotRole || "TBD"}`,
+        `Content notes: ${annotation.notes || "TBD"}`,
+        `Missing capture: ${annotation.missingCapture || "None"}`,
+        "",
+        `Manifest note: ${node.note || "None"}`
+      ].join("\n");
+    }
+
+    function updateBriefPreview() {
+      const preview = document.getElementById("briefPreview");
+      if (preview && selectedId) preview.value = buildBrief(selectedId);
+      if (selectedId) {
+        const node = manifest.nodes[selectedId];
+        inspectorTitle.textContent = getAnnotation(selectedId).title || node.title;
+      }
+    }
+
+    function matchesFilters(key) {
+      const node = manifest.nodes[key];
+      const annotation = getAnnotation(key);
+      const groupOk = groupFilter === "All" || groupTitle(node.group) === groupFilter;
+      if (!groupOk) return false;
+      if (!searchQuery) return true;
+      const haystack = [
+        key,
+        node.title,
+        node.type,
+        groupTitle(node.group),
+        node.note,
+        annotation.title,
+        annotation.status,
+        annotation.contentUse,
+        annotation.captureDifficulty,
+        annotation.owner,
+        annotation.shotRole,
+        annotation.notes,
+        annotation.missingCapture
+      ].join(" ").toLowerCase();
+      return haystack.includes(searchQuery);
+    }
+
+    function rectFor(key) {
+      const annotation = getAnnotation(key);
+      return { x: annotation.x, y: annotation.y, w: nodeWidth, h: nodeHeight };
+    }
+
+    function edgePoints(a, b) {
+      const acx = a.x + a.w / 2;
+      const acy = a.y + a.h / 2;
+      const bcx = b.x + b.w / 2;
+      const bcy = b.y + b.h / 2;
+      if (b.x > a.x + a.w) return { x1: a.x + a.w, y1: acy, x2: b.x, y2: bcy };
+      if (b.x + b.w < a.x) return { x1: a.x, y1: acy, x2: b.x + b.w, y2: bcy };
+      if (b.y > a.y) return { x1: acx, y1: a.y + a.h, x2: bcx, y2: b.y };
+      return { x1: acx, y1: a.y, x2: bcx, y2: b.y + b.h };
+    }
+
+    function defaultPosition(key) {
+      const node = manifest.nodes[key];
+      const groupIndex = manifest.groups.findIndex(group => group.id === node.group);
+      const keysInGroup = Object.entries(manifest.nodes)
+        .filter(([, item]) => item.group === node.group)
+        .map(([itemKey]) => itemKey);
+      const row = Math.max(0, keysInGroup.indexOf(key));
+      return {
+        x: 72 + Math.max(0, groupIndex) * 330,
+        y: 96 + row * 486
+      };
+    }
+
+    function getAnnotation(key) {
+      if (!annotations[key]) {
+        annotations[key] = defaultAnnotation(key);
+      }
+      return annotations[key];
+    }
+
+    function defaultAnnotation(key) {
+      const pos = defaultPosition(key);
+      return {
+        x: pos.x,
+        y: pos.y,
+        status: "Candidate",
+        contentUse: "Hook demo",
+        captureDifficulty: "Easy",
+        owner: "",
+        shotRole: "",
+        notes: "",
+        missingCapture: ""
+      };
+    }
+
+    function loadAnnotations() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function saveAnnotations() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(annotations));
+    }
+
+    function saveAndRender(message) {
+      saveAnnotations();
+      render();
+      if (message) flash(message);
+    }
+
+    function imagePath(key) {
+      return `screens/${key.replace("/", "__")}.png`;
+    }
+
+    function groupTitle(groupId) {
+      return manifest.groups.find(group => group.id === groupId)?.title || groupId;
+    }
+
+    function selectOptions(options, selected) {
+      return options.map(option => {
+        const isSelected = option === selected ? " selected" : "";
+        return `<option value="${escapeAttr(option)}"${isSelected}>${escapeHtml(option)}</option>`;
+      }).join("");
+    }
+
+    async function copyText(text, message) {
+      try {
+        await navigator.clipboard.writeText(text);
+        flash(message);
+      } catch (error) {
+        const fallback = document.createElement("textarea");
+        fallback.value = text;
+        fallback.setAttribute("readonly", "");
+        fallback.style.position = "fixed";
+        fallback.style.left = "-9999px";
+        document.body.appendChild(fallback);
+        fallback.select();
+        document.execCommand("copy");
+        fallback.remove();
+        flash(message);
+      }
+    }
+
+    function flash(message) {
+      toast.textContent = message;
+      window.clearTimeout(flash.timer);
+      flash.timer = window.setTimeout(() => {
+        toast.textContent = "";
+      }, 2400);
+    }
+
+    function updateSelectionStyles() {
+      canvas.querySelectorAll(".frameNode").forEach(nodeEl => {
+        nodeEl.classList.toggle("selected", nodeEl.dataset.key === selectedId);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replace(/`/g, "&#096;");
+    }
+
+    function slugify(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 #
 # Usage:
 #   scripts/capture.sh [scenario]
-#     scenario = all (default) | main | onboarding | empty | splash
+#     scenario = all (default) | main | onboarding | empty | splash | achievements
 #
 # Env overrides:
 #   KOALA_SIM_ID   explicit simulator UDID (otherwise: booted device, else "iPhone 16")
@@ -32,7 +32,8 @@ case "$SCENARIO" in
   onboarding) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboarding" ;;
   empty)      ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureEmptyStates" ;;
   splash)     ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureSplash" ;;
-  *) echo "Unknown scenario: $SCENARIO (use all|main|onboarding|empty|splash)"; exit 2 ;;
+  achievements) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureAchievementUnlocks" ;;
+  *) echo "Unknown scenario: $SCENARIO (use all|main|onboarding|empty|splash|achievements)"; exit 2 ;;
 esac
 
 echo "==> Project: $PROJECT_ROOT"

@@ -38,7 +38,8 @@ Everything is data-driven by `flow-manifest.json`. To add a screen you add one
 - `scripts/build_html_board.py` — builds a self-contained **offline** HTML flow board
   (`design/figma-export/flow.html`) from the same screenshots + manifest. No Figma/MCP
   needed; opens in any browser. Use as a fallback when the Figma quota is exhausted, or
-  as a shareable artifact. (`scripts/extract_screenshots.py` is invoked by capture.sh.)
+  as a shareable artifact. Includes a toolbar button that copies the captured assets as
+  an SVG/HTML clipboard payload for pasting into the Figma page. (`scripts/extract_screenshots.py` is invoked by capture.sh.)
 - Capture output → `design/figma-export/screens/<nodeKey with / as __>.png`.
 - Figma target is remembered in `design/figma-export/figma.json`
   (`{ "fileKey": "...", "planKey": "...", "url": "..." }`).
@@ -60,7 +61,7 @@ This regenerates the Xcode project, runs the four capture scenarios on a booted
 simulator (set `KOALA_SIM_ID` to pin one), and writes PNGs to
 `design/figma-export/screens/`. Each test is defensive — a control that moved just
 drops one frame instead of failing the run. After it finishes, sanity-check the count
-(expect ~23) and, if a frame is missing, grep the log for `KOALASNAP` to see which
+(expect ~25) and, if a frame is missing, grep the log for `KOALASNAP` to see which
 steps fired, then re-run `testDumpTrees` (see Troubleshooting) to re-confirm labels.
 
 ### 2. Resolve the Figma target
@@ -139,7 +140,8 @@ in any browser. To render a PNG preview headless:
   variants, connected by navigation arrows colored by transition type (tab / sheet /
   cover / alert / push / dismiss / state).
 - **Sheets & covers**: Remember alert, Sleep Mode (active, wake picker, sound picker,
-  morning summary), month calendar, sound picker, name sheet, alarm editor.
+  morning summary), achievement unlock covers, month calendar, sound picker, name sheet,
+  alarm editor.
 - **Animations** as keyframe rows + notes: smart-wake window toggle, calendar expand,
   sleep→morning, splash intro; plus annotations for ambient loops (koala breathing,
   star twinkle) and the time-driven alarm ring/snooze (see below).
@@ -174,7 +176,7 @@ in any browser. To render a PNG preview headless:
   clears them each run; if you hand-edit arrows, don't tag them with `koalaEdge`.
 - **"reached the Figma MCP tool call limit on the Starter plan"**: each `upload_assets`
   call (and `use_figma`/`get_screenshot`) counts against the Figma plan's MCP quota, so a
-  full 23-frame sync can exhaust the Starter quota mid-run. The board structure and any
+full 25-frame sync can exhaust the Starter quota mid-run. The board structure and any
   fills that already POSTed are saved. Just re-run the sync once the quota resets (or on a
   higher plan): the builder updates the existing frames in place and you only need to
   re-upload the frames still showing the dark placeholder. The upload submit URLs expire
