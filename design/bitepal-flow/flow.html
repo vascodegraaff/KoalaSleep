@@ -1,0 +1,2680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BitePal - App Flow Map</title>
+  <style>
+    :root {
+      --bg: #f4f4f6;
+      --panel: #ffffff;
+      --ink: #1c1d24;
+      --muted: #626575;
+      --line: #d9dbe4;
+      --green: #36a66b;
+      --blue: #4f7dde;
+      --yellow: #d59b24;
+      --red: #d95d58;
+      --purple: #8065d8;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    }
+    a { color: inherit; }
+    .page {
+      width: min(100%, 1920px);
+      margin: 0 auto;
+      padding: 32px 28px 56px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(360px, 0.9fr);
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 24px;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 38px; line-height: 1.05; }
+    h2 { font-size: 24px; line-height: 1.15; }
+    h3 { font-size: 15px; line-height: 1.2; }
+    p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .lede { max-width: 760px; margin-top: 12px; font-size: 16px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-height: 84px;
+    }
+    .stat strong { display: block; font-size: 24px; line-height: 1; margin-bottom: 8px; }
+    .stat span { color: var(--muted); font-size: 13px; }
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(244, 244, 246, 0.94);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 0;
+      backdrop-filter: blur(12px);
+    }
+    .nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .opportunities {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 18px 0 32px;
+    }
+    .opportunity {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-height: 148px;
+    }
+    .opportunity h3 { margin-bottom: 8px; }
+    .flowSection {
+      margin: 32px 0;
+      border-top: 1px solid var(--line);
+      padding-top: 24px;
+    }
+    .sectionHead {
+      display: grid;
+      grid-template-columns: 360px minmax(280px, 680px);
+      gap: 28px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .flowStrip {
+      display: flex;
+      gap: 14px;
+      align-items: stretch;
+      overflow-x: auto;
+      padding: 4px 2px 18px;
+      scroll-snap-type: x proximity;
+    }
+    .node {
+      flex: 0 0 230px;
+      scroll-snap-align: start;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 10px 24px rgba(19, 20, 28, 0.08);
+    }
+    .shotButton {
+      appearance: none;
+      border: 0;
+      padding: 0;
+      display: block;
+      width: 100%;
+      background: #ebedf1;
+      cursor: zoom-in;
+    }
+    .node img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1180 / 2676;
+      object-fit: cover;
+    }
+    .nodeMeta { padding: 12px; }
+    .nodeTop {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .id {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .kind {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 3px 7px;
+      max-width: 104px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .node p { margin-top: 7px; font-size: 12px; }
+    .arrow {
+      flex: 0 0 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      position: relative;
+    }
+    .arrow::before {
+      content: "";
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+      position: absolute;
+      left: 0;
+      top: 46%;
+    }
+    .arrow::after {
+      content: "";
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-left: 9px solid var(--line);
+      position: absolute;
+      right: 0;
+      top: calc(46% - 5px);
+    }
+    .arrow span {
+      position: relative;
+      z-index: 1;
+      background: var(--bg);
+      padding: 2px 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--green);
+      display: inline-block;
+    }
+    .dot.blue { background: var(--blue); }
+    .dot.yellow { background: var(--yellow); }
+    .dot.red { background: var(--red); }
+    .dot.purple { background: var(--purple); }
+    .indexArea {
+      margin-top: 40px;
+      border-top: 1px solid var(--line);
+      padding-top: 24px;
+    }
+    .indexArea > p { max-width: 820px; margin-top: 8px; }
+    .indexGroup {
+      margin-top: 22px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .indexGroup h3 { font-size: 18px; margin-bottom: 4px; }
+    .indexGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .indexShot {
+      appearance: none;
+      display: block;
+      position: relative;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #eef0f3;
+      cursor: zoom-in;
+      padding: 0;
+      text-decoration: none;
+    }
+    .indexShot img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1180 / 2676;
+      object-fit: cover;
+    }
+    .indexShot span {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      background: rgba(255,255,255,.9);
+      color: var(--ink);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 4px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(20, 21, 28, 0.72);
+      z-index: 30;
+      padding: 28px;
+    }
+    .modal.open { display: grid; }
+    .modalPanel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 12px;
+      max-height: 94vh;
+      max-width: min(92vw, 620px);
+    }
+    .modalTop {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      color: white;
+    }
+    .modalTop button {
+      border: 1px solid rgba(255,255,255,.35);
+      border-radius: 999px;
+      background: rgba(255,255,255,.1);
+      color: white;
+      min-height: 34px;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+    .modal img {
+      max-width: 100%;
+      max-height: calc(94vh - 54px);
+      border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.3);
+    }
+    @media (max-width: 920px) {
+      .page { padding: 22px 14px 44px; }
+      .hero, .sectionHead { grid-template-columns: 1fr; }
+      .opportunities { grid-template-columns: 1fr; }
+      h1 { font-size: 32px; }
+      .stats { grid-template-columns: 1fr; }
+      .node { flex-basis: 208px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>BitePal - App Flow Map</h1>
+        <p class="lede">A static HTML reconstruction of the major flows in the BitePal iOS screenshot set. Representative screens are mapped as horizontal flows, with all 192 screenshots indexed below for reference.</p>
+        <div class="legend">
+          <span><i class="dot"></i> setup</span>
+          <span><i class="dot blue"></i> daily tracking</span>
+          <span><i class="dot yellow"></i> insight</span>
+          <span><i class="dot red"></i> paywall/account</span>
+          <span><i class="dot purple"></i> settings</span>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong>192</strong><span>screenshots indexed</span></div>
+        <div class="stat"><strong>7</strong><span>mapped flow groups</span></div>
+        <div class="stat"><strong>5</strong><span>KoalaSleep opportunities</span></div>
+      </div>
+    </section>
+
+    <nav class="nav" aria-label="Flow sections">
+      <a href="#onboarding">Onboarding</a><a href="#plan-paywall">Plan, Paywall,</a><a href="#home">Today Dashboard</a><a href="#food-logging">Food Logging</a><a href="#fasting">Fasting Setup</a><a href="#water-weight">Water</a><a href="#stats-settings">Statistics</a>
+      <a href="#index">All Screens</a>
+    </nav>
+
+    <section aria-labelledby="opportunities-title">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Competitor patterns</p>
+          <h2 id="opportunities-title">KoalaSleep Opportunities</h2>
+        </div>
+        <p>These are product patterns from BitePal that look directly transferable to a sleep app without copying the nutrition domain.</p>
+      </div>
+      <div class="opportunities">
+        
+        <article class="opportunity">
+          <h3>Pet as care loop</h3>
+          <p>BitePal makes the pet a beneficiary of logging. Koala could make the character react to sleep preparation, streaks, missed routines, and morning outcomes.</p>
+        </article>
+        <article class="opportunity">
+          <h3>Progressive setup</h3>
+          <p>The onboarding asks many questions, but each screen has one job. Koala can use short sleep-profile steps to personalize bedtime, sound, wake target, and reminders.</p>
+        </article>
+        <article class="opportunity">
+          <h3>Every input gets feedback</h3>
+          <p>Food, water, weight, and fasting all produce a toast, pet line, score, or chart. Koala should give immediate feedback after setting an alarm, starting sleep mode, or reviewing a night.</p>
+        </article>
+        <article class="opportunity">
+          <h3>Routine cards on one surface</h3>
+          <p>BitePal stacks daily actions on Today. Koala can use a dense but calm dashboard for sleep goal, wind-down, sound, alarm, and last-night result.</p>
+        </article>
+        <article class="opportunity">
+          <h3>Education in context</h3>
+          <p>Nutrition tips appear inside ingredient/report flows. Koala can attach micro-education to sleep consistency, sound choice, caffeine timing, and wake-window decisions.</p>
+        </article>
+      </div>
+    </section>
+
+    
+    <section class="flowSection" id="onboarding">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Onboarding and Personalization</h2>
+        </div>
+        <p>BitePal asks for attribution, introduces the pet, captures diet preferences, and frames the plan before any daily tracking.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s000" data-kind="start">
+        <button class="shotButton" type="button" data-src="screens/bitepal_000.jpg" data-title="000 - Splash">
+          <img src="screens/bitepal_000.jpg" alt="BitePal screenshot 000: Splash" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">000</span>
+            <span class="kind">start</span>
+          </div>
+          <h3>Splash</h3>
+          <p>Brand mark only. Very low friction first frame.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s001" data-kind="entry">
+        <button class="shotButton" type="button" data-src="screens/bitepal_001.jpg" data-title="001 - Landing">
+          <img src="screens/bitepal_001.jpg" alt="BitePal screenshot 001: Landing" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">001</span>
+            <span class="kind">entry</span>
+          </div>
+          <h3>Landing</h3>
+          <p>Get started plus existing account path.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s003" data-kind="question">
+        <button class="shotButton" type="button" data-src="screens/bitepal_003.jpg" data-title="003 - Source">
+          <img src="screens/bitepal_003.jpg" alt="BitePal screenshot 003: Source" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">003</span>
+            <span class="kind">question</span>
+          </div>
+          <h3>Source</h3>
+          <p>How did you hear about us?</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s006" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_006.jpg" data-title="006 - Proof">
+          <img src="screens/bitepal_006.jpg" alt="BitePal screenshot 006: Proof" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">006</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Proof</h3>
+          <p>Long-term results promise.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s007" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_007.jpg" data-title="007 - Approach">
+          <img src="screens/bitepal_007.jpg" alt="BitePal screenshot 007: Approach" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">007</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Approach</h3>
+          <p>Explains why calorie tracking plus pet works.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s008" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_008.jpg" data-title="008 - Fasting Claim">
+          <img src="screens/bitepal_008.jpg" alt="BitePal screenshot 008: Fasting Claim" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">008</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Fasting Claim</h3>
+          <p>Research-backed weight loss message.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s010" data-kind="pet">
+        <button class="shotButton" type="button" data-src="screens/bitepal_010.jpg" data-title="010 - Meet Pet">
+          <img src="screens/bitepal_010.jpg" alt="BitePal screenshot 010: Meet Pet" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">010</span>
+            <span class="kind">pet</span>
+          </div>
+          <h3>Meet Pet</h3>
+          <p>Virtual pet introduced as the accountability object.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s012" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_012.jpg" data-title="012 - Name Pet">
+          <img src="screens/bitepal_012.jpg" alt="BitePal screenshot 012: Name Pet" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">012</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Name Pet</h3>
+          <p>User names the pet before setup is complete.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s013" data-kind="trust">
+        <button class="shotButton" type="button" data-src="screens/bitepal_013.jpg" data-title="013 - Rating Proof">
+          <img src="screens/bitepal_013.jpg" alt="BitePal screenshot 013: Rating Proof" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">013</span>
+            <span class="kind">trust</span>
+          </div>
+          <h3>Rating Proof</h3>
+          <p>4.8 rating and testimonial cards.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s015" data-kind="habit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_015.jpg" data-title="015 - Reminders">
+          <img src="screens/bitepal_015.jpg" alt="BitePal screenshot 015: Reminders" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">015</span>
+            <span class="kind">habit</span>
+          </div>
+          <h3>Reminders</h3>
+          <p>Chooses reminder moments.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s017" data-kind="survey">
+        <button class="shotButton" type="button" data-src="screens/bitepal_017.jpg" data-title="017 - Eating Habits">
+          <img src="screens/bitepal_017.jpg" alt="BitePal screenshot 017: Eating Habits" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">017</span>
+            <span class="kind">survey</span>
+          </div>
+          <h3>Eating Habits</h3>
+          <p>Starts habit survey.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s018" data-kind="survey">
+        <button class="shotButton" type="button" data-src="screens/bitepal_018.jpg" data-title="018 - Meals Per Day">
+          <img src="screens/bitepal_018.jpg" alt="BitePal screenshot 018: Meals Per Day" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">018</span>
+            <span class="kind">survey</span>
+          </div>
+          <h3>Meals Per Day</h3>
+          <p>Picker based input.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s019" data-kind="survey">
+        <button class="shotButton" type="button" data-src="screens/bitepal_019.jpg" data-title="019 - Eating Window">
+          <img src="screens/bitepal_019.jpg" alt="BitePal screenshot 019: Eating Window" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">019</span>
+            <span class="kind">survey</span>
+          </div>
+          <h3>Eating Window</h3>
+          <p>Time range picker with immediate fasting window.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s022" data-kind="survey">
+        <button class="shotButton" type="button" data-src="screens/bitepal_022.jpg" data-title="022 - Eating Location">
+          <img src="screens/bitepal_022.jpg" alt="BitePal screenshot 022: Eating Location" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">022</span>
+            <span class="kind">survey</span>
+          </div>
+          <h3>Eating Location</h3>
+          <p>Cook at home, delivery, eat out.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s024" data-kind="survey">
+        <button class="shotButton" type="button" data-src="screens/bitepal_024.jpg" data-title="024 - Food Limits">
+          <img src="screens/bitepal_024.jpg" alt="BitePal screenshot 024: Food Limits" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">024</span>
+            <span class="kind">survey</span>
+          </div>
+          <h3>Food Limits</h3>
+          <p>Restrictions and allergies chips.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s026" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_026.jpg" data-title="026 - Hydration Education">
+          <img src="screens/bitepal_026.jpg" alt="BitePal screenshot 026: Hydration Education" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">026</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Hydration Education</h3>
+          <p>Water positioned as part of fat burn and energy.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s027" data-kind="trust">
+        <button class="shotButton" type="button" data-src="screens/bitepal_027.jpg" data-title="027 - Safety Note">
+          <img src="screens/bitepal_027.jpg" alt="BitePal screenshot 027: Safety Note" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">027</span>
+            <span class="kind">trust</span>
+          </div>
+          <h3>Safety Note</h3>
+          <p>Medical disclaimer before personalization.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s028" data-kind="goal">
+        <button class="shotButton" type="button" data-src="screens/bitepal_028.jpg" data-title="028 - Goal Selection">
+          <img src="screens/bitepal_028.jpg" alt="BitePal screenshot 028: Goal Selection" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">028</span>
+            <span class="kind">goal</span>
+          </div>
+          <h3>Goal Selection</h3>
+          <p>Multiple behavioral goals, not just weight.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s035" data-kind="profile">
+        <button class="shotButton" type="button" data-src="screens/bitepal_035.jpg" data-title="035 - Gender">
+          <img src="screens/bitepal_035.jpg" alt="BitePal screenshot 035: Gender" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">035</span>
+            <span class="kind">profile</span>
+          </div>
+          <h3>Gender</h3>
+          <p>Basic profile capture.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s036" data-kind="profile">
+        <button class="shotButton" type="button" data-src="screens/bitepal_036.jpg" data-title="036 - Weight">
+          <img src="screens/bitepal_036.jpg" alt="BitePal screenshot 036: Weight" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">036</span>
+            <span class="kind">profile</span>
+          </div>
+          <h3>Weight</h3>
+          <p>Current weight wheel picker.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s037" data-kind="profile">
+        <button class="shotButton" type="button" data-src="screens/bitepal_037.jpg" data-title="037 - Summary">
+          <img src="screens/bitepal_037.jpg" alt="BitePal screenshot 037: Summary" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">037</span>
+            <span class="kind">profile</span>
+          </div>
+          <h3>Summary</h3>
+          <p>Personal summary with BMI/activity context.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s038" data-kind="goal">
+        <button class="shotButton" type="button" data-src="screens/bitepal_038.jpg" data-title="038 - Goal Pace">
+          <img src="screens/bitepal_038.jpg" alt="BitePal screenshot 038: Goal Pace" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">038</span>
+            <span class="kind">goal</span>
+          </div>
+          <h3>Goal Pace</h3>
+          <p>Weight-loss pace slider with goal date.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="plan-paywall">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Plan, Paywall, and Account</h2>
+        </div>
+        <p>The app turns setup answers into a personalized plan, then asks for subscription and account creation.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s040" data-kind="plan">
+        <button class="shotButton" type="button" data-src="screens/bitepal_040.jpg" data-title="040 - Realistic Target">
+          <img src="screens/bitepal_040.jpg" alt="BitePal screenshot 040: Realistic Target" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">040</span>
+            <span class="kind">plan</span>
+          </div>
+          <h3>Realistic Target</h3>
+          <p>Sets expectations around losing 3 kg.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s041" data-kind="plan">
+        <button class="shotButton" type="button" data-src="screens/bitepal_041.jpg" data-title="041 - Plan Generation">
+          <img src="screens/bitepal_041.jpg" alt="BitePal screenshot 041: Plan Generation" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">041</span>
+            <span class="kind">plan</span>
+          </div>
+          <h3>Plan Generation</h3>
+          <p>Progress loader lists plan calculation steps.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s042" data-kind="plan">
+        <button class="shotButton" type="button" data-src="screens/bitepal_042.jpg" data-title="042 - Goal Plan">
+          <img src="screens/bitepal_042.jpg" alt="BitePal screenshot 042: Goal Plan" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">042</span>
+            <span class="kind">plan</span>
+          </div>
+          <h3>Goal Plan</h3>
+          <p>Projected progress and milestone bullets.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s043" data-kind="plan">
+        <button class="shotButton" type="button" data-src="screens/bitepal_043.jpg" data-title="043 - Nutrition Targets">
+          <img src="screens/bitepal_043.jpg" alt="BitePal screenshot 043: Nutrition Targets" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">043</span>
+            <span class="kind">plan</span>
+          </div>
+          <h3>Nutrition Targets</h3>
+          <p>Calories, macros, and fasting schedule.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s044" data-kind="plan">
+        <button class="shotButton" type="button" data-src="screens/bitepal_044.jpg" data-title="044 - Hydration Targets">
+          <img src="screens/bitepal_044.jpg" alt="BitePal screenshot 044: Hydration Targets" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">044</span>
+            <span class="kind">plan</span>
+          </div>
+          <h3>Hydration Targets</h3>
+          <p>Daily hydration and plan fit.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s045" data-kind="trust">
+        <button class="shotButton" type="button" data-src="screens/bitepal_045.jpg" data-title="045 - Social Proof">
+          <img src="screens/bitepal_045.jpg" alt="BitePal screenshot 045: Social Proof" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">045</span>
+            <span class="kind">trust</span>
+          </div>
+          <h3>Social Proof</h3>
+          <p>Large user count and star rating.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s046" data-kind="monetize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_046.jpg" data-title="046 - Trial Paywall">
+          <img src="screens/bitepal_046.jpg" alt="BitePal screenshot 046: Trial Paywall" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">046</span>
+            <span class="kind">monetize</span>
+          </div>
+          <h3>Trial Paywall</h3>
+          <p>3-day trial with what-you-get comparison.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s047" data-kind="monetize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_047.jpg" data-title="047 - Offer">
+          <img src="screens/bitepal_047.jpg" alt="BitePal screenshot 047: Offer" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">047</span>
+            <span class="kind">monetize</span>
+          </div>
+          <h3>Offer</h3>
+          <p>One-time discount card.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s048" data-kind="monetize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_048.jpg" data-title="048 - Exit Offer">
+          <img src="screens/bitepal_048.jpg" alt="BitePal screenshot 048: Exit Offer" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">048</span>
+            <span class="kind">monetize</span>
+          </div>
+          <h3>Exit Offer</h3>
+          <p>Back to offer or skip forever.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s049" data-kind="account">
+        <button class="shotButton" type="button" data-src="screens/bitepal_049.jpg" data-title="049 - Create Account">
+          <img src="screens/bitepal_049.jpg" alt="BitePal screenshot 049: Create Account" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">049</span>
+            <span class="kind">account</span>
+          </div>
+          <h3>Create Account</h3>
+          <p>Apple and Google account creation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s050" data-kind="monetize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_050.jpg" data-title="050 - Trial Proof">
+          <img src="screens/bitepal_050.jpg" alt="BitePal screenshot 050: Trial Proof" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">050</span>
+            <span class="kind">monetize</span>
+          </div>
+          <h3>Trial Proof</h3>
+          <p>Benefit comparison plus stories.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s052" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_052.jpg" data-title="052 - Dashboard Load">
+          <img src="screens/bitepal_052.jpg" alt="BitePal screenshot 052: Dashboard Load" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">052</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Dashboard Load</h3>
+          <p>Skeleton state after conversion path.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="home">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Today Dashboard and Pet Loop</h2>
+        </div>
+        <p>The main screen is a pet-centered routine dashboard with calories, water, fasting, nutrition, and weight cards.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s053" data-kind="coach">
+        <button class="shotButton" type="button" data-src="screens/bitepal_053.jpg" data-title="053 - First Meal Coach">
+          <img src="screens/bitepal_053.jpg" alt="BitePal screenshot 053: First Meal Coach" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">053</span>
+            <span class="kind">coach</span>
+          </div>
+          <h3>First Meal Coach</h3>
+          <p>Overlay asks for first meal with a plus target.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s054" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_054.jpg" data-title="054 - Empty Today">
+          <img src="screens/bitepal_054.jpg" alt="BitePal screenshot 054: Empty Today" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">054</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Empty Today</h3>
+          <p>Pet, hearts, streak icons, start fasting, add meal.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s055" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_055.jpg" data-title="055 - Logged Day">
+          <img src="screens/bitepal_055.jpg" alt="BitePal screenshot 055: Logged Day" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">055</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Logged Day</h3>
+          <p>Calories card filled after food logging.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s058" data-kind="habit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_058.jpg" data-title="058 - Water Empty">
+          <img src="screens/bitepal_058.jpg" alt="BitePal screenshot 058: Water Empty" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">058</span>
+            <span class="kind">habit</span>
+          </div>
+          <h3>Water Empty</h3>
+          <p>Water card below calories.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s059" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_059.jpg" data-title="059 - Routine Stack">
+          <img src="screens/bitepal_059.jpg" alt="BitePal screenshot 059: Routine Stack" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">059</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Routine Stack</h3>
+          <p>Water, fasting, nutrition score, weight visible.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s061" data-kind="insight">
+        <button class="shotButton" type="button" data-src="screens/bitepal_061.jpg" data-title="061 - Nutrition Score">
+          <img src="screens/bitepal_061.jpg" alt="BitePal screenshot 061: Nutrition Score" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">061</span>
+            <span class="kind">insight</span>
+          </div>
+          <h3>Nutrition Score</h3>
+          <p>Average/low score cards with educational tone.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s064" data-kind="pet">
+        <button class="shotButton" type="button" data-src="screens/bitepal_064.jpg" data-title="064 - Care Prompt">
+          <img src="screens/bitepal_064.jpg" alt="BitePal screenshot 064: Care Prompt" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">064</span>
+            <span class="kind">pet</span>
+          </div>
+          <h3>Care Prompt</h3>
+          <p>Pet care prompt after routine actions.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s065" data-kind="pet">
+        <button class="shotButton" type="button" data-src="screens/bitepal_065.jpg" data-title="065 - Pet Care">
+          <img src="screens/bitepal_065.jpg" alt="BitePal screenshot 065: Pet Care" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">065</span>
+            <span class="kind">pet</span>
+          </div>
+          <h3>Pet Care</h3>
+          <p>Encourages feeding and care of Caramel.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s066" data-kind="reward">
+        <button class="shotButton" type="button" data-src="screens/bitepal_066.jpg" data-title="066 - Streak">
+          <img src="screens/bitepal_066.jpg" alt="BitePal screenshot 066: Streak" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">066</span>
+            <span class="kind">reward</span>
+          </div>
+          <h3>Streak</h3>
+          <p>Day streak celebration with share action.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s068" data-kind="customize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_068.jpg" data-title="068 - Background Picker">
+          <img src="screens/bitepal_068.jpg" alt="BitePal screenshot 068: Background Picker" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">068</span>
+            <span class="kind">customize</span>
+          </div>
+          <h3>Background Picker</h3>
+          <p>Cosmetic customization for pet habitat.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s071" data-kind="customize">
+        <button class="shotButton" type="button" data-src="screens/bitepal_071.jpg" data-title="071 - Icon Picker">
+          <img src="screens/bitepal_071.jpg" alt="BitePal screenshot 071: Icon Picker" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">071</span>
+            <span class="kind">customize</span>
+          </div>
+          <h3>Icon Picker</h3>
+          <p>Cosmetic pet face variants.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s164" data-kind="navigation">
+        <button class="shotButton" type="button" data-src="screens/bitepal_164.jpg" data-title="164 - Date Picker">
+          <img src="screens/bitepal_164.jpg" alt="BitePal screenshot 164: Date Picker" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">164</span>
+            <span class="kind">navigation</span>
+          </div>
+          <h3>Date Picker</h3>
+          <p>Calendar overlay for reviewing prior days.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s165" data-kind="state">
+        <button class="shotButton" type="button" data-src="screens/bitepal_165.jpg" data-title="165 - Prior Day">
+          <img src="screens/bitepal_165.jpg" alt="BitePal screenshot 165: Prior Day" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">165</span>
+            <span class="kind">state</span>
+          </div>
+          <h3>Prior Day</h3>
+          <p>Previous day dashboard state.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="food-logging">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Food Logging and Review</h2>
+        </div>
+        <p>Food entry supports camera, recent meals, describe-by-text, manual nutrition edits, review, feedback, and education.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s054" data-kind="start">
+        <button class="shotButton" type="button" data-src="screens/bitepal_054.jpg" data-title="054 - Add Meal">
+          <img src="screens/bitepal_054.jpg" alt="BitePal screenshot 054: Add Meal" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">054</span>
+            <span class="kind">start</span>
+          </div>
+          <h3>Add Meal</h3>
+          <p>Primary plus action on calories card.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s079" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_079.jpg" data-title="079 - Camera">
+          <img src="screens/bitepal_079.jpg" alt="BitePal screenshot 079: Camera" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">079</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Camera</h3>
+          <p>Meal scan camera with gallery and type controls.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s081" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_081.jpg" data-title="081 - Scanning">
+          <img src="screens/bitepal_081.jpg" alt="BitePal screenshot 081: Scanning" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">081</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Scanning</h3>
+          <p>Plate scan state with pet peeking.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s082" data-kind="review">
+        <button class="shotButton" type="button" data-src="screens/bitepal_082.jpg" data-title="082 - Confirm Ingredients">
+          <img src="screens/bitepal_082.jpg" alt="BitePal screenshot 082: Confirm Ingredients" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">082</span>
+            <span class="kind">review</span>
+          </div>
+          <h3>Confirm Ingredients</h3>
+          <p>AI recognized meal with editable ingredients.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s083" data-kind="pet">
+        <button class="shotButton" type="button" data-src="screens/bitepal_083.jpg" data-title="083 - Pet Reaction">
+          <img src="screens/bitepal_083.jpg" alt="BitePal screenshot 083: Pet Reaction" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">083</span>
+            <span class="kind">pet</span>
+          </div>
+          <h3>Pet Reaction</h3>
+          <p>Positive reinforcement while logging.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s084" data-kind="detail">
+        <button class="shotButton" type="button" data-src="screens/bitepal_084.jpg" data-title="084 - Meal Detail">
+          <img src="screens/bitepal_084.jpg" alt="BitePal screenshot 084: Meal Detail" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">084</span>
+            <span class="kind">detail</span>
+          </div>
+          <h3>Meal Detail</h3>
+          <p>Calories, macros, serving, ingredients.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s087" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_087.jpg" data-title="087 - Home Updated">
+          <img src="screens/bitepal_087.jpg" alt="BitePal screenshot 087: Home Updated" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">087</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Home Updated</h3>
+          <p>Daily calories updated with success toast.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s085" data-kind="shortcut">
+        <button class="shotButton" type="button" data-src="screens/bitepal_085.jpg" data-title="085 - Recent Meals">
+          <img src="screens/bitepal_085.jpg" alt="BitePal screenshot 085: Recent Meals" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">085</span>
+            <span class="kind">shortcut</span>
+          </div>
+          <h3>Recent Meals</h3>
+          <p>Camera entry point also offers recent meals.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s096" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_096.jpg" data-title="096 - Describe Mode">
+          <img src="screens/bitepal_096.jpg" alt="BitePal screenshot 096: Describe Mode" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">096</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Describe Mode</h3>
+          <p>Text prompt for foods eaten.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s098" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_098.jpg" data-title="098 - Analyzing">
+          <img src="screens/bitepal_098.jpg" alt="BitePal screenshot 098: Analyzing" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">098</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Analyzing</h3>
+          <p>AI analysis loading state.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s100" data-kind="pet">
+        <button class="shotButton" type="button" data-src="screens/bitepal_100.jpg" data-title="100 - Meal Reaction">
+          <img src="screens/bitepal_100.jpg" alt="BitePal screenshot 100: Meal Reaction" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">100</span>
+            <span class="kind">pet</span>
+          </div>
+          <h3>Meal Reaction</h3>
+          <p>Another pet reaction for text entry.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s101" data-kind="detail">
+        <button class="shotButton" type="button" data-src="screens/bitepal_101.jpg" data-title="101 - Logged Custom Meal">
+          <img src="screens/bitepal_101.jpg" alt="BitePal screenshot 101: Logged Custom Meal" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">101</span>
+            <span class="kind">detail</span>
+          </div>
+          <h3>Logged Custom Meal</h3>
+          <p>Editable meal result.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s106" data-kind="history">
+        <button class="shotButton" type="button" data-src="screens/bitepal_106.jpg" data-title="106 - Meal History">
+          <img src="screens/bitepal_106.jpg" alt="BitePal screenshot 106: Meal History" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">106</span>
+            <span class="kind">history</span>
+          </div>
+          <h3>Meal History</h3>
+          <p>Today sheet with logged meals.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s107" data-kind="detail">
+        <button class="shotButton" type="button" data-src="screens/bitepal_107.jpg" data-title="107 - Meal Detail">
+          <img src="screens/bitepal_107.jpg" alt="BitePal screenshot 107: Meal Detail" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">107</span>
+            <span class="kind">detail</span>
+          </div>
+          <h3>Meal Detail</h3>
+          <p>Food photo and macros detail page.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s108" data-kind="insight">
+        <button class="shotButton" type="button" data-src="screens/bitepal_108.jpg" data-title="108 - Nutrition Detail">
+          <img src="screens/bitepal_108.jpg" alt="BitePal screenshot 108: Nutrition Detail" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">108</span>
+            <span class="kind">insight</span>
+          </div>
+          <h3>Nutrition Detail</h3>
+          <p>Ingredient and nutrition breakdown.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s112" data-kind="actions">
+        <button class="shotButton" type="button" data-src="screens/bitepal_112.jpg" data-title="112 - Meal Menu">
+          <img src="screens/bitepal_112.jpg" alt="BitePal screenshot 112: Meal Menu" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">112</span>
+            <span class="kind">actions</span>
+          </div>
+          <h3>Meal Menu</h3>
+          <p>Edit, copy, report, delete actions.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s117" data-kind="feedback">
+        <button class="shotButton" type="button" data-src="screens/bitepal_117.jpg" data-title="117 - Report Issue">
+          <img src="screens/bitepal_117.jpg" alt="BitePal screenshot 117: Report Issue" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">117</span>
+            <span class="kind">feedback</span>
+          </div>
+          <h3>Report Issue</h3>
+          <p>Inaccuracy category selection.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s122" data-kind="actions">
+        <button class="shotButton" type="button" data-src="screens/bitepal_122.jpg" data-title="122 - Delete Confirm">
+          <img src="screens/bitepal_122.jpg" alt="BitePal screenshot 122: Delete Confirm" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">122</span>
+            <span class="kind">actions</span>
+          </div>
+          <h3>Delete Confirm</h3>
+          <p>Destructive action confirmation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s124" data-kind="edit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_124.jpg" data-title="124 - Edit Calories">
+          <img src="screens/bitepal_124.jpg" alt="BitePal screenshot 124: Edit Calories" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">124</span>
+            <span class="kind">edit</span>
+          </div>
+          <h3>Edit Calories</h3>
+          <p>Manual correction with optional sync.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s130" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_130.jpg" data-title="130 - Ingredient Education">
+          <img src="screens/bitepal_130.jpg" alt="BitePal screenshot 130: Ingredient Education" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">130</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Ingredient Education</h3>
+          <p>Ingredient cards become nutrition lessons.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="fasting">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Fasting Setup and Runtime</h2>
+        </div>
+        <p>Fasting has its own onboarding, duration selection, reminders, runtime timer, completion, cancellation, and settings.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s144" data-kind="intro">
+        <button class="shotButton" type="button" data-src="screens/bitepal_144.jpg" data-title="144 - Fasting Intro">
+          <img src="screens/bitepal_144.jpg" alt="BitePal screenshot 144: Fasting Intro" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">144</span>
+            <span class="kind">intro</span>
+          </div>
+          <h3>Fasting Intro</h3>
+          <p>Pet framed as making fasting easy and fun.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s145" data-kind="education">
+        <button class="shotButton" type="button" data-src="screens/bitepal_145.jpg" data-title="145 - Focus Frame">
+          <img src="screens/bitepal_145.jpg" alt="BitePal screenshot 145: Focus Frame" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">145</span>
+            <span class="kind">education</span>
+          </div>
+          <h3>Focus Frame</h3>
+          <p>Eat window vs fasting window explanation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s146" data-kind="setup">
+        <button class="shotButton" type="button" data-src="screens/bitepal_146.jpg" data-title="146 - Duration">
+          <img src="screens/bitepal_146.jpg" alt="BitePal screenshot 146: Duration" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">146</span>
+            <span class="kind">setup</span>
+          </div>
+          <h3>Duration</h3>
+          <p>12h, 14h, 16h choices.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s147" data-kind="setup">
+        <button class="shotButton" type="button" data-src="screens/bitepal_147.jpg" data-title="147 - Start Time">
+          <img src="screens/bitepal_147.jpg" alt="BitePal screenshot 147: Start Time" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">147</span>
+            <span class="kind">setup</span>
+          </div>
+          <h3>Start Time</h3>
+          <p>Time picker for 12h fasting.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s148" data-kind="setup">
+        <button class="shotButton" type="button" data-src="screens/bitepal_148.jpg" data-title="148 - Reminders">
+          <img src="screens/bitepal_148.jpg" alt="BitePal screenshot 148: Reminders" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">148</span>
+            <span class="kind">setup</span>
+          </div>
+          <h3>Reminders</h3>
+          <p>Start support and notification reminder.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s149" data-kind="setup">
+        <button class="shotButton" type="button" data-src="screens/bitepal_149.jpg" data-title="149 - Ready">
+          <img src="screens/bitepal_149.jpg" alt="BitePal screenshot 149: Ready" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">149</span>
+            <span class="kind">setup</span>
+          </div>
+          <h3>Ready</h3>
+          <p>Confirmation with start/end dates.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s150" data-kind="home">
+        <button class="shotButton" type="button" data-src="screens/bitepal_150.jpg" data-title="150 - Fasting Card">
+          <img src="screens/bitepal_150.jpg" alt="BitePal screenshot 150: Fasting Card" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">150</span>
+            <span class="kind">home</span>
+          </div>
+          <h3>Fasting Card</h3>
+          <p>Home shows no fasting yet after setup.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s073" data-kind="runtime">
+        <button class="shotButton" type="button" data-src="screens/bitepal_073.jpg" data-title="073 - Active Fast">
+          <img src="screens/bitepal_073.jpg" alt="BitePal screenshot 073: Active Fast" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">073</span>
+            <span class="kind">runtime</span>
+          </div>
+          <h3>Active Fast</h3>
+          <p>Timer state on Today dashboard.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s074" data-kind="runtime">
+        <button class="shotButton" type="button" data-src="screens/bitepal_074.jpg" data-title="074 - Overrun Check">
+          <img src="screens/bitepal_074.jpg" alt="BitePal screenshot 074: Overrun Check" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">074</span>
+            <span class="kind">runtime</span>
+          </div>
+          <h3>Overrun Check</h3>
+          <p>Confirms fast lasting past 35 hours.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s075" data-kind="reward">
+        <button class="shotButton" type="button" data-src="screens/bitepal_075.jpg" data-title="075 - Completed Fast">
+          <img src="screens/bitepal_075.jpg" alt="BitePal screenshot 075: Completed Fast" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">075</span>
+            <span class="kind">reward</span>
+          </div>
+          <h3>Completed Fast</h3>
+          <p>Celebration with share actions.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s076" data-kind="runtime">
+        <button class="shotButton" type="button" data-src="screens/bitepal_076.jpg" data-title="076 - Fasting Screen">
+          <img src="screens/bitepal_076.jpg" alt="BitePal screenshot 076: Fasting Screen" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">076</span>
+            <span class="kind">runtime</span>
+          </div>
+          <h3>Fasting Screen</h3>
+          <p>Standalone fasting page.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s077" data-kind="actions">
+        <button class="shotButton" type="button" data-src="screens/bitepal_077.jpg" data-title="077 - Cancel Modal">
+          <img src="screens/bitepal_077.jpg" alt="BitePal screenshot 077: Cancel Modal" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">077</span>
+            <span class="kind">actions</span>
+          </div>
+          <h3>Cancel Modal</h3>
+          <p>Cancel current fast confirmation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s151" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_151.jpg" data-title="151 - Fasting Settings">
+          <img src="screens/bitepal_151.jpg" alt="BitePal screenshot 151: Fasting Settings" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">151</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Fasting Settings</h3>
+          <p>Enable toggle, duration, start time.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s154" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_154.jpg" data-title="154 - Start Time Edit">
+          <img src="screens/bitepal_154.jpg" alt="BitePal screenshot 154: Start Time Edit" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">154</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Start Time Edit</h3>
+          <p>Bottom sheet time update.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s157" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_157.jpg" data-title="157 - Disabled">
+          <img src="screens/bitepal_157.jpg" alt="BitePal screenshot 157: Disabled" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">157</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Disabled</h3>
+          <p>Settings state after cancelling fasting matching.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="water-weight">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Water and Weight Logging</h2>
+        </div>
+        <p>Secondary routines use bottom sheets, numeric pickers, goals, and immediate success toasts.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s136" data-kind="habit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_136.jpg" data-title="136 - Water Card">
+          <img src="screens/bitepal_136.jpg" alt="BitePal screenshot 136: Water Card" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">136</span>
+            <span class="kind">habit</span>
+          </div>
+          <h3>Water Card</h3>
+          <p>Empty water state in Today.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s137" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_137.jpg" data-title="137 - Log Water">
+          <img src="screens/bitepal_137.jpg" alt="BitePal screenshot 137: Log Water" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">137</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Log Water</h3>
+          <p>Numeric bottom sheet.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s139" data-kind="habit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_139.jpg" data-title="139 - Water Updated">
+          <img src="screens/bitepal_139.jpg" alt="BitePal screenshot 139: Water Updated" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">139</span>
+            <span class="kind">habit</span>
+          </div>
+          <h3>Water Updated</h3>
+          <p>Success toast and filled cups.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s141" data-kind="goal">
+        <button class="shotButton" type="button" data-src="screens/bitepal_141.jpg" data-title="141 - Daily Goal">
+          <img src="screens/bitepal_141.jpg" alt="BitePal screenshot 141: Daily Goal" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">141</span>
+            <span class="kind">goal</span>
+          </div>
+          <h3>Daily Goal</h3>
+          <p>Slider for daily water target.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s143" data-kind="state">
+        <button class="shotButton" type="button" data-src="screens/bitepal_143.jpg" data-title="143 - Goal Saved">
+          <img src="screens/bitepal_143.jpg" alt="BitePal screenshot 143: Goal Saved" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">143</span>
+            <span class="kind">state</span>
+          </div>
+          <h3>Goal Saved</h3>
+          <p>Updated target reflected in card.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s158" data-kind="habit">
+        <button class="shotButton" type="button" data-src="screens/bitepal_158.jpg" data-title="158 - Weight Card">
+          <img src="screens/bitepal_158.jpg" alt="BitePal screenshot 158: Weight Card" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">158</span>
+            <span class="kind">habit</span>
+          </div>
+          <h3>Weight Card</h3>
+          <p>No score/fiber with weight card visible.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s159" data-kind="input">
+        <button class="shotButton" type="button" data-src="screens/bitepal_159.jpg" data-title="159 - Log Weight">
+          <img src="screens/bitepal_159.jpg" alt="BitePal screenshot 159: Log Weight" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">159</span>
+            <span class="kind">input</span>
+          </div>
+          <h3>Log Weight</h3>
+          <p>Wheel picker bottom sheet.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s161" data-kind="state">
+        <button class="shotButton" type="button" data-src="screens/bitepal_161.jpg" data-title="161 - Weight Updated">
+          <img src="screens/bitepal_161.jpg" alt="BitePal screenshot 161: Weight Updated" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">161</span>
+            <span class="kind">state</span>
+          </div>
+          <h3>Weight Updated</h3>
+          <p>Toast and updated card.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s162" data-kind="state">
+        <button class="shotButton" type="button" data-src="screens/bitepal_162.jpg" data-title="162 - Weight Card">
+          <img src="screens/bitepal_162.jpg" alt="BitePal screenshot 162: Weight Card" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">162</span>
+            <span class="kind">state</span>
+          </div>
+          <h3>Weight Card</h3>
+          <p>67 kg value persisted.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+    <section class="flowSection" id="stats-settings">
+      <div class="sectionHead">
+        <div>
+          <p class="eyebrow">Flow</p>
+          <h2>Statistics and Settings</h2>
+        </div>
+        <p>Reporting focuses on weekly nutrition, calories, macros, ingredient ranking, weight, and preference editing.</p>
+      </div>
+      <div class="flowStrip">
+        
+      <article class="node" id="s166" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_166.jpg" data-title="166 - Stats Overview">
+          <img src="screens/bitepal_166.jpg" alt="BitePal screenshot 166: Stats Overview" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">166</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Stats Overview</h3>
+          <p>Weekly donut and macro/card summary.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s167" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_167.jpg" data-title="167 - Macros">
+          <img src="screens/bitepal_167.jpg" alt="BitePal screenshot 167: Macros" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">167</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Macros</h3>
+          <p>Macro distribution chart and recommendation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s169" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_169.jpg" data-title="169 - Calories Trend">
+          <img src="screens/bitepal_169.jpg" alt="BitePal screenshot 169: Calories Trend" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">169</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Calories Trend</h3>
+          <p>Daily calorie bars and fasting average.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s170" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_170.jpg" data-title="170 - Protein Trend">
+          <img src="screens/bitepal_170.jpg" alt="BitePal screenshot 170: Protein Trend" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">170</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Protein Trend</h3>
+          <p>Protein target against daily bars.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s171" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_171.jpg" data-title="171 - Foods Ranking">
+          <img src="screens/bitepal_171.jpg" alt="BitePal screenshot 171: Foods Ranking" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">171</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Foods Ranking</h3>
+          <p>Ingredient frequency list.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s172" data-kind="stats">
+        <button class="shotButton" type="button" data-src="screens/bitepal_172.jpg" data-title="172 - Weight Trend">
+          <img src="screens/bitepal_172.jpg" alt="BitePal screenshot 172: Weight Trend" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">172</span>
+            <span class="kind">stats</span>
+          </div>
+          <h3>Weight Trend</h3>
+          <p>Current weight and weekly trend.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s173" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_173.jpg" data-title="173 - Settings">
+          <img src="screens/bitepal_173.jpg" alt="BitePal screenshot 173: Settings" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">173</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Settings</h3>
+          <p>Goals, preferences, reminders, support.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s177" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_177.jpg" data-title="177 - Calories">
+          <img src="screens/bitepal_177.jpg" alt="BitePal screenshot 177: Calories" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">177</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Calories</h3>
+          <p>Daily calorie target editor.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s181" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_181.jpg" data-title="181 - Macro Balance">
+          <img src="screens/bitepal_181.jpg" alt="BitePal screenshot 181: Macro Balance" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">181</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Macro Balance</h3>
+          <p>Macro sliders with 100 percent ring.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s183" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_183.jpg" data-title="183 - Measurements">
+          <img src="screens/bitepal_183.jpg" alt="BitePal screenshot 183: Measurements" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">183</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Measurements</h3>
+          <p>Metric/imperial and unit toggles.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s185" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_185.jpg" data-title="185 - Eating Preferences">
+          <img src="screens/bitepal_185.jpg" alt="BitePal screenshot 185: Eating Preferences" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">185</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Eating Preferences</h3>
+          <p>Meal timing and restricted products.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s186" data-kind="settings">
+        <button class="shotButton" type="button" data-src="screens/bitepal_186.jpg" data-title="186 - Language">
+          <img src="screens/bitepal_186.jpg" alt="BitePal screenshot 186: Language" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">186</span>
+            <span class="kind">settings</span>
+          </div>
+          <h3>Language</h3>
+          <p>Language selector.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s189" data-kind="account">
+        <button class="shotButton" type="button" data-src="screens/bitepal_189.jpg" data-title="189 - Terminate">
+          <img src="screens/bitepal_189.jpg" alt="BitePal screenshot 189: Terminate" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">189</span>
+            <span class="kind">account</span>
+          </div>
+          <h3>Terminate</h3>
+          <p>Delete account confirmation.</p>
+        </div>
+      </article><div class="arrow" aria-hidden="true"><span>next</span></div>
+      <article class="node" id="s190" data-kind="account">
+        <button class="shotButton" type="button" data-src="screens/bitepal_190.jpg" data-title="190 - Log Out">
+          <img src="screens/bitepal_190.jpg" alt="BitePal screenshot 190: Log Out" loading="lazy">
+        </button>
+        <div class="nodeMeta">
+          <div class="nodeTop">
+            <span class="id">190</span>
+            <span class="kind">account</span>
+          </div>
+          <h3>Log Out</h3>
+          <p>Log out confirmation.</p>
+        </div>
+      </article>
+      </div>
+    </section>
+
+    <section class="indexArea" id="index">
+      <h2>All Screens Index</h2>
+      <p>This gallery preserves the full screenshot set in numeric order. Each thumbnail opens a larger preview.</p>
+      
+            <section class="indexGroup">
+              <h3>000-051</h3>
+              <p>Onboarding, personalization, plan, paywall, account</p>
+              <div class="indexGrid">
+            <button class="indexShot" type="button" data-src="screens/bitepal_000.jpg" data-title="000 - BitePal screenshot">
+              <img src="screens/bitepal_000.jpg" alt="BitePal screenshot 000" loading="lazy">
+              <span>000</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_001.jpg" data-title="001 - BitePal screenshot">
+              <img src="screens/bitepal_001.jpg" alt="BitePal screenshot 001" loading="lazy">
+              <span>001</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_002.jpg" data-title="002 - BitePal screenshot">
+              <img src="screens/bitepal_002.jpg" alt="BitePal screenshot 002" loading="lazy">
+              <span>002</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_003.jpg" data-title="003 - BitePal screenshot">
+              <img src="screens/bitepal_003.jpg" alt="BitePal screenshot 003" loading="lazy">
+              <span>003</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_004.jpg" data-title="004 - BitePal screenshot">
+              <img src="screens/bitepal_004.jpg" alt="BitePal screenshot 004" loading="lazy">
+              <span>004</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_005.jpg" data-title="005 - BitePal screenshot">
+              <img src="screens/bitepal_005.jpg" alt="BitePal screenshot 005" loading="lazy">
+              <span>005</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_006.jpg" data-title="006 - BitePal screenshot">
+              <img src="screens/bitepal_006.jpg" alt="BitePal screenshot 006" loading="lazy">
+              <span>006</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_007.jpg" data-title="007 - BitePal screenshot">
+              <img src="screens/bitepal_007.jpg" alt="BitePal screenshot 007" loading="lazy">
+              <span>007</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_008.jpg" data-title="008 - BitePal screenshot">
+              <img src="screens/bitepal_008.jpg" alt="BitePal screenshot 008" loading="lazy">
+              <span>008</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_009.jpg" data-title="009 - BitePal screenshot">
+              <img src="screens/bitepal_009.jpg" alt="BitePal screenshot 009" loading="lazy">
+              <span>009</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_010.jpg" data-title="010 - BitePal screenshot">
+              <img src="screens/bitepal_010.jpg" alt="BitePal screenshot 010" loading="lazy">
+              <span>010</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_011.jpg" data-title="011 - BitePal screenshot">
+              <img src="screens/bitepal_011.jpg" alt="BitePal screenshot 011" loading="lazy">
+              <span>011</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_012.jpg" data-title="012 - BitePal screenshot">
+              <img src="screens/bitepal_012.jpg" alt="BitePal screenshot 012" loading="lazy">
+              <span>012</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_013.jpg" data-title="013 - BitePal screenshot">
+              <img src="screens/bitepal_013.jpg" alt="BitePal screenshot 013" loading="lazy">
+              <span>013</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_014.jpg" data-title="014 - BitePal screenshot">
+              <img src="screens/bitepal_014.jpg" alt="BitePal screenshot 014" loading="lazy">
+              <span>014</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_015.jpg" data-title="015 - BitePal screenshot">
+              <img src="screens/bitepal_015.jpg" alt="BitePal screenshot 015" loading="lazy">
+              <span>015</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_016.jpg" data-title="016 - BitePal screenshot">
+              <img src="screens/bitepal_016.jpg" alt="BitePal screenshot 016" loading="lazy">
+              <span>016</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_017.jpg" data-title="017 - BitePal screenshot">
+              <img src="screens/bitepal_017.jpg" alt="BitePal screenshot 017" loading="lazy">
+              <span>017</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_018.jpg" data-title="018 - BitePal screenshot">
+              <img src="screens/bitepal_018.jpg" alt="BitePal screenshot 018" loading="lazy">
+              <span>018</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_019.jpg" data-title="019 - BitePal screenshot">
+              <img src="screens/bitepal_019.jpg" alt="BitePal screenshot 019" loading="lazy">
+              <span>019</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_020.jpg" data-title="020 - BitePal screenshot">
+              <img src="screens/bitepal_020.jpg" alt="BitePal screenshot 020" loading="lazy">
+              <span>020</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_021.jpg" data-title="021 - BitePal screenshot">
+              <img src="screens/bitepal_021.jpg" alt="BitePal screenshot 021" loading="lazy">
+              <span>021</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_022.jpg" data-title="022 - BitePal screenshot">
+              <img src="screens/bitepal_022.jpg" alt="BitePal screenshot 022" loading="lazy">
+              <span>022</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_023.jpg" data-title="023 - BitePal screenshot">
+              <img src="screens/bitepal_023.jpg" alt="BitePal screenshot 023" loading="lazy">
+              <span>023</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_024.jpg" data-title="024 - BitePal screenshot">
+              <img src="screens/bitepal_024.jpg" alt="BitePal screenshot 024" loading="lazy">
+              <span>024</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_025.jpg" data-title="025 - BitePal screenshot">
+              <img src="screens/bitepal_025.jpg" alt="BitePal screenshot 025" loading="lazy">
+              <span>025</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_026.jpg" data-title="026 - BitePal screenshot">
+              <img src="screens/bitepal_026.jpg" alt="BitePal screenshot 026" loading="lazy">
+              <span>026</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_027.jpg" data-title="027 - BitePal screenshot">
+              <img src="screens/bitepal_027.jpg" alt="BitePal screenshot 027" loading="lazy">
+              <span>027</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_028.jpg" data-title="028 - BitePal screenshot">
+              <img src="screens/bitepal_028.jpg" alt="BitePal screenshot 028" loading="lazy">
+              <span>028</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_029.jpg" data-title="029 - BitePal screenshot">
+              <img src="screens/bitepal_029.jpg" alt="BitePal screenshot 029" loading="lazy">
+              <span>029</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_030.jpg" data-title="030 - BitePal screenshot">
+              <img src="screens/bitepal_030.jpg" alt="BitePal screenshot 030" loading="lazy">
+              <span>030</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_031.jpg" data-title="031 - BitePal screenshot">
+              <img src="screens/bitepal_031.jpg" alt="BitePal screenshot 031" loading="lazy">
+              <span>031</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_032.jpg" data-title="032 - BitePal screenshot">
+              <img src="screens/bitepal_032.jpg" alt="BitePal screenshot 032" loading="lazy">
+              <span>032</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_033.jpg" data-title="033 - BitePal screenshot">
+              <img src="screens/bitepal_033.jpg" alt="BitePal screenshot 033" loading="lazy">
+              <span>033</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_034.jpg" data-title="034 - BitePal screenshot">
+              <img src="screens/bitepal_034.jpg" alt="BitePal screenshot 034" loading="lazy">
+              <span>034</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_035.jpg" data-title="035 - BitePal screenshot">
+              <img src="screens/bitepal_035.jpg" alt="BitePal screenshot 035" loading="lazy">
+              <span>035</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_036.jpg" data-title="036 - BitePal screenshot">
+              <img src="screens/bitepal_036.jpg" alt="BitePal screenshot 036" loading="lazy">
+              <span>036</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_037.jpg" data-title="037 - BitePal screenshot">
+              <img src="screens/bitepal_037.jpg" alt="BitePal screenshot 037" loading="lazy">
+              <span>037</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_038.jpg" data-title="038 - BitePal screenshot">
+              <img src="screens/bitepal_038.jpg" alt="BitePal screenshot 038" loading="lazy">
+              <span>038</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_039.jpg" data-title="039 - BitePal screenshot">
+              <img src="screens/bitepal_039.jpg" alt="BitePal screenshot 039" loading="lazy">
+              <span>039</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_040.jpg" data-title="040 - BitePal screenshot">
+              <img src="screens/bitepal_040.jpg" alt="BitePal screenshot 040" loading="lazy">
+              <span>040</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_041.jpg" data-title="041 - BitePal screenshot">
+              <img src="screens/bitepal_041.jpg" alt="BitePal screenshot 041" loading="lazy">
+              <span>041</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_042.jpg" data-title="042 - BitePal screenshot">
+              <img src="screens/bitepal_042.jpg" alt="BitePal screenshot 042" loading="lazy">
+              <span>042</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_043.jpg" data-title="043 - BitePal screenshot">
+              <img src="screens/bitepal_043.jpg" alt="BitePal screenshot 043" loading="lazy">
+              <span>043</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_044.jpg" data-title="044 - BitePal screenshot">
+              <img src="screens/bitepal_044.jpg" alt="BitePal screenshot 044" loading="lazy">
+              <span>044</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_045.jpg" data-title="045 - BitePal screenshot">
+              <img src="screens/bitepal_045.jpg" alt="BitePal screenshot 045" loading="lazy">
+              <span>045</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_046.jpg" data-title="046 - BitePal screenshot">
+              <img src="screens/bitepal_046.jpg" alt="BitePal screenshot 046" loading="lazy">
+              <span>046</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_047.jpg" data-title="047 - BitePal screenshot">
+              <img src="screens/bitepal_047.jpg" alt="BitePal screenshot 047" loading="lazy">
+              <span>047</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_048.jpg" data-title="048 - BitePal screenshot">
+              <img src="screens/bitepal_048.jpg" alt="BitePal screenshot 048" loading="lazy">
+              <span>048</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_049.jpg" data-title="049 - BitePal screenshot">
+              <img src="screens/bitepal_049.jpg" alt="BitePal screenshot 049" loading="lazy">
+              <span>049</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_050.jpg" data-title="050 - BitePal screenshot">
+              <img src="screens/bitepal_050.jpg" alt="BitePal screenshot 050" loading="lazy">
+              <span>050</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_051.jpg" data-title="051 - BitePal screenshot">
+              <img src="screens/bitepal_051.jpg" alt="BitePal screenshot 051" loading="lazy">
+              <span>051</span>
+            </button></div>
+            </section>
+            <section class="indexGroup">
+              <h3>052-078</h3>
+              <p>Today dashboard, pet care, fasting runtime, customization</p>
+              <div class="indexGrid">
+            <button class="indexShot" type="button" data-src="screens/bitepal_052.jpg" data-title="052 - BitePal screenshot">
+              <img src="screens/bitepal_052.jpg" alt="BitePal screenshot 052" loading="lazy">
+              <span>052</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_053.jpg" data-title="053 - BitePal screenshot">
+              <img src="screens/bitepal_053.jpg" alt="BitePal screenshot 053" loading="lazy">
+              <span>053</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_054.jpg" data-title="054 - BitePal screenshot">
+              <img src="screens/bitepal_054.jpg" alt="BitePal screenshot 054" loading="lazy">
+              <span>054</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_055.jpg" data-title="055 - BitePal screenshot">
+              <img src="screens/bitepal_055.jpg" alt="BitePal screenshot 055" loading="lazy">
+              <span>055</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_056.jpg" data-title="056 - BitePal screenshot">
+              <img src="screens/bitepal_056.jpg" alt="BitePal screenshot 056" loading="lazy">
+              <span>056</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_057.jpg" data-title="057 - BitePal screenshot">
+              <img src="screens/bitepal_057.jpg" alt="BitePal screenshot 057" loading="lazy">
+              <span>057</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_058.jpg" data-title="058 - BitePal screenshot">
+              <img src="screens/bitepal_058.jpg" alt="BitePal screenshot 058" loading="lazy">
+              <span>058</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_059.jpg" data-title="059 - BitePal screenshot">
+              <img src="screens/bitepal_059.jpg" alt="BitePal screenshot 059" loading="lazy">
+              <span>059</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_060.jpg" data-title="060 - BitePal screenshot">
+              <img src="screens/bitepal_060.jpg" alt="BitePal screenshot 060" loading="lazy">
+              <span>060</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_061.jpg" data-title="061 - BitePal screenshot">
+              <img src="screens/bitepal_061.jpg" alt="BitePal screenshot 061" loading="lazy">
+              <span>061</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_062.jpg" data-title="062 - BitePal screenshot">
+              <img src="screens/bitepal_062.jpg" alt="BitePal screenshot 062" loading="lazy">
+              <span>062</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_063.jpg" data-title="063 - BitePal screenshot">
+              <img src="screens/bitepal_063.jpg" alt="BitePal screenshot 063" loading="lazy">
+              <span>063</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_064.jpg" data-title="064 - BitePal screenshot">
+              <img src="screens/bitepal_064.jpg" alt="BitePal screenshot 064" loading="lazy">
+              <span>064</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_065.jpg" data-title="065 - BitePal screenshot">
+              <img src="screens/bitepal_065.jpg" alt="BitePal screenshot 065" loading="lazy">
+              <span>065</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_066.jpg" data-title="066 - BitePal screenshot">
+              <img src="screens/bitepal_066.jpg" alt="BitePal screenshot 066" loading="lazy">
+              <span>066</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_067.jpg" data-title="067 - BitePal screenshot">
+              <img src="screens/bitepal_067.jpg" alt="BitePal screenshot 067" loading="lazy">
+              <span>067</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_068.jpg" data-title="068 - BitePal screenshot">
+              <img src="screens/bitepal_068.jpg" alt="BitePal screenshot 068" loading="lazy">
+              <span>068</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_069.jpg" data-title="069 - BitePal screenshot">
+              <img src="screens/bitepal_069.jpg" alt="BitePal screenshot 069" loading="lazy">
+              <span>069</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_070.jpg" data-title="070 - BitePal screenshot">
+              <img src="screens/bitepal_070.jpg" alt="BitePal screenshot 070" loading="lazy">
+              <span>070</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_071.jpg" data-title="071 - BitePal screenshot">
+              <img src="screens/bitepal_071.jpg" alt="BitePal screenshot 071" loading="lazy">
+              <span>071</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_072.jpg" data-title="072 - BitePal screenshot">
+              <img src="screens/bitepal_072.jpg" alt="BitePal screenshot 072" loading="lazy">
+              <span>072</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_073.jpg" data-title="073 - BitePal screenshot">
+              <img src="screens/bitepal_073.jpg" alt="BitePal screenshot 073" loading="lazy">
+              <span>073</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_074.jpg" data-title="074 - BitePal screenshot">
+              <img src="screens/bitepal_074.jpg" alt="BitePal screenshot 074" loading="lazy">
+              <span>074</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_075.jpg" data-title="075 - BitePal screenshot">
+              <img src="screens/bitepal_075.jpg" alt="BitePal screenshot 075" loading="lazy">
+              <span>075</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_076.jpg" data-title="076 - BitePal screenshot">
+              <img src="screens/bitepal_076.jpg" alt="BitePal screenshot 076" loading="lazy">
+              <span>076</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_077.jpg" data-title="077 - BitePal screenshot">
+              <img src="screens/bitepal_077.jpg" alt="BitePal screenshot 077" loading="lazy">
+              <span>077</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_078.jpg" data-title="078 - BitePal screenshot">
+              <img src="screens/bitepal_078.jpg" alt="BitePal screenshot 078" loading="lazy">
+              <span>078</span>
+            </button></div>
+            </section>
+            <section class="indexGroup">
+              <h3>079-135</h3>
+              <p>Food logging, meal review, correction, nutrition education</p>
+              <div class="indexGrid">
+            <button class="indexShot" type="button" data-src="screens/bitepal_079.jpg" data-title="079 - BitePal screenshot">
+              <img src="screens/bitepal_079.jpg" alt="BitePal screenshot 079" loading="lazy">
+              <span>079</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_080.jpg" data-title="080 - BitePal screenshot">
+              <img src="screens/bitepal_080.jpg" alt="BitePal screenshot 080" loading="lazy">
+              <span>080</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_081.jpg" data-title="081 - BitePal screenshot">
+              <img src="screens/bitepal_081.jpg" alt="BitePal screenshot 081" loading="lazy">
+              <span>081</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_082.jpg" data-title="082 - BitePal screenshot">
+              <img src="screens/bitepal_082.jpg" alt="BitePal screenshot 082" loading="lazy">
+              <span>082</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_083.jpg" data-title="083 - BitePal screenshot">
+              <img src="screens/bitepal_083.jpg" alt="BitePal screenshot 083" loading="lazy">
+              <span>083</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_084.jpg" data-title="084 - BitePal screenshot">
+              <img src="screens/bitepal_084.jpg" alt="BitePal screenshot 084" loading="lazy">
+              <span>084</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_085.jpg" data-title="085 - BitePal screenshot">
+              <img src="screens/bitepal_085.jpg" alt="BitePal screenshot 085" loading="lazy">
+              <span>085</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_086.jpg" data-title="086 - BitePal screenshot">
+              <img src="screens/bitepal_086.jpg" alt="BitePal screenshot 086" loading="lazy">
+              <span>086</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_087.jpg" data-title="087 - BitePal screenshot">
+              <img src="screens/bitepal_087.jpg" alt="BitePal screenshot 087" loading="lazy">
+              <span>087</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_088.jpg" data-title="088 - BitePal screenshot">
+              <img src="screens/bitepal_088.jpg" alt="BitePal screenshot 088" loading="lazy">
+              <span>088</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_089.jpg" data-title="089 - BitePal screenshot">
+              <img src="screens/bitepal_089.jpg" alt="BitePal screenshot 089" loading="lazy">
+              <span>089</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_090.jpg" data-title="090 - BitePal screenshot">
+              <img src="screens/bitepal_090.jpg" alt="BitePal screenshot 090" loading="lazy">
+              <span>090</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_091.jpg" data-title="091 - BitePal screenshot">
+              <img src="screens/bitepal_091.jpg" alt="BitePal screenshot 091" loading="lazy">
+              <span>091</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_092.jpg" data-title="092 - BitePal screenshot">
+              <img src="screens/bitepal_092.jpg" alt="BitePal screenshot 092" loading="lazy">
+              <span>092</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_093.jpg" data-title="093 - BitePal screenshot">
+              <img src="screens/bitepal_093.jpg" alt="BitePal screenshot 093" loading="lazy">
+              <span>093</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_094.jpg" data-title="094 - BitePal screenshot">
+              <img src="screens/bitepal_094.jpg" alt="BitePal screenshot 094" loading="lazy">
+              <span>094</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_095.jpg" data-title="095 - BitePal screenshot">
+              <img src="screens/bitepal_095.jpg" alt="BitePal screenshot 095" loading="lazy">
+              <span>095</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_096.jpg" data-title="096 - BitePal screenshot">
+              <img src="screens/bitepal_096.jpg" alt="BitePal screenshot 096" loading="lazy">
+              <span>096</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_097.jpg" data-title="097 - BitePal screenshot">
+              <img src="screens/bitepal_097.jpg" alt="BitePal screenshot 097" loading="lazy">
+              <span>097</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_098.jpg" data-title="098 - BitePal screenshot">
+              <img src="screens/bitepal_098.jpg" alt="BitePal screenshot 098" loading="lazy">
+              <span>098</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_099.jpg" data-title="099 - BitePal screenshot">
+              <img src="screens/bitepal_099.jpg" alt="BitePal screenshot 099" loading="lazy">
+              <span>099</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_100.jpg" data-title="100 - BitePal screenshot">
+              <img src="screens/bitepal_100.jpg" alt="BitePal screenshot 100" loading="lazy">
+              <span>100</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_101.jpg" data-title="101 - BitePal screenshot">
+              <img src="screens/bitepal_101.jpg" alt="BitePal screenshot 101" loading="lazy">
+              <span>101</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_102.jpg" data-title="102 - BitePal screenshot">
+              <img src="screens/bitepal_102.jpg" alt="BitePal screenshot 102" loading="lazy">
+              <span>102</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_103.jpg" data-title="103 - BitePal screenshot">
+              <img src="screens/bitepal_103.jpg" alt="BitePal screenshot 103" loading="lazy">
+              <span>103</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_104.jpg" data-title="104 - BitePal screenshot">
+              <img src="screens/bitepal_104.jpg" alt="BitePal screenshot 104" loading="lazy">
+              <span>104</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_105.jpg" data-title="105 - BitePal screenshot">
+              <img src="screens/bitepal_105.jpg" alt="BitePal screenshot 105" loading="lazy">
+              <span>105</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_106.jpg" data-title="106 - BitePal screenshot">
+              <img src="screens/bitepal_106.jpg" alt="BitePal screenshot 106" loading="lazy">
+              <span>106</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_107.jpg" data-title="107 - BitePal screenshot">
+              <img src="screens/bitepal_107.jpg" alt="BitePal screenshot 107" loading="lazy">
+              <span>107</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_108.jpg" data-title="108 - BitePal screenshot">
+              <img src="screens/bitepal_108.jpg" alt="BitePal screenshot 108" loading="lazy">
+              <span>108</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_109.jpg" data-title="109 - BitePal screenshot">
+              <img src="screens/bitepal_109.jpg" alt="BitePal screenshot 109" loading="lazy">
+              <span>109</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_110.jpg" data-title="110 - BitePal screenshot">
+              <img src="screens/bitepal_110.jpg" alt="BitePal screenshot 110" loading="lazy">
+              <span>110</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_111.jpg" data-title="111 - BitePal screenshot">
+              <img src="screens/bitepal_111.jpg" alt="BitePal screenshot 111" loading="lazy">
+              <span>111</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_112.jpg" data-title="112 - BitePal screenshot">
+              <img src="screens/bitepal_112.jpg" alt="BitePal screenshot 112" loading="lazy">
+              <span>112</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_113.jpg" data-title="113 - BitePal screenshot">
+              <img src="screens/bitepal_113.jpg" alt="BitePal screenshot 113" loading="lazy">
+              <span>113</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_114.jpg" data-title="114 - BitePal screenshot">
+              <img src="screens/bitepal_114.jpg" alt="BitePal screenshot 114" loading="lazy">
+              <span>114</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_115.jpg" data-title="115 - BitePal screenshot">
+              <img src="screens/bitepal_115.jpg" alt="BitePal screenshot 115" loading="lazy">
+              <span>115</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_116.jpg" data-title="116 - BitePal screenshot">
+              <img src="screens/bitepal_116.jpg" alt="BitePal screenshot 116" loading="lazy">
+              <span>116</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_117.jpg" data-title="117 - BitePal screenshot">
+              <img src="screens/bitepal_117.jpg" alt="BitePal screenshot 117" loading="lazy">
+              <span>117</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_118.jpg" data-title="118 - BitePal screenshot">
+              <img src="screens/bitepal_118.jpg" alt="BitePal screenshot 118" loading="lazy">
+              <span>118</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_119.jpg" data-title="119 - BitePal screenshot">
+              <img src="screens/bitepal_119.jpg" alt="BitePal screenshot 119" loading="lazy">
+              <span>119</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_120.jpg" data-title="120 - BitePal screenshot">
+              <img src="screens/bitepal_120.jpg" alt="BitePal screenshot 120" loading="lazy">
+              <span>120</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_121.jpg" data-title="121 - BitePal screenshot">
+              <img src="screens/bitepal_121.jpg" alt="BitePal screenshot 121" loading="lazy">
+              <span>121</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_122.jpg" data-title="122 - BitePal screenshot">
+              <img src="screens/bitepal_122.jpg" alt="BitePal screenshot 122" loading="lazy">
+              <span>122</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_123.jpg" data-title="123 - BitePal screenshot">
+              <img src="screens/bitepal_123.jpg" alt="BitePal screenshot 123" loading="lazy">
+              <span>123</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_124.jpg" data-title="124 - BitePal screenshot">
+              <img src="screens/bitepal_124.jpg" alt="BitePal screenshot 124" loading="lazy">
+              <span>124</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_125.jpg" data-title="125 - BitePal screenshot">
+              <img src="screens/bitepal_125.jpg" alt="BitePal screenshot 125" loading="lazy">
+              <span>125</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_126.jpg" data-title="126 - BitePal screenshot">
+              <img src="screens/bitepal_126.jpg" alt="BitePal screenshot 126" loading="lazy">
+              <span>126</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_127.jpg" data-title="127 - BitePal screenshot">
+              <img src="screens/bitepal_127.jpg" alt="BitePal screenshot 127" loading="lazy">
+              <span>127</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_128.jpg" data-title="128 - BitePal screenshot">
+              <img src="screens/bitepal_128.jpg" alt="BitePal screenshot 128" loading="lazy">
+              <span>128</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_129.jpg" data-title="129 - BitePal screenshot">
+              <img src="screens/bitepal_129.jpg" alt="BitePal screenshot 129" loading="lazy">
+              <span>129</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_130.jpg" data-title="130 - BitePal screenshot">
+              <img src="screens/bitepal_130.jpg" alt="BitePal screenshot 130" loading="lazy">
+              <span>130</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_131.jpg" data-title="131 - BitePal screenshot">
+              <img src="screens/bitepal_131.jpg" alt="BitePal screenshot 131" loading="lazy">
+              <span>131</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_132.jpg" data-title="132 - BitePal screenshot">
+              <img src="screens/bitepal_132.jpg" alt="BitePal screenshot 132" loading="lazy">
+              <span>132</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_133.jpg" data-title="133 - BitePal screenshot">
+              <img src="screens/bitepal_133.jpg" alt="BitePal screenshot 133" loading="lazy">
+              <span>133</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_134.jpg" data-title="134 - BitePal screenshot">
+              <img src="screens/bitepal_134.jpg" alt="BitePal screenshot 134" loading="lazy">
+              <span>134</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_135.jpg" data-title="135 - BitePal screenshot">
+              <img src="screens/bitepal_135.jpg" alt="BitePal screenshot 135" loading="lazy">
+              <span>135</span>
+            </button></div>
+            </section>
+            <section class="indexGroup">
+              <h3>136-165</h3>
+              <p>Water, fasting setup/settings, weight, day navigation</p>
+              <div class="indexGrid">
+            <button class="indexShot" type="button" data-src="screens/bitepal_136.jpg" data-title="136 - BitePal screenshot">
+              <img src="screens/bitepal_136.jpg" alt="BitePal screenshot 136" loading="lazy">
+              <span>136</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_137.jpg" data-title="137 - BitePal screenshot">
+              <img src="screens/bitepal_137.jpg" alt="BitePal screenshot 137" loading="lazy">
+              <span>137</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_138.jpg" data-title="138 - BitePal screenshot">
+              <img src="screens/bitepal_138.jpg" alt="BitePal screenshot 138" loading="lazy">
+              <span>138</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_139.jpg" data-title="139 - BitePal screenshot">
+              <img src="screens/bitepal_139.jpg" alt="BitePal screenshot 139" loading="lazy">
+              <span>139</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_140.jpg" data-title="140 - BitePal screenshot">
+              <img src="screens/bitepal_140.jpg" alt="BitePal screenshot 140" loading="lazy">
+              <span>140</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_141.jpg" data-title="141 - BitePal screenshot">
+              <img src="screens/bitepal_141.jpg" alt="BitePal screenshot 141" loading="lazy">
+              <span>141</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_142.jpg" data-title="142 - BitePal screenshot">
+              <img src="screens/bitepal_142.jpg" alt="BitePal screenshot 142" loading="lazy">
+              <span>142</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_143.jpg" data-title="143 - BitePal screenshot">
+              <img src="screens/bitepal_143.jpg" alt="BitePal screenshot 143" loading="lazy">
+              <span>143</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_144.jpg" data-title="144 - BitePal screenshot">
+              <img src="screens/bitepal_144.jpg" alt="BitePal screenshot 144" loading="lazy">
+              <span>144</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_145.jpg" data-title="145 - BitePal screenshot">
+              <img src="screens/bitepal_145.jpg" alt="BitePal screenshot 145" loading="lazy">
+              <span>145</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_146.jpg" data-title="146 - BitePal screenshot">
+              <img src="screens/bitepal_146.jpg" alt="BitePal screenshot 146" loading="lazy">
+              <span>146</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_147.jpg" data-title="147 - BitePal screenshot">
+              <img src="screens/bitepal_147.jpg" alt="BitePal screenshot 147" loading="lazy">
+              <span>147</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_148.jpg" data-title="148 - BitePal screenshot">
+              <img src="screens/bitepal_148.jpg" alt="BitePal screenshot 148" loading="lazy">
+              <span>148</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_149.jpg" data-title="149 - BitePal screenshot">
+              <img src="screens/bitepal_149.jpg" alt="BitePal screenshot 149" loading="lazy">
+              <span>149</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_150.jpg" data-title="150 - BitePal screenshot">
+              <img src="screens/bitepal_150.jpg" alt="BitePal screenshot 150" loading="lazy">
+              <span>150</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_151.jpg" data-title="151 - BitePal screenshot">
+              <img src="screens/bitepal_151.jpg" alt="BitePal screenshot 151" loading="lazy">
+              <span>151</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_152.jpg" data-title="152 - BitePal screenshot">
+              <img src="screens/bitepal_152.jpg" alt="BitePal screenshot 152" loading="lazy">
+              <span>152</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_153.jpg" data-title="153 - BitePal screenshot">
+              <img src="screens/bitepal_153.jpg" alt="BitePal screenshot 153" loading="lazy">
+              <span>153</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_154.jpg" data-title="154 - BitePal screenshot">
+              <img src="screens/bitepal_154.jpg" alt="BitePal screenshot 154" loading="lazy">
+              <span>154</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_155.jpg" data-title="155 - BitePal screenshot">
+              <img src="screens/bitepal_155.jpg" alt="BitePal screenshot 155" loading="lazy">
+              <span>155</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_156.jpg" data-title="156 - BitePal screenshot">
+              <img src="screens/bitepal_156.jpg" alt="BitePal screenshot 156" loading="lazy">
+              <span>156</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_157.jpg" data-title="157 - BitePal screenshot">
+              <img src="screens/bitepal_157.jpg" alt="BitePal screenshot 157" loading="lazy">
+              <span>157</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_158.jpg" data-title="158 - BitePal screenshot">
+              <img src="screens/bitepal_158.jpg" alt="BitePal screenshot 158" loading="lazy">
+              <span>158</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_159.jpg" data-title="159 - BitePal screenshot">
+              <img src="screens/bitepal_159.jpg" alt="BitePal screenshot 159" loading="lazy">
+              <span>159</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_160.jpg" data-title="160 - BitePal screenshot">
+              <img src="screens/bitepal_160.jpg" alt="BitePal screenshot 160" loading="lazy">
+              <span>160</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_161.jpg" data-title="161 - BitePal screenshot">
+              <img src="screens/bitepal_161.jpg" alt="BitePal screenshot 161" loading="lazy">
+              <span>161</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_162.jpg" data-title="162 - BitePal screenshot">
+              <img src="screens/bitepal_162.jpg" alt="BitePal screenshot 162" loading="lazy">
+              <span>162</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_163.jpg" data-title="163 - BitePal screenshot">
+              <img src="screens/bitepal_163.jpg" alt="BitePal screenshot 163" loading="lazy">
+              <span>163</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_164.jpg" data-title="164 - BitePal screenshot">
+              <img src="screens/bitepal_164.jpg" alt="BitePal screenshot 164" loading="lazy">
+              <span>164</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_165.jpg" data-title="165 - BitePal screenshot">
+              <img src="screens/bitepal_165.jpg" alt="BitePal screenshot 165" loading="lazy">
+              <span>165</span>
+            </button></div>
+            </section>
+            <section class="indexGroup">
+              <h3>166-191</h3>
+              <p>Statistics, settings, preferences, account exits</p>
+              <div class="indexGrid">
+            <button class="indexShot" type="button" data-src="screens/bitepal_166.jpg" data-title="166 - BitePal screenshot">
+              <img src="screens/bitepal_166.jpg" alt="BitePal screenshot 166" loading="lazy">
+              <span>166</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_167.jpg" data-title="167 - BitePal screenshot">
+              <img src="screens/bitepal_167.jpg" alt="BitePal screenshot 167" loading="lazy">
+              <span>167</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_168.jpg" data-title="168 - BitePal screenshot">
+              <img src="screens/bitepal_168.jpg" alt="BitePal screenshot 168" loading="lazy">
+              <span>168</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_169.jpg" data-title="169 - BitePal screenshot">
+              <img src="screens/bitepal_169.jpg" alt="BitePal screenshot 169" loading="lazy">
+              <span>169</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_170.jpg" data-title="170 - BitePal screenshot">
+              <img src="screens/bitepal_170.jpg" alt="BitePal screenshot 170" loading="lazy">
+              <span>170</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_171.jpg" data-title="171 - BitePal screenshot">
+              <img src="screens/bitepal_171.jpg" alt="BitePal screenshot 171" loading="lazy">
+              <span>171</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_172.jpg" data-title="172 - BitePal screenshot">
+              <img src="screens/bitepal_172.jpg" alt="BitePal screenshot 172" loading="lazy">
+              <span>172</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_173.jpg" data-title="173 - BitePal screenshot">
+              <img src="screens/bitepal_173.jpg" alt="BitePal screenshot 173" loading="lazy">
+              <span>173</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_174.jpg" data-title="174 - BitePal screenshot">
+              <img src="screens/bitepal_174.jpg" alt="BitePal screenshot 174" loading="lazy">
+              <span>174</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_175.jpg" data-title="175 - BitePal screenshot">
+              <img src="screens/bitepal_175.jpg" alt="BitePal screenshot 175" loading="lazy">
+              <span>175</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_176.jpg" data-title="176 - BitePal screenshot">
+              <img src="screens/bitepal_176.jpg" alt="BitePal screenshot 176" loading="lazy">
+              <span>176</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_177.jpg" data-title="177 - BitePal screenshot">
+              <img src="screens/bitepal_177.jpg" alt="BitePal screenshot 177" loading="lazy">
+              <span>177</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_178.jpg" data-title="178 - BitePal screenshot">
+              <img src="screens/bitepal_178.jpg" alt="BitePal screenshot 178" loading="lazy">
+              <span>178</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_179.jpg" data-title="179 - BitePal screenshot">
+              <img src="screens/bitepal_179.jpg" alt="BitePal screenshot 179" loading="lazy">
+              <span>179</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_180.jpg" data-title="180 - BitePal screenshot">
+              <img src="screens/bitepal_180.jpg" alt="BitePal screenshot 180" loading="lazy">
+              <span>180</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_181.jpg" data-title="181 - BitePal screenshot">
+              <img src="screens/bitepal_181.jpg" alt="BitePal screenshot 181" loading="lazy">
+              <span>181</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_182.jpg" data-title="182 - BitePal screenshot">
+              <img src="screens/bitepal_182.jpg" alt="BitePal screenshot 182" loading="lazy">
+              <span>182</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_183.jpg" data-title="183 - BitePal screenshot">
+              <img src="screens/bitepal_183.jpg" alt="BitePal screenshot 183" loading="lazy">
+              <span>183</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_184.jpg" data-title="184 - BitePal screenshot">
+              <img src="screens/bitepal_184.jpg" alt="BitePal screenshot 184" loading="lazy">
+              <span>184</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_185.jpg" data-title="185 - BitePal screenshot">
+              <img src="screens/bitepal_185.jpg" alt="BitePal screenshot 185" loading="lazy">
+              <span>185</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_186.jpg" data-title="186 - BitePal screenshot">
+              <img src="screens/bitepal_186.jpg" alt="BitePal screenshot 186" loading="lazy">
+              <span>186</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_187.jpg" data-title="187 - BitePal screenshot">
+              <img src="screens/bitepal_187.jpg" alt="BitePal screenshot 187" loading="lazy">
+              <span>187</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_188.jpg" data-title="188 - BitePal screenshot">
+              <img src="screens/bitepal_188.jpg" alt="BitePal screenshot 188" loading="lazy">
+              <span>188</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_189.jpg" data-title="189 - BitePal screenshot">
+              <img src="screens/bitepal_189.jpg" alt="BitePal screenshot 189" loading="lazy">
+              <span>189</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_190.jpg" data-title="190 - BitePal screenshot">
+              <img src="screens/bitepal_190.jpg" alt="BitePal screenshot 190" loading="lazy">
+              <span>190</span>
+            </button>
+            <button class="indexShot" type="button" data-src="screens/bitepal_191.jpg" data-title="191 - BitePal screenshot">
+              <img src="screens/bitepal_191.jpg" alt="BitePal screenshot 191" loading="lazy">
+              <span>191</span>
+            </button></div>
+            </section>
+    </section>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <div class="modalPanel">
+      <div class="modalTop">
+        <h3 id="modalTitle">Screenshot</h3>
+        <button type="button" id="modalClose">Close</button>
+      </div>
+      <img id="modalImage" alt="">
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById('modal');
+    const modalImage = document.getElementById('modalImage');
+    const modalTitle = document.getElementById('modalTitle');
+    const closeButton = document.getElementById('modalClose');
+    document.querySelectorAll('.shotButton, .indexShot').forEach((button) => {
+      button.addEventListener('click', () => {
+        modalImage.src = button.dataset.src;
+        modalImage.alt = button.dataset.title;
+        modalTitle.textContent = button.dataset.title;
+        modal.classList.add('open');
+      });
+    });
+    function closeModal() {
+      modal.classList.remove('open');
+      modalImage.removeAttribute('src');
+    }
+    closeButton.addEventListener('click', closeModal);
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeModal();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeModal();
+    });
+  </script>
+</body>
+</html>

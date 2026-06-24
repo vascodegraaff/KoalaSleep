@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Koala Animation State Flow</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b102f;
+      --panel: #151b45;
+      --panel-2: #1f265b;
+      --text: #f8f3ec;
+      --muted: #b8bfdc;
+      --line: #8d96d9;
+      --accent: #71d7d0;
+      --sun: #ffc17e;
+      --rose: #f58da6;
+      --green: #9fdc9d;
+      --border: rgba(255,255,255,0.14);
+      --shadow: rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 14% 8%, rgba(255, 193, 126, 0.22), transparent 28rem),
+        radial-gradient(circle at 88% 14%, rgba(113, 215, 208, 0.12), transparent 30rem),
+        linear-gradient(180deg, #080d29 0%, var(--bg) 44%, #111738 100%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    main {
+      width: min(1440px, calc(100vw - 40px));
+      margin: 0 auto;
+      padding: 42px 0 64px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 4vw, 62px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .lede {
+      max-width: 780px;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+      min-width: 220px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      border-radius: 8px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .dot.sleep { background: var(--line); }
+    .dot.morning { background: var(--sun); }
+    .dot.feedback { background: var(--rose); }
+
+    .flow {
+      overflow-x: auto;
+      padding: 4px 4px 18px;
+    }
+
+    .flow-grid {
+      min-width: 1180px;
+      display: grid;
+      grid-template-columns: 1fr 1.05fr 1.15fr 1.05fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .phase {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+      min-height: 620px;
+    }
+
+    .phase h2 {
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.07);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .stack {
+      display: grid;
+      align-content: start;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      border-radius: 8px;
+    }
+
+    .state {
+      position: relative;
+      min-height: 112px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+      border-radius: 8px;
+      box-shadow: 0 14px 28px var(--shadow);
+    }
+
+    .state::after {
+      content: attr(data-next);
+      position: absolute;
+      right: -19px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--line);
+      font-size: 22px;
+      font-weight: 900;
+      z-index: 2;
+    }
+
+    .state.no-next::after,
+    .state.down::after,
+    .state.loop::after {
+      content: "";
+    }
+
+    .state.down::before {
+      content: "down";
+      position: absolute;
+      left: 18px;
+      bottom: -18px;
+      color: var(--line);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .state.loop {
+      border-color: rgba(113, 215, 208, 0.42);
+    }
+
+    .state.loop::before {
+      content: attr(data-loop);
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .state h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      letter-spacing: 0;
+    }
+
+    .state p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      margin-bottom: 10px;
+      padding: 4px 8px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 999px;
+      color: #061124;
+      background: var(--accent);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .sleep .tag { background: var(--line); color: white; }
+    .morning .tag { background: var(--sun); }
+    .feedback .tag { background: var(--rose); color: #25101a; }
+    .passive .tag { background: var(--green); color: #09220c; }
+
+    .branch {
+      display: grid;
+      gap: 12px;
+      margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(255,255,255,0.22);
+    }
+
+    .table-wrap {
+      margin-top: 28px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1040px;
+    }
+
+    th, td {
+      padding: 13px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+
+    th {
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    td {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    td:first-child {
+      color: var(--text);
+      font-weight: 900;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    @media (max-width: 800px) {
+      main {
+        width: min(100vw - 24px, 1440px);
+        padding-top: 24px;
+      }
+
+      header {
+        grid-template-columns: 1fr;
+      }
+
+      .lede {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <section>
+        <h1>Koala Animation State Flow</h1>
+        <p class="lede">A product state machine for when the user should see each koala animation. Today the app mostly reuses one image; this maps the UX states needed to make the mascot feel responsive.</p>
+      </section>
+      <aside class="legend" aria-label="Legend">
+        <div class="legend-row"><span class="dot"></span>Home and setup</div>
+        <div class="legend-row"><span class="dot sleep"></span>Sleep session</div>
+        <div class="legend-row"><span class="dot morning"></span>Morning</div>
+        <div class="legend-row"><span class="dot feedback"></span>Feedback</div>
+      </aside>
+    </header>
+
+    <section class="flow" aria-label="State flow diagram">
+      <div class="flow-grid">
+        <section class="phase">
+          <h2>Launch and onboarding</h2>
+          <div class="stack">
+            <article class="state" data-next="->">
+              <span class="tag">Launch</span>
+              <h3>Splash arrival</h3>
+              <p>App opens. First-time users continue to onboarding; returning users enter Home.</p>
+            </article>
+            <article class="state" data-next="->">
+              <span class="tag">First run</span>
+              <h3>Meet and name</h3>
+              <p>User names the koala and starts forming attachment.</p>
+            </article>
+            <article class="state" data-next="->">
+              <span class="tag">Ready</span>
+              <h3>First-night ready</h3>
+              <p>Onboarding is complete and Koala confirms tonight's plan.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="phase">
+          <h2>Home loop</h2>
+          <div class="stack">
+            <article class="state" data-next="->">
+              <span class="tag">Home</span>
+              <h3>Daytime idle</h3>
+              <p>Default Home hero outside an active session. Slow, low-attention motion.</p>
+            </article>
+            <div class="branch">
+              <article class="state" data-next="->">
+                <span class="tag">Bedtime</span>
+                <h3>Ready for bedtime</h3>
+                <p>Near planned bedtime, no session active. User sees Start sleep.</p>
+              </article>
+              <article class="state loop" data-loop="feeds bedtime">
+                <span class="tag">Support</span>
+                <h3>Wind-down support</h3>
+                <p>Habit completed or sleep sound started. Koala reacts with a calm reward.</p>
+              </article>
+              <article class="state loop" data-loop="next evening">
+                <span class="tag">Nudge</span>
+                <h3>Missed routine nudge</h3>
+                <p>Bedtime passes with no session or wind-down action. Keep the tone gentle.</p>
+              </article>
+              <article class="state loop passive" data-loop="back to Home">
+                <span class="tag">Passive</span>
+                <h3>Passive avatar</h3>
+                <p>Stats, Profile, settings, and rename surfaces. Static or near-static.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="phase">
+          <h2>Sleep session</h2>
+          <div class="stack">
+            <article class="state sleep" data-next="->">
+              <span class="tag">Setup</span>
+              <h3>Sleep setup</h3>
+              <p>User taps Start sleep and confirms the placement reminder.</p>
+            </article>
+            <article class="state sleep" data-next="->">
+              <span class="tag">Night</span>
+              <h3>Sleeping in progress</h3>
+              <p>Active Sleep Mode with the koala tucked in and minimal movement.</p>
+            </article>
+            <div class="branch">
+              <article class="state sleep" data-next="->">
+                <span class="tag">Wake</span>
+                <h3>Alarm ringing</h3>
+                <p>Wake time fires. Koala appears awake with a soft sunrise treatment.</p>
+              </article>
+              <article class="state sleep loop" data-loop="back to alarm">
+                <span class="tag">Delay</span>
+                <h3>Snoozing</h3>
+                <p>User taps Snooze or ignores the alarm long enough to auto-snooze.</p>
+              </article>
+              <article class="state sleep loop" data-loop="back to Home">
+                <span class="tag">Recovery</span>
+                <h3>Auto-saved recovery</h3>
+                <p>App reopens after wake grace or a long abandoned session. Koala saved it.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="phase">
+          <h2>Morning review</h2>
+          <div class="stack">
+            <article class="state morning" data-next="->">
+              <span class="tag">Review</span>
+              <h3>Morning review</h3>
+              <p>User stops the alarm or slides to stop. Koala summarizes sleep and asks for rating.</p>
+            </article>
+            <div class="branch">
+              <article class="state morning" data-next="->">
+                <span class="tag">Score high</span>
+                <h3>Good night reaction</h3>
+                <p>Suggested threshold: sleep score 75 or higher. Reinforce what helped.</p>
+              </article>
+              <article class="state morning" data-next="->">
+                <span class="tag">Score low</span>
+                <h3>Rough night support</h3>
+                <p>Suggested threshold: below 75. Offer one next step without blame.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="phase">
+          <h2>Retention feedback</h2>
+          <div class="stack">
+            <article class="state feedback loop" data-loop="back to Home">
+              <span class="tag">Milestone</span>
+              <h3>Streak celebration</h3>
+              <p>Night streak, hearts, or challenge progress crosses a threshold.</p>
+            </article>
+            <article class="state feedback loop" data-loop="back to Home">
+              <span class="tag">Return</span>
+              <h3>Back to Home</h3>
+              <p>After stats, celebration, or support, the next useful state is Home idle.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="table-wrap" aria-label="State visibility table">
+      <table>
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>When users see it</th>
+            <th>Recommended animation</th>
+            <th>UX purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Splash arrival</td><td>App opens before onboarding or tabs.</td><td>Soft scale-in, then fade.</td><td>Brand warmth without slowing entry.</td></tr>
+          <tr><td>Meet and name</td><td>First onboarding step.</td><td>Curious blink or small wave.</td><td>Build attachment before setup asks.</td></tr>
+          <tr><td>First-night ready</td><td>Final onboarding step.</td><td>Calm nod, tucked-in pose preview.</td><td>Confirm the user has a plan.</td></tr>
+          <tr><td>Daytime idle</td><td>Home tab outside active sleep.</td><td>Slow breathing or bob.</td><td>Presence without pressure.</td></tr>
+          <tr><td>Ready for bedtime</td><td>Near planned bedtime, no active session.</td><td>Sleepier idle, eyes heavy.</td><td>Make Start sleep feel timely.</td></tr>
+          <tr><td>Wind-down support</td><td>Habit completed or sound started.</td><td>Proud/supportive micro-reaction.</td><td>Reward preparation.</td></tr>
+          <tr><td>Missed routine nudge</td><td>Bedtime skipped.</td><td>Sleepy, gentle motion.</td><td>Nudge without shame.</td></tr>
+          <tr><td>Sleep setup</td><td>Start sleep plus placement reminder.</td><td>Awake to tucked-in transition.</td><td>Make Sleep Mode deliberate.</td></tr>
+          <tr><td>Sleeping in progress</td><td>Active Sleep Mode.</td><td>Very slow breathing loop.</td><td>Reduce stimulation.</td></tr>
+          <tr><td>Alarm ringing</td><td>Wake time fires.</td><td>Awake with sunrise glow.</td><td>Wake clearly without panic.</td></tr>
+          <tr><td>Snoozing</td><td>User snoozes or auto-snooze starts.</td><td>Dozing loop.</td><td>Show alarm pause state.</td></tr>
+          <tr><td>Morning review</td><td>User stops alarm or slides to stop.</td><td>Warm awake pose.</td><td>Turn sleep into a short review.</td></tr>
+          <tr><td>Good night reaction</td><td>Morning score 75 or higher.</td><td>Restrained celebration.</td><td>Reinforce useful behavior.</td></tr>
+          <tr><td>Rough night support</td><td>Morning score below 75.</td><td>Soft supportive pose.</td><td>Protect the user from feeling judged.</td></tr>
+          <tr><td>Streak celebration</td><td>Streak, hearts, or challenge milestone.</td><td>One-time celebration.</td><td>Reward consistency.</td></tr>
+          <tr><td>Auto-saved recovery</td><td>Abandoned session is saved after wake grace.</td><td>Small saved-for-you reassurance.</td><td>Prevent confusion.</td></tr>
+          <tr><td>Passive avatar</td><td>Stats, Profile, settings, rename.</td><td>Static or near-static.</td><td>Keep identity without distraction.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
