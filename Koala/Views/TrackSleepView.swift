@@ -18,7 +18,7 @@ struct TrackSleepView: View {
                     KoalaHeader(
                         eyebrow: "Track",
                         title: store.activeSession == nil ? "Ready for bed" : "Sleep session",
-                        subtitle: store.activeSession == nil ? "Start tracking when you lie down. Koala samples microphone loudness metrics to estimate phases after saving." : "Koala is timing this sleep window and sampling microphone metrics when available.",
+                        subtitle: store.activeSession == nil ? "Start tracking when you lie down. Koala records local sleep audio and samples sound features after saving." : "Koala is timing this sleep window, recording local audio, and sampling microphone metrics when available.",
                         symbol: "bed.double.fill"
                     )
 
@@ -57,7 +57,7 @@ struct TrackSleepView: View {
                     Text(store.activeSession == nil ? "Start tonight" : "In progress")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(KoalaTheme.primaryText)
-                    Text(store.activeSession == nil ? "Capture the sleep window; microphone metrics improve the estimate when permission is available." : audioRecorder.state.detail)
+                    Text(store.activeSession == nil ? "Capture the sleep window; local audio playback and microphone metrics are available when permission is granted." : audioRecorder.state.detail)
                         .font(.callout)
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
@@ -219,13 +219,14 @@ struct TrackSleepView: View {
     }
 
     private func finishSleepSession() {
-        let audioSamples = audioRecorder.stop()
+        let capture = audioRecorder.stopCapture()
         store.finishSleep(
             quality: Int(quality.rounded()),
             disturbances: disturbances,
             factors: selectedFactors,
             note: note.isEmpty ? "Tracked with Koala." : note,
-            audioSamples: audioSamples
+            audioSamples: capture.samples,
+            audioRecording: capture.recording
         )
         resetLog()
     }
@@ -265,7 +266,7 @@ struct SleepView: View {
                     KoalaHeader(
                         eyebrow: "Sleep",
                         title: store.activeSession == nil ? "Tonight setup" : "Sleep session",
-                        subtitle: store.activeSession == nil ? "Start tracking, set the smart alarm, choose a routine, and save a microphone-informed phase estimate after wake-up." : "Koala is timing this sleep window and sampling microphone metrics when available.",
+                        subtitle: store.activeSession == nil ? "Start tracking, set the smart alarm, choose a routine, and save local sleep audio plus microphone-informed estimates after wake-up." : "Koala is timing this sleep window, recording local audio, and sampling microphone metrics when available.",
                         symbol: "bed.double.fill"
                     )
 
@@ -314,7 +315,7 @@ struct SleepView: View {
                     Text(store.activeSession == nil ? "Start tonight" : "In progress")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(KoalaTheme.primaryText)
-                    Text(store.activeSession == nil ? "Capture the sleep window; microphone loudness and restlessness metrics improve the phase estimate when available." : audioRecorder.state.detail)
+                    Text(store.activeSession == nil ? "Capture the sleep window; local audio playback and sound features help summarize snoring, talking, and phases." : audioRecorder.state.detail)
                         .font(.callout)
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
@@ -472,10 +473,10 @@ struct SleepView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Smart wake")
+                    Text("Wake alarm")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(KoalaTheme.primaryText)
-                    Text("Wake gently within a light-sleep window.")
+                    Text("Ring at your wake time, with optional smart-window nudges.")
                         .font(.callout)
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
@@ -489,20 +490,35 @@ struct SleepView: View {
                 .datePickerStyle(.compact)
                 .tint(KoalaTheme.teal)
 
+            Toggle("Smart wake window", isOn: Binding(
+                get: { store.alarmSettings.smartWakeEnabled },
+                set: { isOn in
+                    store.alarmSettings.smartWakeEnabled = isOn
+                    if isOn && store.alarmSettings.smartWindowMinutes == 0 {
+                        store.alarmSettings.smartWindowMinutes = 25
+                    }
+                }
+            ))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(KoalaTheme.primaryText)
+            .tint(KoalaTheme.teal)
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Wake window")
                     Spacer()
-                    Text("\(store.alarmSettings.smartWindowMinutes)m")
+                    Text(store.alarmSettings.smartWakeEnabled ? "\(store.alarmSettings.smartWindowMinutes)m" : "Off")
                         .foregroundStyle(KoalaTheme.teal)
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(KoalaTheme.primaryText)
                 Slider(value: Binding(
-                    get: { Double(store.alarmSettings.smartWindowMinutes) },
+                    get: { Double(max(5, store.alarmSettings.smartWindowMinutes)) },
                     set: { store.alarmSettings.smartWindowMinutes = Int($0.rounded()) }
-                ), in: 10...45, step: 5)
+                ), in: 5...45, step: 5)
                 .tint(KoalaTheme.teal)
+                .disabled(!store.alarmSettings.smartWakeEnabled)
+                .opacity(store.alarmSettings.smartWakeEnabled ? 1 : 0.45)
             }
 
             Button {
@@ -704,13 +720,14 @@ struct SleepView: View {
         // Session ended — clear pending wake-alarm nudges.
         reminders.cancelWakeAlarm()
         sleepSoundPlayer.stop()
-        let audioSamples = audioRecorder.stop()
+        let capture = audioRecorder.stopCapture()
         store.finishSleep(
             quality: Int(quality.rounded()),
             disturbances: disturbances,
             factors: selectedFactors,
             note: note.isEmpty ? "Tracked with Koala." : note,
-            audioSamples: audioSamples
+            audioSamples: capture.samples,
+            audioRecording: capture.recording
         )
         resetLog()
     }
@@ -859,8 +876,6 @@ struct SleepModeView: View {
 
     private let endThreshold: CGFloat = 96
     private let commitAnimation = Animation.easeInOut(duration: 0.34)
-    /// How long a snooze lasts before the alarm rings again.
-    private let snoozeDuration: TimeInterval = 9 * 60
 
     private enum AlarmPhase { case idle, ringing, snoozing }
 
@@ -874,8 +889,11 @@ struct SleepModeView: View {
                 // Resolve the session start from the live session, or the captured start of
                 // a session we just saved on Stop, so the morning summary stays up.
                 if let start = store.activeSession?.startDate ?? endedSessionStart {
-                    morningLayer(start: start, height: geo.size.height)
-                        .zIndex(0)
+                    if showMorning {
+                        morningLayer(start: start, height: geo.size.height)
+                            .transition(.opacity)
+                            .zIndex(0)
+                    }
 
                     // The live session UI (sleeping sheet + alarm) only while a session is
                     // actually active — once Stop saves it, just the morning summary remains.
@@ -891,6 +909,8 @@ struct SleepModeView: View {
                                 .transition(.opacity)
                                 .zIndex(3)
                         }
+                    } else if !showMorning {
+                        noActiveSessionContent
                     }
                 } else {
                     noActiveSessionContent
@@ -917,9 +937,15 @@ struct SleepModeView: View {
             // While the alarm is ringing, pulse a haptic and auto-snooze if ignored too long.
             if alarmPhase == .ringing {
                 ringPulse += 1
-                if ringPulse.isMultiple(of: 2) { Haptics.impact(.heavy) }
-                if let ringStartedAt, Date().timeIntervalSince(ringStartedAt) >= 120 {
-                    snoozeAlarm() // ignored ~2 min → auto-snooze
+                if store.alarmSettings.hapticsEnabled, ringPulse.isMultiple(of: 2) {
+                    Haptics.impact(.heavy)
+                }
+                if
+                    let ringStartedAt,
+                    let autoSnoozeDuration = store.alarmSettings.autoSnoozeDuration,
+                    Date().timeIntervalSince(ringStartedAt) >= autoSnoozeDuration
+                {
+                    snoozeAlarm()
                 }
             }
         }
@@ -941,9 +967,13 @@ struct SleepModeView: View {
         case .snoozing:
             if let snoozeUntil, Date() >= snoozeUntil { ringAlarm() }
         case .idle:
-            guard !showMorning, !didAutoWake, Date() >= wakeFireDate(for: session) else { return }
-            didAutoWake = true
-            ringAlarm()
+            guard !showMorning, !didAutoWake else { return }
+            let now = Date()
+            let firmWakeDate = wakeFireDate(for: session)
+            if now >= firmWakeDate || shouldRingForSmartWake(now: now, session: session, firmWakeDate: firmWakeDate) {
+                didAutoWake = true
+                ringAlarm()
+            }
         }
     }
 
@@ -954,8 +984,10 @@ struct SleepModeView: View {
         ringStartedAt = Date()
         _ = audioRecorder.stop() // hand the audio session from recording to playback
         sleepSoundPlayer.stop()
-        alarmPlayer.start()
-        Haptics.impact(.rigid)
+        alarmPlayer.start(sound: store.alarmSettings.alarmSound)
+        if store.alarmSettings.hapticsEnabled {
+            Haptics.impact(.rigid)
+        }
         withAnimation(.easeInOut(duration: 0.3)) { alarmPhase = .ringing }
     }
 
@@ -964,7 +996,9 @@ struct SleepModeView: View {
         guard canActOnAlarm else { return }
         alarmPlayer.stop()
         snoozeUntil = nil
-        Haptics.impact(.rigid)
+        if store.alarmSettings.hapticsEnabled {
+            Haptics.impact(.rigid)
+        }
         withAnimation(commitAnimation) { alarmPhase = .idle }
         // Hitting Stop means the user is awake: save the night immediately so the session
         // never lingers. Capture the start first so the morning summary keeps rendering
@@ -980,8 +1014,35 @@ struct SleepModeView: View {
         guard canActOnAlarm else { return }
         alarmPlayer.stop()
         snoozeUntil = Date().addingTimeInterval(snoozeDuration)
-        Haptics.impact(.soft)
+        if store.alarmSettings.hapticsEnabled {
+            Haptics.impact(.soft)
+        }
         withAnimation(commitAnimation) { alarmPhase = .snoozing }
+    }
+
+    /// Smart wake rings early only inside the user-selected window and only when the
+    /// latest microphone estimate looks awake or light enough for the chosen sensitivity.
+    /// Without a recent usable sample, Koala waits for the firm wake time.
+    private func shouldRingForSmartWake(now: Date, session: ActiveSleepSession, firmWakeDate: Date) -> Bool {
+        let settings = store.alarmSettings
+        guard settings.smartWakeEnabled, settings.smartWindowMinutes > 0 else { return false }
+
+        let windowStart = firmWakeDate.addingTimeInterval(-Double(settings.smartWindowMinutes) * 60)
+        guard now >= windowStart, now < firmWakeDate else { return false }
+        guard now.timeIntervalSince(session.startDate) >= 90 * 60 else { return false }
+        guard
+            let latestSample = audioRecorder.samples.last,
+            now.timeIntervalSince(latestSample.timestamp) <= 4 * 60,
+            let estimate = SleepPhaseAnalyzer.liveEpochEstimate(
+                sessionStart: session.startDate,
+                now: now,
+                audioSamples: audioRecorder.samples
+            )
+        else {
+            return false
+        }
+
+        return estimate.matchesSmartWake(settings.smartWakeSensitivity)
     }
 
     /// The concrete morning the alarm should fire — the first wake time at/after the
@@ -1014,8 +1075,8 @@ struct SleepModeView: View {
                     .padding(.top, 14)
 
                 alarmSection
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
 
                 Spacer(minLength: 0)
 
@@ -1207,7 +1268,7 @@ struct SleepModeView: View {
             FloatingZ()
                 .offset(x: 96, y: -42)
 
-            Image("KoalaCharacter")
+            Image("KoalaCharacterSitting")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 150, height: 150)
@@ -1279,6 +1340,15 @@ struct SleepModeView: View {
 
     private var endHandle: some View {
         VStack(spacing: 10) {
+            SleepSessionLineWave(
+                liveLevel: audioRecorder.liveLevel,
+                levelHistory: audioRecorder.levelHistory
+            )
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .padding(.bottom, 2)
+                .allowsHitTesting(false)
+
             VStack(spacing: 4) {
                 Image(systemName: "chevron.up")
                     .font(.system(size: 15, weight: .heavy))
@@ -1365,7 +1435,7 @@ struct SleepModeView: View {
                             colors: [Color(hex: 0xffe8b0).opacity(0.45), .clear],
                             center: .center, startRadius: 4, endRadius: 130))
                         .frame(width: 240, height: 240)
-                    Image("KoalaCharacter")
+                    Image("KoalaCharacterSitting")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 164, height: 164)
@@ -1442,6 +1512,10 @@ struct SleepModeView: View {
         return Date().timeIntervalSince(ringStartedAt) >= 1.2
     }
 
+    private var snoozeDuration: TimeInterval {
+        store.alarmSettings.snoozeDuration
+    }
+
     private func snoozeCountdown(now: Date) -> String {
         guard let snoozeUntil else { return "0:00" }
         let remaining = max(0, snoozeUntil.timeIntervalSince(now))
@@ -1477,7 +1551,7 @@ struct SleepModeView: View {
                             )
                         )
                         .frame(width: 200, height: 200)
-                    Image("KoalaCharacter")
+                    Image("KoalaCharacterSitting")
                         .resizable().scaledToFit()
                         .frame(width: 168, height: 168)
                 }
@@ -1653,6 +1727,9 @@ struct SleepModeView: View {
     private var alarmWindowText: String {
         guard store.alarmSettings.isEnabled else { return "off" }
         let end = nextWakeDate
+        guard store.alarmSettings.smartWakeEnabled, store.alarmSettings.smartWindowMinutes > 0 else {
+            return "at \(clockText(end))"
+        }
         let start = end.addingTimeInterval(-Double(store.alarmSettings.smartWindowMinutes) * 60)
         return "\(clockText(start)) - \(clockText(end))"
     }
@@ -1689,6 +1766,24 @@ struct SleepModeView: View {
         (40, 96, 3, 0), (330, 150, 4, 0.6), (70, 124, 2, 0.3),
         (350, 200, 3, 1.1), (210, 84, 2, 0.9), (130, 62, 2, 0.5)
     ]
+}
+
+private extension SleepEpochEstimate {
+    func matchesSmartWake(_ sensitivity: SmartWakeSensitivity) -> Bool {
+        guard confidence >= sensitivity.minimumConfidence else { return false }
+        guard probabilities.deep <= sensitivity.deepSleepCeiling else { return false }
+
+        if probabilities.wake >= sensitivity.wakeProbabilityThreshold {
+            return true
+        }
+        if probabilities.core >= sensitivity.coreProbabilityThreshold {
+            return true
+        }
+
+        return sensitivity == .responsive
+            && probabilities.rem >= 0.42
+            && probabilities.unknown < 0.46
+    }
 }
 
 // MARK: - Sleep-session subviews
@@ -1749,6 +1844,165 @@ private struct SoundEqualizer: View {
 
     private func lerp(_ a: Int, _ b: Int, _ t: Double) -> Double {
         Double(a) + (Double(b) - Double(a)) * t
+    }
+}
+
+private struct SleepSessionLineWave: View {
+    let liveLevel: Double
+    let levelHistory: [Double]
+
+    private let chartCapacity = 120
+    private let pointCount = 88
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { timeline in
+            Canvas(rendersAsynchronously: true) { context, size in
+                let levels = smoothedLevels
+                guard levels.count > 1 else { return }
+
+                let width = max(size.width, 1)
+                let height = max(size.height, 1)
+                let phase = timeline.date.timeIntervalSinceReferenceDate * 1.05
+                let points = wavePoints(levels: levels, size: size, phase: phase)
+                let line = smoothPath(points)
+                let area = fillPath(from: line, points: points, height: height)
+
+                let currentLevel = CGFloat(min(max(liveLevel, levels.last ?? 0), 1))
+                let glowOpacity = 0.16 + currentLevel * 0.16
+                let lineWidth = 2.2 + currentLevel * 1.2
+
+                context.fill(
+                    area,
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            KoalaTheme.sky.opacity(0.16 + currentLevel * 0.10),
+                            KoalaTheme.teal.opacity(0.025)
+                        ]),
+                        startPoint: CGPoint(x: width * 0.5, y: height * 0.12),
+                        endPoint: CGPoint(x: width * 0.5, y: height)
+                    )
+                )
+
+                context.stroke(
+                    line,
+                    with: .color(KoalaTheme.sky.opacity(glowOpacity)),
+                    style: StrokeStyle(lineWidth: lineWidth + 8, lineCap: .round, lineJoin: .round)
+                )
+
+                context.stroke(
+                    line,
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            KoalaTheme.lavender.opacity(0.74),
+                            KoalaTheme.sky,
+                            KoalaTheme.teal.opacity(0.95)
+                        ]),
+                        startPoint: CGPoint(x: 0, y: height * 0.5),
+                        endPoint: CGPoint(x: width, y: height * 0.5)
+                    ),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var smoothedLevels: [Double] {
+        let quietLevel = 0.035
+        let source = levelHistory.isEmpty
+            ? [max(liveLevel, quietLevel)]
+            : Array(levelHistory.suffix(chartCapacity - 1)) + [liveLevel]
+        let clipped = Array(source.suffix(chartCapacity)).map { min(max($0, 0), 1) }
+
+        guard !clipped.isEmpty else {
+            return Array(repeating: quietLevel, count: pointCount)
+        }
+
+        let padded = Array(repeating: quietLevel, count: max(chartCapacity - clipped.count, 0)) + clipped
+        let lowPassed = lowPass(padded)
+        let averaged = movingAverage(lowPassed, radius: 4)
+        return resample(averaged, count: pointCount)
+    }
+
+    private func wavePoints(levels: [Double], size: CGSize, phase: Double) -> [CGPoint] {
+        let width = max(size.width, 1)
+        let height = max(size.height, 1)
+        let baseline = height * 0.66
+        let topInset = height * 0.13
+        let range = baseline - topInset
+        let divisor = max(levels.count - 1, 1)
+
+        return levels.enumerated().map { index, level in
+            let progress = Double(index) / Double(divisor)
+            let eased = pow(min(max(level, 0), 1), 0.72)
+            let longFlow = sin(progress * .pi * 4.2 + phase) * 0.030
+            let smallFlow = sin(progress * .pi * 9.0 - phase * 0.72) * 0.014
+            let value = min(max(eased * 0.78 + longFlow + smallFlow + 0.025, 0), 1)
+            let x = width * CGFloat(progress)
+            let y = baseline - CGFloat(value) * range
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    private func lowPass(_ levels: [Double]) -> [Double] {
+        var previous = levels.first ?? 0
+        return levels.map { value in
+            let factor = value > previous ? 0.24 : 0.14
+            previous += (value - previous) * factor
+            return previous
+        }
+    }
+
+    private func movingAverage(_ levels: [Double], radius: Int) -> [Double] {
+        guard radius > 0, levels.count > 2 else { return levels }
+        return levels.indices.map { index in
+            let start = max(levels.startIndex, index - radius)
+            let end = min(levels.index(before: levels.endIndex), index + radius)
+            let window = levels[start...end]
+            return window.reduce(0, +) / Double(window.count)
+        }
+    }
+
+    private func resample(_ levels: [Double], count: Int) -> [Double] {
+        guard count > 1, levels.count > 1 else {
+            return Array(repeating: levels.first ?? 0, count: max(count, 1))
+        }
+
+        let maxIndex = Double(levels.count - 1)
+        return (0..<count).map { outputIndex in
+            let position = Double(outputIndex) / Double(count - 1) * maxIndex
+            let lowerIndex = Int(position.rounded(.down))
+            let upperIndex = min(lowerIndex + 1, levels.count - 1)
+            let blend = position - Double(lowerIndex)
+            return levels[lowerIndex] * (1 - blend) + levels[upperIndex] * blend
+        }
+    }
+
+    private func smoothPath(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard points.count > 1 else { return path }
+
+        path.move(to: points[0])
+        for index in 0..<(points.count - 1) {
+            let p0 = index == 0 ? points[0] : points[index - 1]
+            let p1 = points[index]
+            let p2 = points[index + 1]
+            let p3 = (index + 2 < points.count) ? points[index + 2] : p2
+            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+            path.addCurve(to: p2, control1: c1, control2: c2)
+        }
+
+        return path
+    }
+
+    private func fillPath(from line: Path, points: [CGPoint], height: CGFloat) -> Path {
+        var path = line
+        guard let first = points.first, let last = points.last else { return path }
+        path.addLine(to: CGPoint(x: last.x, y: height))
+        path.addLine(to: CGPoint(x: first.x, y: height))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -1972,4 +2226,42 @@ private extension TimeInterval {
         let seconds = totalSeconds % 60
         return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
     }
+}
+
+@MainActor
+private struct SleepModeViewPreview: View {
+    @StateObject private var store: KoalaStore
+    @StateObject private var audioRecorder = SleepAudioRecorder()
+    @StateObject private var sleepSoundPlayer = SleepSoundPlayer()
+    @State private var isPresented = true
+
+    init() {
+        let suiteName = "koala.sleep-session.preview"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defaults.removePersistentDomain(forName: suiteName)
+
+        let store = KoalaStore(defaults: defaults)
+        store.selectSound(KoalaSeedData.noSoundscape)
+        store.setWakeTime(Date().addingTimeInterval(8 * 60 * 60))
+        store.startSleep(at: Date().addingTimeInterval(-42 * 60))
+        _store = StateObject(wrappedValue: store)
+    }
+
+    var body: some View {
+        SleepModeView(isPresented: $isPresented) { quality in
+            store.finishSleep(
+                quality: quality,
+                disturbances: 1,
+                factors: [],
+                note: "Preview session."
+            )
+        }
+        .environmentObject(store)
+        .environmentObject(audioRecorder)
+        .environmentObject(sleepSoundPlayer)
+    }
+}
+
+#Preview("Sleep session") {
+    SleepModeViewPreview()
 }

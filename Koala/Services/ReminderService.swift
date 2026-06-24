@@ -38,21 +38,27 @@ final class ReminderService: NSObject, ObservableObject {
     /// winding down, it does not wake them up.
     func scheduleBedtimeReminder(for alarm: AlarmSettings) async {
         let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.windDownIdentifier])
+
+        guard alarm.isEnabled, alarm.windDownReminderEnabled else {
+            if !alarm.isEnabled {
+                state = .idle
+            }
+            return
+        }
+
         do {
             guard try await requestAuthorization(center) else {
                 state = .denied
                 return
             }
 
-            center.removePendingNotificationRequests(withIdentifiers: [Self.windDownIdentifier])
-
-            var components = DateComponents()
-            components.hour = max(0, alarm.wakeHour - 8)
-            components.minute = alarm.wakeMinute
+            let reminderDate = alarm.nextBedtimeDate.addingTimeInterval(-Double(alarm.windDownMinutesBeforeBedtime) * 60)
+            let components = Calendar.current.dateComponents([.hour, .minute], from: reminderDate)
 
             let content = UNMutableNotificationContent()
             content.title = "Wind down with Koala"
-            content.body = "Your sleep window starts soon. Keep the evening simple."
+            content.body = "Your sleep window starts around \(alarm.formattedNextBedtime). Keep the evening simple."
             content.sound = .default
 
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
@@ -100,9 +106,11 @@ final class ReminderService: NSObject, ObservableObject {
             let calendar = Calendar.current
             let firmWakeDate = nextWakeDate(for: settings, calendar: calendar)
 
-            // Build the smart-window nudges: gentler notifications at the start and
-            // midpoint of the window before the firm wake time, then the firm one.
-            let window = TimeInterval(max(0, settings.smartWindowMinutes) * 60)
+            // Build smart-window nudges only when the user has enabled early smart
+            // wake. The firm wake notification always remains exactly on target.
+            let window = settings.smartWakeEnabled
+                ? TimeInterval(max(0, settings.smartWindowMinutes) * 60)
+                : 0
             var stages: [(offset: TimeInterval, title: String, body: String)] = []
             if window > 0 {
                 stages.append((
@@ -131,13 +139,22 @@ final class ReminderService: NSObject, ObservableObject {
                 let content = UNMutableNotificationContent()
                 content.title = stage.title
                 content.body = stage.body
-                content.sound = .default
+                if
+                    stage.offset == 0,
+                    let soundName = AlarmToneGenerator.notificationSoundName(for: settings.alarmSound)
+                {
+                    content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: soundName))
+                } else {
+                    content.sound = .default
+                }
                 content.badge = 1
                 // Time-sensitive lets the wake alarm break through most Focus / Do Not
                 // Disturb modes (the firm wake fires at offset 0; nudges stay gentle).
                 // Requires the Time Sensitive Notifications capability (entitlement);
                 // without it iOS silently downgrades to .active, so this is safe.
-                content.interruptionLevel = stage.offset == 0 ? .timeSensitive : .active
+                content.interruptionLevel = stage.offset == 0 && settings.timeSensitiveNotificationsEnabled
+                    ? .timeSensitive
+                    : .active
 
                 let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)

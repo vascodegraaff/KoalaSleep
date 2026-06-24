@@ -48,10 +48,10 @@ struct RoutineView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Smart wake")
+                    Text("Wake alarm")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(KoalaTheme.primaryText)
-                    Text("Wake gently within a light-sleep window.")
+                    Text("Ring at your wake time, with optional smart-window nudges.")
                         .font(.callout)
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
@@ -65,20 +65,35 @@ struct RoutineView: View {
                 .datePickerStyle(.compact)
                 .tint(KoalaTheme.teal)
 
+            Toggle("Smart wake window", isOn: Binding(
+                get: { store.alarmSettings.smartWakeEnabled },
+                set: { isOn in
+                    store.alarmSettings.smartWakeEnabled = isOn
+                    if isOn && store.alarmSettings.smartWindowMinutes == 0 {
+                        store.alarmSettings.smartWindowMinutes = 25
+                    }
+                }
+            ))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(KoalaTheme.primaryText)
+            .tint(KoalaTheme.teal)
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Wake window")
                     Spacer()
-                    Text("\(store.alarmSettings.smartWindowMinutes)m")
+                    Text(store.alarmSettings.smartWakeEnabled ? "\(store.alarmSettings.smartWindowMinutes)m" : "Off")
                         .foregroundStyle(KoalaTheme.teal)
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(KoalaTheme.primaryText)
                 Slider(value: Binding(
-                    get: { Double(store.alarmSettings.smartWindowMinutes) },
+                    get: { Double(max(5, store.alarmSettings.smartWindowMinutes)) },
                     set: { store.alarmSettings.smartWindowMinutes = Int($0.rounded()) }
-                ), in: 10...45, step: 5)
+                ), in: 5...45, step: 5)
                 .tint(KoalaTheme.teal)
+                .disabled(!store.alarmSettings.smartWakeEnabled)
+                .opacity(store.alarmSettings.smartWakeEnabled ? 1 : 0.45)
             }
 
             Button {
