@@ -12,36 +12,32 @@ struct DashboardView: View {
     @State private var showingPlacementReminder = false
     @State private var showingMicrophonePermissionHelp = false
     @State private var showingAlarmEditor = false
-    @State private var selectedOffset = 0
     @State private var bob = false
 
     private var nights: [SleepNight] { store.nightsNewestFirst }
 
-    private var clampedOffset: Int {
-        guard !nights.isEmpty else { return 0 }
-        return min(max(0, selectedOffset), nights.count - 1)
-    }
-
     private var selectedNight: SleepNight? {
-        guard !nights.isEmpty else { return nil }
-        return nights[clampedOffset]
+        nights.first
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            KoalaTheme.night.ignoresSafeArea()
+        TimelineView(.periodic(from: Date(), by: 5 * 60)) { context in
+            let phase = HomeBackgroundPhase(date: context.date)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                HomeSceneBackground(phase: phase)
+
+                ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        nightHero
-                        mascotRow
+                        VStack(spacing: 0) {
+                            homeHero(phase: phase)
+                            mascotRow(phase: phase)
+                        }
+                        bodySection(phase: phase)
                     }
-                    .background(heroBackground)
-                    bodySection
                 }
+                .ignoresSafeArea(.container, edges: .top)
             }
-            .ignoresSafeArea(.container, edges: .top)
         }
         .toolbar(.hidden, for: .navigationBar)
         .alert("Remember", isPresented: $showingPlacementReminder) {
@@ -83,48 +79,20 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Hero (night sky + koala)
+    // MARK: - Hero
 
-    private var nightHero: some View {
+    private func homeHero(phase: HomeBackgroundPhase) -> some View {
         VStack(spacing: 0) {
-            titleRow
+            titleRow(phase: phase)
                 .padding(.horizontal, 26)
                 .padding(.top, 64)
 
             ZStack {
-                // Crescent moon
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [Color(hex: 0xfff3c9), Color(hex: 0xffe08a), Color(hex: 0xf6c25a)],
-                                center: UnitPoint(x: 0.38, y: 0.34),
-                                startRadius: 2,
-                                endRadius: 92
-                            )
-                        )
-                        .frame(width: 150, height: 150)
-                        .shadow(color: Color(hex: 0xffdd80).opacity(0.35), radius: 26)
-                }
-                .offset(x: -14, y: -46)
-
-                // Twinkling stars
-                ForEach(Self.stars.indices, id: \.self) { index in
-                    let star = Self.stars[index]
-                    TwinkleStar(size: star.size, color: star.color, delay: star.delay)
-                        .position(x: star.x, y: star.y)
-                }
-
-                // Floating Z's
-                FloatingZ()
-                    .offset(x: 116, y: -70)
-
-                // Koala mascot
-                Image("KoalaCharacter")
+                Image("KoalaCharacterSitting")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 196, height: 196)
-                    .shadow(color: KoalaTheme.lavender.opacity(0.32), radius: 24, y: 12)
+                    .shadow(color: phase.mascotShadow, radius: 24, y: 12)
                     .offset(y: bob ? -6 : 6)
             }
             .frame(height: 250)
@@ -132,68 +100,32 @@ struct DashboardView: View {
         }
     }
 
-    /// Single continuous gradient behind the hero + mascot row so the two
-    /// sections share one surface with no seam where they meet.
-    private var heroBackground: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color(hex: 0x0c1030), location: 0),
-                .init(color: Color(hex: 0x1b2154), location: 0.30),
-                .init(color: Color(hex: 0x3a3f86), location: 0.52),
-                .init(color: KoalaTheme.nightMid, location: 0.66),
-                .init(color: KoalaTheme.night, location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    private var titleRow: some View {
+    private func titleRow(phase: HomeBackgroundPhase) -> some View {
         HStack(alignment: .center) {
-            HStack(spacing: 8) {
-                Text(nightLabel)
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                Text(greetingTitle(for: context.date))
                     .font(.system(size: 38, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(phase.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .padding(.top, 6)
+                    .shadow(color: phase.textShadow, radius: 8, y: 3)
             }
 
             Spacer(minLength: 8)
-
-            HStack(spacing: 18) {
-                Button {
-                    step(by: 1) // older
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(.white.opacity(canGoOlder ? 1 : 0.3))
-                }
-                .disabled(!canGoOlder)
-
-                Button {
-                    step(by: -1) // newer
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(.white.opacity(canGoNewer ? 1 : 0.3))
-                }
-                .disabled(!canGoNewer)
-            }
         }
     }
 
     // MARK: - Mascot row (name, hearts, streak)
 
-    private var mascotRow: some View {
-        HStack(alignment: .top) {
+    private func mascotRow(phase: HomeBackgroundPhase) -> some View {
+        let streakShape = Capsule(style: .continuous)
+
+        return HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(store.alarmSettings.mascotName)
                     .font(.system(size: 26, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(phase.primaryText)
+                    .shadow(color: phase.textShadow, radius: 8, y: 3)
                 HeartRow(filled: store.recoveryHearts)
             }
 
@@ -202,14 +134,18 @@ struct DashboardView: View {
             HStack(spacing: 7) {
                 Image(systemName: "moon.fill")
                     .font(.system(size: 18, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.starGlow)
+                    .foregroundStyle(phase.streakIcon)
                 Text("\(store.nightStreak)")
                     .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(phase.primaryText)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .koalaGlass(in: Capsule())
+            .background(phase.bannerSurface, in: streakShape)
+            .overlay {
+                streakShape.stroke(phase.bannerStroke, lineWidth: 1)
+            }
+            .shadow(color: phase.bannerShadow, radius: 10, y: 4)
             .padding(.top, 2)
         }
         .padding(.horizontal, 26)
@@ -219,9 +155,9 @@ struct DashboardView: View {
 
     // MARK: - Body (banner + cards)
 
-    private var bodySection: some View {
+    private func bodySection(phase: HomeBackgroundPhase) -> some View {
         VStack(spacing: 16) {
-            bedtimeBanner
+            bedtimeBanner(phase: phase)
 
             if let night = selectedNight {
                 timeAsleepCard(night)
@@ -234,11 +170,12 @@ struct DashboardView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity)
-        .background(KoalaTheme.night)
     }
 
-    private var bedtimeBanner: some View {
-        HStack {
+    private func bedtimeBanner(phase: HomeBackgroundPhase) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+
+        return HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Button {
                     showingAlarmEditor = true
@@ -248,11 +185,11 @@ struct DashboardView: View {
                         Image(systemName: "pencil")
                     }
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xaab1da))
+                    .foregroundStyle(phase.secondaryText)
                 }
                 Text(store.alarmSettings.formattedNextBedtime)
                     .font(.system(size: 24, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(phase.primaryText)
             }
 
             Spacer(minLength: 8)
@@ -271,7 +208,11 @@ struct DashboardView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 18)
-        .koalaGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(phase.bannerSurface, in: shape)
+        .overlay {
+            shape.stroke(phase.bannerStroke, lineWidth: 1)
+        }
+        .shadow(color: phase.bannerShadow, radius: 16, y: 8)
     }
 
     private func timeAsleepCard(_ night: SleepNight) -> some View {
@@ -353,9 +294,24 @@ struct DashboardView: View {
     }
 
     private var emptyStateCard: some View {
-        NotEnoughDataView(
-            message: "Tap Start sleep tonight and Koala will show your time asleep, stages, and score here in the morning."
-        )
+        HomeCard {
+            VStack(spacing: 14) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(KoalaTheme.iris)
+                Text("Not enough sleep data")
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text("Tap Start sleep tonight and Koala will show your time asleep, stages, and score here in the morning.")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 280)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Not enough sleep data. Tap Start sleep tonight and Koala will show your time asleep, stages, and score here in the morning.")
+        }
     }
 
     // MARK: - Small card helpers
@@ -380,19 +336,18 @@ struct DashboardView: View {
 
     // MARK: - Derived values
 
-    private var nightLabel: String {
-        guard let night = selectedNight else { return "No nights" }
-        if clampedOffset == 0 { return "Last night" }
-        return night.date.formatted(.dateTime.weekday(.wide))
-    }
+    private func greetingTitle(for date: Date) -> String {
+        let hour = Calendar.current.component(.hour, from: date)
 
-    private var canGoOlder: Bool { clampedOffset < nights.count - 1 }
-    private var canGoNewer: Bool { clampedOffset > 0 }
-
-    private func step(by delta: Int) {
-        guard !nights.isEmpty else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
-            selectedOffset = min(max(0, clampedOffset + delta), nights.count - 1)
+        switch hour {
+        case 5..<12:
+            return "Good morning"
+        case 12..<18:
+            return "Good afternoon"
+        case 18..<22:
+            return "Good evening"
+        default:
+            return "Good night"
         }
     }
 
@@ -417,16 +372,6 @@ struct DashboardView: View {
     private func timeText(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)
     }
-
-    private static let stars: [(x: CGFloat, y: CGFloat, size: CGFloat, color: Color, delay: Double)] = [
-        (36, 40, 3, .white, 0),
-        (300, 90, 4, .white, 0.6),
-        (60, 138, 2, KoalaTheme.starGlow, 0.3),
-        (338, 180, 3, .white, 1.1),
-        (200, 66, 2, KoalaTheme.starGlow, 0.9),
-        (150, 210, 2, .white, 0.2),
-        (110, 26, 2, .white, 0.5)
-    ]
 
     // MARK: - Sleep flow (preserved)
 
@@ -469,13 +414,14 @@ struct DashboardView: View {
         // The session ended (user woke up), so clear any pending wake-alarm nudges.
         reminders.cancelWakeAlarm()
         sleepSoundPlayer.stop()
-        let audioSamples = audioRecorder.stop()
+        let capture = audioRecorder.stopCapture()
         store.finishSleep(
             quality: max(1, quality ?? currentSleepQuality),
             disturbances: 1,
             factors: [],
-            note: "Tracked from Today. Koala estimated phases from the sleep window and microphone metrics when available.",
-            audioSamples: audioSamples
+            note: "Tracked from Today. Koala saved local sleep audio and estimated phases from microphone metrics when available.",
+            audioSamples: capture.samples,
+            audioRecording: capture.recording
         )
     }
 
@@ -488,6 +434,124 @@ struct DashboardView: View {
 }
 
 // MARK: - Reusable home subviews
+
+private enum HomeBackgroundPhase: Equatable {
+    case day
+    case night
+
+    init(date: Date, calendar: Calendar = .current) {
+        let hour = calendar.component(.hour, from: date)
+        self = (6..<18).contains(hour) ? .day : .night
+    }
+
+    var assetName: String {
+        switch self {
+        case .day: "HomeBackgroundDay"
+        case .night: "HomeBackgroundNight"
+        }
+    }
+
+    var primaryText: Color {
+        switch self {
+        case .day: Color(hex: 0x233429)
+        case .night: .white
+        }
+    }
+
+    var secondaryText: Color {
+        switch self {
+        case .day: Color(hex: 0x52685b)
+        case .night: Color(hex: 0xcad2ff)
+        }
+    }
+
+    var streakIcon: Color {
+        switch self {
+        case .day: KoalaTheme.amber
+        case .night: KoalaTheme.starGlow
+        }
+    }
+
+    var textShadow: Color {
+        switch self {
+        case .day: .white.opacity(0.72)
+        case .night: .black.opacity(0.45)
+        }
+    }
+
+    var mascotShadow: Color {
+        switch self {
+        case .day: .black.opacity(0.18)
+        case .night: KoalaTheme.lavender.opacity(0.32)
+        }
+    }
+
+    var bannerSurface: Color {
+        switch self {
+        case .day: .white.opacity(0.80)
+        case .night: .white.opacity(0.10)
+        }
+    }
+
+    var bannerStroke: Color {
+        switch self {
+        case .day: .white.opacity(0.64)
+        case .night: .white.opacity(0.16)
+        }
+    }
+
+    var bannerShadow: Color {
+        switch self {
+        case .day: .black.opacity(0.12)
+        case .night: .black.opacity(0.18)
+        }
+    }
+}
+
+private struct HomeSceneBackground: View {
+    let phase: HomeBackgroundPhase
+
+    var body: some View {
+        GeometryReader { proxy in
+            Image(phase.assetName)
+                .resizable()
+                .scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+                .overlay {
+                    readabilityOverlay
+                }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var readabilityOverlay: some View {
+        switch phase {
+        case .day:
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.18), location: 0),
+                    .init(color: .clear, location: 0.42),
+                    .init(color: .black.opacity(0.06), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .night:
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.08), location: 0),
+                    .init(color: .clear, location: 0.42),
+                    .init(color: .black.opacity(0.18), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    }
+}
 
 private struct HeartRow: View {
     let filled: Int
@@ -577,47 +641,6 @@ private struct ScoreDial: View {
     }
 }
 
-private struct TwinkleStar: View {
-    let size: CGFloat
-    let color: Color
-    let delay: Double
-    @State private var on = false
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: size, height: size)
-            .opacity(on ? 1 : 0.25)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true).delay(delay)) {
-                    on = true
-                }
-            }
-    }
-}
-
-private struct FloatingZ: View {
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            zLabel("z", size: 20, offsetX: -16, base: -10)
-            zLabel("Z", size: 28, offsetX: 0, base: -20)
-            zLabel("Z", size: 38, offsetX: 18, base: -34)
-        }
-        .onAppear { animate = true }
-    }
-
-    private func zLabel(_ text: String, size: CGFloat, offsetX: CGFloat, base: CGFloat) -> some View {
-        Text(text)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(KoalaTheme.starGlow)
-            .offset(x: offsetX, y: animate ? base - 12 : base + 6)
-            .opacity(animate ? 0.15 : 0.95)
-            .animation(.easeInOut(duration: 2.8).repeatForever(autoreverses: false), value: animate)
-    }
-}
-
 private struct MicrophonePermissionHelpView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -629,7 +652,7 @@ private struct MicrophonePermissionHelpView: View {
             VStack(spacing: 24) {
                 Spacer(minLength: 20)
 
-                Image("KoalaCharacter")
+                Image("KoalaCharacterSitting")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 190, height: 190)
@@ -690,9 +713,19 @@ struct AlarmEditSheet: View {
 
     @State private var bedtime = Date()
     @State private var wakeTime = Date()
-    @State private var smartAlarmOn = true
+    @State private var alarmOn = true
+    @State private var smartWakeOn = true
     @State private var smartWindow = 25
+    @State private var smartSensitivity: SmartWakeSensitivity = .balanced
+    @State private var snoozeMinutes = 9
+    @State private var autoSnoozeMinutes = 2
+    @State private var hapticsOn = true
+    @State private var timeSensitiveOn = true
+    @State private var windDownOn = true
+    @State private var windDownLeadMinutes = 30
+    @State private var alarmSoundID = AlarmSound.defaultID
     @State private var didSeed = false
+    @StateObject private var alarmPreviewPlayer = AlarmPlayer()
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -767,39 +800,242 @@ struct AlarmEditSheet: View {
     private var alarmCard: some View {
         HomeCard {
             VStack(spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Smart wake alarm")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(KoalaTheme.ink)
-                        Text(smartAlarmOn
-                             ? "Koala nudges you awake across the window before your wake time."
-                             : "Koala won't nudge you in the morning.")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(KoalaTheme.inkMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    Toggle("", isOn: $smartAlarmOn)
-                        .labelsHidden()
-                        .tint(KoalaTheme.goodGreen)
-                }
+                alarmToggle(
+                    title: "Wake alarm",
+                    subtitle: alarmOn
+                        ? "Koala will ring at \(timeText(wakeTime))."
+                        : "Morning alarms and wind-down reminders are off.",
+                    symbol: "alarm.fill",
+                    tint: KoalaTheme.amber,
+                    isOn: $alarmOn
+                )
 
-                if smartAlarmOn {
-                    Divider().overlay(KoalaTheme.cardTrack)
-                    KoalaStepperRow(
-                        title: "Wake window",
-                        subtitle: smartWindow == 0 ? "Wake exactly on time" : "Up to \(smartWindow)m early",
-                        value: smartWindow == 0 ? "On time" : "\(smartWindow)m",
-                        canDecrement: smartWindow > 0,
-                        canIncrement: smartWindow < 45,
-                        onDecrement: { smartWindow = max(0, smartWindow - 5) },
-                        onIncrement: { smartWindow = min(45, smartWindow + 5) }
+                if alarmOn {
+                    alarmDivider
+
+                    alarmToggle(
+                        title: "Smart wake alarm",
+                        subtitle: smartWakeOn
+                            ? "Koala can ring earlier when the microphone estimate looks light or awake."
+                            : "Koala will only ring at the exact wake time.",
+                        symbol: "sparkles",
+                        tint: KoalaTheme.teal,
+                        isOn: $smartWakeOn
                     )
+
+                    if smartWakeOn {
+                        alarmDivider
+                        sensitivityPicker
+                        alarmDivider
+                        KoalaStepperRow(
+                            title: "Wake window",
+                            subtitle: smartWindow == 0 ? "Wake exactly on time" : "Up to \(smartWindow)m early",
+                            value: smartWindow == 0 ? "On time" : "\(smartWindow)m",
+                            canDecrement: smartWindow > 0,
+                            canIncrement: smartWindow < 45,
+                            onDecrement: { smartWindow = max(0, smartWindow - 5) },
+                            onIncrement: { smartWindow = min(45, smartWindow + 5) }
+                        )
+                    }
+
+                    alarmDivider
+                    alarmSoundPicker
+
+                    alarmDivider
+                    KoalaStepperRow(
+                        title: "Snooze",
+                        subtitle: "How long Koala waits before ringing again.",
+                        value: "\(snoozeMinutes)m",
+                        canDecrement: snoozeMinutes > 1,
+                        canIncrement: snoozeMinutes < 30,
+                        onDecrement: { snoozeMinutes = max(1, snoozeMinutes - 1) },
+                        onIncrement: { snoozeMinutes = min(30, snoozeMinutes + 1) }
+                    )
+
+                    alarmDivider
+                    KoalaStepperRow(
+                        title: "Auto-snooze",
+                        subtitle: autoSnoozeMinutes == 0
+                            ? "Keep ringing until you choose Snooze or Stop."
+                            : "If ignored, Koala snoozes after \(autoSnoozeMinutes)m.",
+                        value: autoSnoozeMinutes == 0 ? "Off" : "\(autoSnoozeMinutes)m",
+                        canDecrement: autoSnoozeMinutes > 0,
+                        canIncrement: autoSnoozeMinutes < 10,
+                        onDecrement: { autoSnoozeMinutes = max(0, autoSnoozeMinutes - 1) },
+                        onIncrement: { autoSnoozeMinutes = min(10, autoSnoozeMinutes + 1) }
+                    )
+
+                    alarmDivider
+                    alarmToggle(
+                        title: "Haptics",
+                        subtitle: "Pulse the phone while the in-app alarm rings.",
+                        symbol: "iphone.radiowaves.left.and.right",
+                        tint: KoalaTheme.lavender,
+                        isOn: $hapticsOn
+                    )
+
+                    alarmDivider
+                    alarmToggle(
+                        title: "Time Sensitive",
+                        subtitle: "Mark the firm wake notification so it can break through Focus when allowed.",
+                        symbol: "bell.badge.fill",
+                        tint: KoalaTheme.iris,
+                        isOn: $timeSensitiveOn
+                    )
+
+                    alarmDivider
+                    alarmToggle(
+                        title: "Wind-down reminder",
+                        subtitle: windDownOn ? windDownSubtitle : "No evening reminder before bed.",
+                        symbol: "moon.zzz.fill",
+                        tint: KoalaTheme.plum,
+                        isOn: $windDownOn
+                    )
+
+                    if windDownOn {
+                        alarmDivider
+                        KoalaStepperRow(
+                            title: "Reminder lead time",
+                            subtitle: "How early the bedtime nudge arrives.",
+                            value: windDownLeadMinutes == 0 ? "At bed" : "\(windDownLeadMinutes)m",
+                            canDecrement: windDownLeadMinutes > 0,
+                            canIncrement: windDownLeadMinutes < 120,
+                            onDecrement: { windDownLeadMinutes = max(0, windDownLeadMinutes - 5) },
+                            onIncrement: { windDownLeadMinutes = min(120, windDownLeadMinutes + 5) }
+                        )
+                    }
                 }
             }
             .environment(\.colorScheme, .light)
         }
+        .onDisappear {
+            alarmPreviewPlayer.stop()
+        }
+    }
+
+    private var sensitivityPicker: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Wake sensitivity")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(KoalaTheme.ink)
+            Picker("Wake sensitivity", selection: $smartSensitivity) {
+                ForEach(SmartWakeSensitivity.allCases) { sensitivity in
+                    Text(sensitivity.label).tag(sensitivity)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(smartSensitivity.detail)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(KoalaTheme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var alarmSoundPicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Alarm sound")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text("Used by the wake screen and the firm wake notification. Tap to preview.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(spacing: 8) {
+                ForEach(AlarmSound.options) { sound in
+                    alarmSoundOption(sound)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func alarmSoundOption(_ sound: AlarmSound) -> some View {
+        let selected = sound.id == alarmSoundID
+
+        return Button {
+            alarmSoundID = sound.id
+            alarmPreviewPlayer.preview(sound: sound)
+            Haptics.impact(.light)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: sound.symbol)
+                    .font(.system(size: 16, weight: .heavy))
+                    .foregroundStyle(sound.tint)
+                    .frame(width: 34, height: 34)
+                    .background(sound.tint.opacity(0.16), in: Circle())
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sound.title)
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.ink)
+                    Text(sound.detail)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(selected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.45))
+            }
+            .padding(12)
+            .background(
+                selected ? sound.tint.opacity(0.10) : KoalaTheme.cardTrack.opacity(0.55),
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(selected ? sound.tint.opacity(0.38) : Color.black.opacity(0.04), lineWidth: selected ? 1.5 : 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(sound.title)
+        .accessibilityValue(selected ? "Selected" : "Not selected")
+        .accessibilityHint("Selects and previews this alarm sound.")
+    }
+
+    private func alarmToggle(
+        title: String,
+        subtitle: String,
+        symbol: String,
+        tint: Color,
+        isOn: Binding<Bool>
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(tint.opacity(0.18))
+                    Image(systemName: symbol)
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 36, height: 36)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(KoalaTheme.ink)
+                    Text(subtitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(KoalaTheme.goodGreen)
+        .padding(.vertical, 3)
+    }
+
+    private var alarmDivider: some View {
+        Divider().overlay(KoalaTheme.cardTrack)
     }
 
     // MARK: - Seed / commit
@@ -808,8 +1044,17 @@ struct AlarmEditSheet: View {
         guard !didSeed else { return }
         bedtime = timeToday(from: store.alarmSettings.nextBedtimeDate)
         wakeTime = timeToday(from: store.alarmSettings.wakeDate)
-        smartAlarmOn = store.alarmSettings.isEnabled
+        alarmOn = store.alarmSettings.isEnabled
+        smartWakeOn = store.alarmSettings.smartWakeEnabled
         smartWindow = store.alarmSettings.smartWindowMinutes
+        smartSensitivity = store.alarmSettings.smartWakeSensitivity
+        snoozeMinutes = store.alarmSettings.snoozeMinutes
+        autoSnoozeMinutes = store.alarmSettings.autoSnoozeMinutes
+        hapticsOn = store.alarmSettings.hapticsEnabled
+        timeSensitiveOn = store.alarmSettings.timeSensitiveNotificationsEnabled
+        windDownOn = store.alarmSettings.windDownReminderEnabled
+        windDownLeadMinutes = store.alarmSettings.windDownMinutesBeforeBedtime
+        alarmSoundID = store.alarmSettings.alarmSound.id
         didSeed = true
     }
 
@@ -817,8 +1062,17 @@ struct AlarmEditSheet: View {
         var settings = store.alarmSettings
         settings.setWakeTime(from: wakeTime)
         settings.sleepGoalHours = Double(sleepGoalMinutes) / 60
-        settings.isEnabled = smartAlarmOn
+        settings.isEnabled = alarmOn
+        settings.smartWakeEnabled = smartWakeOn
         settings.smartWindowMinutes = smartWindow
+        settings.smartWakeSensitivity = smartSensitivity
+        settings.snoozeMinutes = snoozeMinutes
+        settings.autoSnoozeMinutes = autoSnoozeMinutes
+        settings.hapticsEnabled = hapticsOn
+        settings.timeSensitiveNotificationsEnabled = timeSensitiveOn
+        settings.windDownReminderEnabled = windDownOn
+        settings.windDownMinutesBeforeBedtime = windDownLeadMinutes
+        settings.soundName = alarmSoundID
         store.alarmSettings = settings
     }
 
@@ -837,6 +1091,17 @@ struct AlarmEditSheet: View {
 
     private func timeText(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)
+    }
+
+    private var windDownLeadDescription: String {
+        windDownLeadMinutes == 0 ? "At bedtime" : "\(windDownLeadMinutes)m"
+    }
+
+    private var windDownSubtitle: String {
+        if windDownLeadMinutes == 0 {
+            return "Nudge right at your \(timeText(bedtime)) bedtime."
+        }
+        return "\(windDownLeadMinutes)m before your \(timeText(bedtime)) bedtime."
     }
 
     private func minutesSinceMidnight(_ date: Date, calendar: Calendar = .current) -> Int {
