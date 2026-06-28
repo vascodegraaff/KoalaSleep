@@ -246,13 +246,15 @@ struct ChallengesBoardView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 0)
                 .padding(.bottom, 36)
             }
-            .safeAreaPadding(.top, 8)
+            .safeAreaPadding(.top, 4)
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .tint(.white)
@@ -261,6 +263,18 @@ struct ChallengesBoardView: View {
     private func header(unlocked: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 24, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+
                 Spacer()
 
                 HStack(spacing: 8) {
