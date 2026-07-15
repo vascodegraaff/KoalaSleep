@@ -10,16 +10,28 @@ settings:
     SWIFT_VERSION: 6.0
     SWIFT_STRICT_CONCURRENCY: minimal
     DEVELOPMENT_TEAM: 9DF257V497
+packages:
+  RevenueCat:
+    url: https://github.com/RevenueCat/purchases-ios-spm.git
+    from: 5.0.0
 targets:
   Koala:
     type: application
     platform: iOS
     deploymentTarget: "18.0"
+    configFiles:
+      Debug: Config/Koala.xcconfig
+      Release: Config/Koala.xcconfig
     sources:
       - path: Koala
         excludes:
           - "Info.plist"
           - "Koala.entitlements"
+    dependencies:
+      - package: RevenueCat
+        product: RevenueCat
+      - package: RevenueCat
+        product: RevenueCatUI
     entitlements:
       path: Koala/Koala.entitlements
       # NOTE: com.apple.developer.usernotifications.time-sensitive was removed to allow
@@ -62,6 +74,7 @@ schemes:
         KoalaUITests: [test]
     run:
       config: Debug
+      storeKitConfiguration: StoreKit/KoalaPlus.storekit
     test:
       config: Debug
       gatherCoverageData: false

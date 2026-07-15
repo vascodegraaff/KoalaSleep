@@ -6,6 +6,8 @@ struct KoalaApp: App {
     @StateObject private var audioRecorder = SleepAudioRecorder()
     @StateObject private var sleepSoundPlayer = SleepSoundPlayer()
     @StateObject private var reminders = ReminderService()
+    @StateObject private var subscriptions = SubscriptionStore()
+    @StateObject private var paywalls = PaywallCoordinator()
 
     var body: some Scene {
         WindowGroup {
@@ -22,7 +24,12 @@ struct KoalaApp: App {
                     .environmentObject(audioRecorder)
                     .environmentObject(sleepSoundPlayer)
                     .environmentObject(reminders)
+                    .environmentObject(subscriptions)
+                    .environmentObject(paywalls)
                     .preferredColorScheme(.dark)
+                    .task {
+                        subscriptions.configureForLaunch()
+                    }
             }
         }
     }
@@ -59,6 +66,9 @@ enum AppConfiguration {
 
     /// Populate deterministic demo nights/habits so data-driven screens render full.
     static var seedDemo: Bool { isUITest && uiTestFlags.contains("-KOALA_SEED_DEMO") }
+
+    /// Opens the Koala Plus paywall directly for App Store subscription review captures.
+    static var paywallSnapshot: Bool { isUITest && uiTestFlags.contains("-KOALA_PAYWALL_SNAPSHOT") }
 
     @MainActor
     static func achievementSnapshot(in store: KoalaStore) -> Achievement? {

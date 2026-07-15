@@ -1,0 +1,78 @@
+{
+  "identifier" : "KOALA_PLUS_LOCAL",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "KOALA_PLUS_GROUP",
+      "localizations" : [
+
+      ],
+      "name" : "Koala Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "KOALA_PLUS_MONTHLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlock deeper sleep stats, every sleep sound, smart wake, and challenges.",
+              "displayName" : "Koala Plus Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "koala_plus_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Koala Plus Monthly",
+          "subscriptionGroupID" : "KOALA_PLUS_GROUP",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "29.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "KOALA_PLUS_YEARLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlock deeper sleep stats, every sleep sound, smart wake, and challenges.",
+              "displayName" : "Koala Plus Annual",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "koala_plus_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Koala Plus Annual",
+          "subscriptionGroupID" : "KOALA_PLUS_GROUP",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 2,
+    "minor" : 0
+  }
+}
+

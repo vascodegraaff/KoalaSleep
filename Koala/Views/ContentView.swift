@@ -3,6 +3,8 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var reminders: ReminderService
+    @EnvironmentObject private var subscriptions: SubscriptionStore
+    @EnvironmentObject private var paywalls: PaywallCoordinator
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedTab: MainTab = .home
@@ -11,6 +13,7 @@ struct ContentView: View {
     @State private var seenUnlockedAchievementIDs: Set<String> = []
     @State private var pendingAchievementUnlocks: [Achievement] = []
     @State private var activeAchievementUnlock: Achievement?
+    @State private var didPresentPaywallSnapshot = false
 
     private var shouldShowOnboarding: Bool {
         !completedForcedOnboardingThisLaunch && (!store.onboardingComplete || AppConfiguration.forceOnboarding)
@@ -55,15 +58,27 @@ struct ContentView: View {
                 onOpenChallenges: { finishAchievementUnlock(openChallenges: true) }
             )
         }
+        .sheet(item: $paywalls.activePaywall, onDismiss: {
+            Task { await subscriptions.refreshCustomerInfo() }
+        }) { context in
+            KoalaPaywallView(context: context)
+                .environmentObject(subscriptions)
+                .environmentObject(paywalls)
+        }
         .onAppear {
             seedAchievementUnlockBaselineIfNeeded()
+            presentPaywallSnapshotIfNeeded()
         }
         .task {
-            guard !AppConfiguration.skipSplash else { return }
+            guard !AppConfiguration.skipSplash else {
+                presentPaywallSnapshotIfNeeded()
+                return
+            }
             try? await Task.sleep(for: .seconds(1.15))
             withAnimation(.easeInOut(duration: 0.32)) {
                 showingSplash = false
             }
+            presentPaywallSnapshotIfNeeded()
         }
         // Single source of truth for alarm scheduling: whenever the user edits their
         // wake time / sleep goal / smart window / enable toggle from ANY screen
@@ -83,6 +98,11 @@ struct ContentView: View {
                 store.finalizeAbandonedSessionIfNeeded()
             }
         }
+        .onChange(of: subscriptions.hasKoalaPlus) { _, hasKoalaPlus in
+            if hasKoalaPlus {
+                paywalls.dismiss()
+            }
+        }
         .onChange(of: unlockedAchievementToken) { _, _ in
             queueNewAchievementUnlocks()
         }
@@ -97,6 +117,22 @@ struct ContentView: View {
         }
 
         seenUnlockedAchievementIDs = unlockedAchievementIDs
+    }
+
+    private func presentPaywallSnapshotIfNeeded() {
+        guard AppConfiguration.paywallSnapshot,
+              !didPresentPaywallSnapshot,
+              !shouldShowOnboarding,
+              !showingSplash
+        else {
+            return
+        }
+
+        didPresentPaywallSnapshot = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            paywalls.present(nil, source: .profile)
+        }
     }
 
     private func queueNewAchievementUnlocks() {

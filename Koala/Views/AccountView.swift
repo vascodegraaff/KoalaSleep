@@ -7,6 +7,9 @@ import SwiftUI
 struct AccountView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
+    @EnvironmentObject private var subscriptions: SubscriptionStore
+    @EnvironmentObject private var paywalls: PaywallCoordinator
+    @Environment(\.openURL) private var openURL
 
     @State private var bob = false
     @State private var activeSheet: ProfileSheet?
@@ -22,6 +25,7 @@ struct AccountView: View {
                     VStack(spacing: 16) {
                         header
                         overviewRow
+                        subscriptionCard
                         challengesPreviewCard
                         sleepSettingsCard
                         koalaSettingsCard
@@ -123,6 +127,86 @@ struct AccountView: View {
     }
 
     // MARK: - Challenges preview (taps through to the full green board)
+
+    private var subscriptionCard: some View {
+        HomeCard(padding: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center, spacing: 14) {
+                    SettingIconBox(icon: "moon.stars.fill", tint: KoalaTheme.iris)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Koala Plus")
+                            .font(.system(size: 19, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KoalaTheme.ink)
+                        Text(subscriptions.hasKoalaPlus ? "Koala Plus is active." : "Unlock Koala Plus with a monthly or annual subscription.")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(subscriptions.statusLabel)
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(subscriptions.hasKoalaPlus ? .white : KoalaTheme.inkMuted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(subscriptions.hasKoalaPlus ? KoalaTheme.goodGreen : KoalaTheme.cardTrack, in: Capsule())
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        if subscriptions.hasKoalaPlus {
+                            openSubscriptionManagement()
+                        } else {
+                            paywalls.present(nil, source: .profile)
+                        }
+                    } label: {
+                        Label(subscriptions.hasKoalaPlus ? "Manage" : "View", systemImage: subscriptions.hasKoalaPlus ? "gearshape.fill" : "sparkles")
+                            .font(.system(size: 15, weight: .heavy))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        Task { await subscriptions.restorePurchases() }
+                    } label: {
+                        if subscriptions.isRestoring {
+                            ProgressView()
+                                .tint(KoalaTheme.inkMuted)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        } else {
+                            Label("Restore", systemImage: "arrow.clockwise")
+                                .font(.system(size: 15, weight: .heavy))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                    }
+                    .background(KoalaTheme.cardTrack, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .buttonStyle(.plain)
+                    .disabled(subscriptions.isRestoring)
+                }
+
+                if let message = subscriptions.errorMessage {
+                    Text(message)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func openSubscriptionManagement() {
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+            openURL(url)
+        }
+    }
 
     private var challengesPreviewCard: some View {
         let items = Achievement.all(for: store)

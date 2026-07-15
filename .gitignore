@@ -6,6 +6,7 @@
 xcuserdata/
 *.xccheckout
 *.moved-aside
+*.xcconfig
 
 # Build output
 DerivedData/

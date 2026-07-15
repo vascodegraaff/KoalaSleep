@@ -42,6 +42,8 @@
 	<string>Koala uses the microphone during sleep sessions to save local sleep audio for playback and estimate restlessness, snoring, and talking from sound patterns.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>Koala can send quiet bedtime and wake-window reminders when you enable them.</string>
+	<key>REVENUECAT_API_KEY</key>
+	<string>$(REVENUECAT_API_KEY)</string>
 	<!-- Koala only uses standard HTTPS (exempt encryption), so no export-compliance
 	     documentation is required. Declaring this skips the per-build TestFlight prompt. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
