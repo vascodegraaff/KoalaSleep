@@ -14,14 +14,23 @@ struct KoalaPaywallView: View {
 
     private var plans: [KoalaPaywallPlan] {
         if subscriptions.paywallPackages.isEmpty {
-            return KoalaPaywallPlan.fallbackPlans
+            return KoalaPaywallPlan.fallbackPlans(showAnnualTrial: AppConfiguration.paywallSnapshot)
         }
 
-        return subscriptions.paywallPackages.map(KoalaPaywallPlan.init(package:))
+        return subscriptions.paywallPackages.map { package in
+            KoalaPaywallPlan(
+                package: package,
+                isTrialEligible: AppConfiguration.paywallSnapshot || subscriptions.isTrialEligible(for: package)
+            )
+        }
+    }
+
+    private var selectedPlan: KoalaPaywallPlan? {
+        plans.first { $0.id == selectedPlanID }
     }
 
     private var selectedPackage: Package? {
-        plans.first { $0.id == selectedPlanID }?.package
+        selectedPlan?.package
     }
 
     var body: some View {
@@ -43,6 +52,7 @@ struct KoalaPaywallView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .interactiveDismissDisabled(context.source == .onboarding)
         .task {
             await subscriptions.loadPaywallPackages()
             syncSelectedPlan()
@@ -60,21 +70,25 @@ struct KoalaPaywallView: View {
 
     private var topBar: some View {
         HStack {
-            Button {
-                paywalls.dismiss()
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.10), in: Circle())
-                    .overlay {
-                        Circle().stroke(.white.opacity(0.12), lineWidth: 1)
+            if context.source == .onboarding {
+                Color.clear.frame(width: 38, height: 38)
+            } else {
+                Button {
+                    paywalls.dismiss()
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(.white.opacity(0.10), in: Circle())
+                        .overlay {
+                            Circle().stroke(.white.opacity(0.12), lineWidth: 1)
+                        }
                     }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close paywall")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close paywall")
 
             Spacer()
 
@@ -183,17 +197,19 @@ struct KoalaPaywallView: View {
             .disabled(isPrimaryButtonDisabled)
             .opacity(isPrimaryButtonDisabled ? 0.68 : 1)
 
-            Button {
-                paywalls.dismiss()
-                dismiss()
-            } label: {
-                Text("Continue free")
-                    .font(.system(size: 16, weight: .heavy))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
+            if context.source != .onboarding {
+                Button {
+                    paywalls.dismiss()
+                    dismiss()
+                } label: {
+                    Text("Continue free")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Button {
                 Task { await subscriptions.restorePurchases() }
@@ -212,7 +228,7 @@ struct KoalaPaywallView: View {
             .buttonStyle(.plain)
             .disabled(subscriptions.isRestoring)
 
-            Text("Auto-renews. Cancel anytime in App Store settings.")
+            Text(subscriptionTermsText)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(KoalaTheme.mutedText)
                 .multilineTextAlignment(.center)
@@ -238,7 +254,18 @@ struct KoalaPaywallView: View {
         if selectedPackage == nil && !AppConfiguration.paywallSnapshot {
             return "Subscriptions unavailable"
         }
+        if selectedPlan?.isTrialEligible == true {
+            return "Start 7-day free trial"
+        }
         return "Subscribe"
+    }
+
+    private var subscriptionTermsText: String {
+        guard let selectedPlan, selectedPlan.isTrialEligible else {
+            return "Auto-renews. Cancel anytime in App Store settings."
+        }
+
+        return "Free for 7 days, then \(selectedPlan.renewalPrice). Auto-renews unless canceled in App Store settings."
     }
 
     private var paywallFeedbackMessage: String? {
@@ -292,49 +319,72 @@ private struct KoalaPaywallPlan: Identifiable {
     let price: String
     let badge: String?
     let package: Package?
+    let isTrialEligible: Bool
+    let renewalPrice: String
 
     var isAnnual: Bool {
         title == "Annual"
     }
 
-    init(package: Package) {
+    init(package: Package, isTrialEligible: Bool) {
         let productID = package.storeProduct.productIdentifier.lowercased()
         let isAnnual = package.packageType == .annual || productID.contains("annual") || productID.contains("year")
         let isMonthly = package.packageType == .monthly || productID.contains("month")
+        let renewalPrice = "\(package.localizedPriceString) / \(isAnnual ? "year" : "month")"
 
         self.id = package.identifier
         self.title = isAnnual ? "Annual" : (isMonthly ? "Monthly" : package.storeProduct.localizedTitle)
-        self.detail = isAnnual ? "Koala Plus for a year" : (isMonthly ? "Flexible monthly access" : "Koala Plus access")
-        self.price = "\(package.localizedPriceString) / \(isAnnual ? "year" : "month")"
+        self.detail = isAnnual && isTrialEligible
+            ? "Then \(renewalPrice)"
+            : (isAnnual ? "Koala Plus for a year" : (isMonthly ? "Flexible monthly access" : "Koala Plus access"))
+        self.price = isAnnual && isTrialEligible ? "7 days free" : renewalPrice
         self.badge = isAnnual ? "Best value" : nil
         self.package = package
+        self.isTrialEligible = isAnnual && isTrialEligible
+        self.renewalPrice = renewalPrice
     }
 
-    private init(id: String, title: String, detail: String, price: String, badge: String?) {
+    private init(
+        id: String,
+        title: String,
+        detail: String,
+        price: String,
+        badge: String?,
+        isTrialEligible: Bool,
+        renewalPrice: String
+    ) {
         self.id = id
         self.title = title
         self.detail = detail
         self.price = price
         self.badge = badge
         self.package = nil
+        self.isTrialEligible = isTrialEligible
+        self.renewalPrice = renewalPrice
     }
 
-    static let fallbackPlans = [
-        KoalaPaywallPlan(
-            id: "fallback_annual",
-            title: "Annual",
-            detail: "Koala Plus for a year",
-            price: "$29.99 / year",
-            badge: "Best value"
-        ),
-        KoalaPaywallPlan(
-            id: "fallback_monthly",
-            title: "Monthly",
-            detail: "Flexible monthly access",
-            price: "$4.99 / month",
-            badge: nil
-        )
-    ]
+    static func fallbackPlans(showAnnualTrial: Bool) -> [KoalaPaywallPlan] {
+        [
+            KoalaPaywallPlan(
+                id: "fallback_annual",
+                title: "Annual",
+                detail: showAnnualTrial ? "Then $29.99 / year" : "Koala Plus for a year",
+                price: showAnnualTrial ? "7 days free" : "$29.99 / year",
+                badge: "Best value",
+                isTrialEligible: showAnnualTrial,
+                renewalPrice: "$29.99 / year"
+            ),
+            KoalaPaywallPlan(
+                id: "fallback_monthly",
+                title: "Monthly",
+                detail: "Flexible monthly access",
+                price: "$4.99 / month",
+                badge: nil,
+                isTrialEligible: false,
+                renewalPrice: "$4.99 / month"
+            )
+        ]
+    }
 }
 
 private struct KoalaPaywallPlanRow: View {

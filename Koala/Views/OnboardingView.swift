@@ -5,6 +5,8 @@ import UserNotifications
 struct OnboardingView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
+    @EnvironmentObject private var subscriptions: SubscriptionStore
+    @EnvironmentObject private var paywalls: PaywallCoordinator
 
     let onFinish: () -> Void
 
@@ -19,6 +21,8 @@ struct OnboardingView: View {
     @State private var notificationPermissionGranted = false
     @State private var isRequestingPermissions = false
     @State private var didSeedFromStore = false
+    @State private var isWaitingForOnboardingPurchase = false
+    @State private var didCompleteOnboarding = false
 
     var body: some View {
         ZStack {
@@ -46,6 +50,11 @@ struct OnboardingView: View {
         .onChange(of: step) { oldStep, newStep in
             if oldStep == .sleepAid && newStep != .sleepAid {
                 sleepSoundPlayer.stop()
+            }
+        }
+        .onChange(of: subscriptions.hasKoalaPlus) { _, hasKoalaPlus in
+            if hasKoalaPlus && isWaitingForOnboardingPurchase {
+                completeOnboarding()
             }
         }
         .onDisappear {
@@ -512,17 +521,30 @@ struct OnboardingView: View {
         case .buildingPlan:
             move(to: .ready)
         case .ready:
-            store.completeOnboarding(
-                koalaName: displayName,
-                bedtime: bedtime,
-                wakeTime: wakeTime,
-                selectedSoundID: selectedSoundID,
-                sleepProfile: builtSleepProfile,
-                microphonePermissionGranted: microphonePermissionGranted,
-                notificationPermissionGranted: notificationPermissionGranted
-            )
-            onFinish()
+            if subscriptions.hasKoalaPlus {
+                completeOnboarding()
+            } else {
+                isWaitingForOnboardingPurchase = true
+                paywalls.present(.onboarding, source: .onboarding)
+            }
         }
+    }
+
+    private func completeOnboarding() {
+        guard !didCompleteOnboarding else { return }
+
+        didCompleteOnboarding = true
+        store.completeOnboarding(
+            koalaName: displayName,
+            bedtime: bedtime,
+            wakeTime: wakeTime,
+            selectedSoundID: selectedSoundID,
+            sleepProfile: builtSleepProfile,
+            microphonePermissionGranted: microphonePermissionGranted,
+            notificationPermissionGranted: notificationPermissionGranted
+        )
+        isWaitingForOnboardingPurchase = false
+        onFinish()
     }
 
     private func requestPermissions() async {

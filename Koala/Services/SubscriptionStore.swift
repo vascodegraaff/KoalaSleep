@@ -99,6 +99,7 @@ final class SubscriptionStore: NSObject, ObservableObject {
 
     @Published private(set) var customerInfo: CustomerInfo?
     @Published private(set) var paywallPackages: [Package] = []
+    @Published private(set) var trialEligibleProductIDs: Set<String> = []
     @Published private(set) var isConfigured = false
     @Published private(set) var isRefreshing = false
     @Published private(set) var isLoadingPaywallPackages = false
@@ -191,11 +192,17 @@ final class SubscriptionStore: NSObject, ObservableObject {
             }
 
             paywallPackages = packages
+            await refreshTrialEligibility(for: packages)
             errorMessage = nil
         } catch {
             paywallPackages = []
+            trialEligibleProductIDs = []
             errorMessage = error.localizedDescription
         }
+    }
+
+    func isTrialEligible(for package: Package) -> Bool {
+        trialEligibleProductIDs.contains(package.storeProduct.productIdentifier)
     }
 
     func purchase(_ package: Package) async {
@@ -222,6 +229,24 @@ final class SubscriptionStore: NSObject, ObservableObject {
     private func updateCustomerInfo(_ customerInfo: CustomerInfo) {
         self.customerInfo = customerInfo
         errorMessage = nil
+    }
+
+    private func refreshTrialEligibility(for packages: [Package]) async {
+        trialEligibleProductIDs = []
+
+        guard let annual = packages.first(where: { package in
+            let productID = package.storeProduct.productIdentifier.lowercased()
+            return package.packageType == .annual || productID.contains("annual") || productID.contains("year")
+        }),
+        annual.storeProduct.introductoryDiscount?.paymentMode == .freeTrial
+        else {
+            return
+        }
+
+        let eligibility = await Purchases.shared.checkTrialOrIntroDiscountEligibility(product: annual.storeProduct)
+        if eligibility.isEligible {
+            trialEligibleProductIDs.insert(annual.storeProduct.productIdentifier)
+        }
     }
 
     private static var revenueCatAPIKey: String? {
@@ -271,4 +296,3 @@ extension SubscriptionStore: PurchasesDelegate {
         }
     }
 }
-

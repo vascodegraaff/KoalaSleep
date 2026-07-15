@@ -68,7 +68,17 @@ enum AppConfiguration {
     static var seedDemo: Bool { isUITest && uiTestFlags.contains("-KOALA_SEED_DEMO") }
 
     /// Opens the Koala Plus paywall directly for App Store subscription review captures.
-    static var paywallSnapshot: Bool { isUITest && uiTestFlags.contains("-KOALA_PAYWALL_SNAPSHOT") }
+    static var paywallSnapshot: Bool {
+        isUITest && (
+            uiTestFlags.contains("-KOALA_PAYWALL_SNAPSHOT") ||
+            uiTestFlags.contains("-KOALA_ONBOARDING_PAYWALL_SNAPSHOT")
+        )
+    }
+
+    /// Opens the non-dismissible onboarding paywall directly for UI verification.
+    static var onboardingPaywallSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_ONBOARDING_PAYWALL_SNAPSHOT")
+    }
 
     @MainActor
     static func achievementSnapshot(in store: KoalaStore) -> Achievement? {

@@ -53,7 +53,11 @@
           "familyShareable" : false,
           "groupNumber" : 2,
           "internalID" : "KOALA_PLUS_YEARLY",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "KOALA_PLUS_YEARLY_TRIAL",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
           "localizations" : [
             {
               "description" : "Unlock deeper sleep stats, every sleep sound, smart wake, and challenges.",
@@ -75,4 +79,3 @@
     "minor" : 0
   }
 }
-

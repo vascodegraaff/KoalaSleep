@@ -131,7 +131,11 @@ struct ContentView: View {
         didPresentPaywallSnapshot = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
-            paywalls.present(nil, source: .profile)
+            if AppConfiguration.onboardingPaywallSnapshot {
+                paywalls.present(.onboarding, source: .onboarding)
+            } else {
+                paywalls.present(nil, source: .profile)
+            }
         }
     }
 
