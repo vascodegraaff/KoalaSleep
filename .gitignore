@@ -1,6 +1,13 @@
 # macOS
 .DS_Store
 
+# Local agent artifacts
+.codex/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # Xcode user state
 *.xcuserstate
 xcuserdata/
