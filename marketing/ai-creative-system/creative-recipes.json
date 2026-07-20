@@ -1,0 +1,546 @@
+{
+  "brand": {
+    "name": "Koala Sleep",
+    "positioning": "A kinder way to track sleep. No shame, no wearable, just your phone.",
+    "voice": [
+      "gentle",
+      "native-social",
+      "specific",
+      "anti-shame",
+      "cozy but not childish"
+    ],
+    "product_truths": [
+      "free/local-first v1",
+      "phone-first sleep tracking; no wearable required",
+      "gentle sleep score that encourages instead of shaming",
+      "wind-down habits, streaks, sleep sounds, smart alarm, Stats, snoring/talking audio playback",
+      "privacy-forward: sleep stays on device"
+    ],
+    "claim_guardrails": [
+      "wellness app, not a medical device",
+      "do not claim Koala diagnoses, treats, prevents, or clinically detects sleep stages",
+      "do not claim guaranteed sleep improvement, guaranteed wake-up performance, or guaranteed REM/deep-sleep accuracy",
+      "say phone microphone estimates restlessness/sound patterns; avoid implying medical-grade scoring",
+      "keep captions readable muted and avoid scary/urgent medical framing"
+    ],
+    "safe_zones": "9:16 vertical 1080x1920. Keep important text out of top 250px and bottom 320px. Center hook captions in the middle third.",
+    "default_ctas": [
+      "Track tonight, free",
+      "Meet Kappy",
+      "Sleep a little kinder",
+      "Try Koala free",
+      "Start my sleep journey"
+    ]
+  },
+  "ctas": [
+    "Track tonight, free",
+    "Meet Kappy",
+    "Sleep a little kinder",
+    "Try Koala free",
+    "Start my sleep journey"
+  ],
+  "characters": {
+    "kappy_plush": {
+      "name": "Kappy",
+      "type": "mascot",
+      "role": "Koala Sleep mascot and bedtime coach",
+      "locked_traits": [
+        "round lavender-gray baby koala with a large head, soft compact body, and short rounded limbs",
+        "very large rounded ears with pink-to-lilac inner ears and lavender-blue outer ears",
+        "large dark navy oval nose centered on the face with a soft highlight and subtle nostril shadow",
+        "sleepy half-lidded dark eyes with white lower crescents and tiny white catchlights",
+        "small curved smile, pink blush circles on both cheeks, and two or three rounded hair tufts on top",
+        "pale lavender-white oval belly, soft airbrushed 3D/plush texture, gentle navy outline when isolated",
+        "calm sleepy expression; never manic, angry, toothy, or realistic-wild-animal-looking"
+      ],
+      "reference_assets": [
+        "docs/assets/koala-character.png",
+        "Koala/Assets.xcassets/KoalaCharacter.imageset/KoalaCharacter.png",
+        "Koala/Assets.xcassets/KoalaCharacterSitting.imageset/KoalaCharacterSitting.png"
+      ],
+      "best_for": [
+        "mascot monologue",
+        "end card",
+        "app overlay",
+        "sleep coach reaction",
+        "tamagotchi render"
+      ],
+      "continuity_notes": "Attach the same Kappy PNG/reference sheet whenever the tool supports image references. Keep the nose, half-lidded eyes, ear color, blush circles, and head tufts identical across variants."
+    },
+    "kappy_sleeping_scene": {
+      "name": "Kappy asleep",
+      "type": "mascot_scene",
+      "role": "sleeping brand hero for calm end cards and animated loops",
+      "locked_traits": [
+        "same Kappy character traits as kappy_plush",
+        "Kappy cuddles or rests behind a soft white-lavender pillow",
+        "deep navy/indigo rounded-square night background with cream crescent moon and small warm stars",
+        "soft moonlit rim glow from upper right, cozy low-contrast shadows, sleepy calm mood"
+      ],
+      "reference_assets": [
+        "docs/assets/koala-character.png",
+        "docs/assets/koala-icon.png"
+      ],
+      "best_for": [
+        "brand hero",
+        "sleeping loop",
+        "end card",
+        "static Meta ad"
+      ],
+      "continuity_notes": "Use for the most branded look. Avoid turning Kappy into a generic plush toy; preserve the exact app-icon face."
+    },
+    "maya_ugc": {
+      "name": "Maya",
+      "type": "human_ugc",
+      "role": "original sleep-score avoider / relatable young professional creator",
+      "locked_traits": [
+        "original fictional late-20s woman, warm medium-brown shoulder-length wavy hair, center or soft side part",
+        "light-to-medium skin tone, natural brows, minimal soft makeup, small gold hoops, no heavy glam",
+        "cozy neutral wardrobe: heather gray tee, oatmeal hoodie, cream knit, or simple sleep shirt",
+        "settings repeat across videos: parked car selfie, messy morning bedroom, or bedside with warm lamp",
+        "tone: honest, slightly tired, conversational, not influencer-polished"
+      ],
+      "reference_assets": [],
+      "best_for": [
+        "confession hook",
+        "car UGC",
+        "bedroom morning reaction",
+        "founder-style testimonial"
+      ],
+      "continuity_notes": "Generate or shoot a reference sheet first, then reuse it. Do not imitate any real creator or the Superscale screenshot actor; Maya is an original reusable character."
+    },
+    "leo_ugc": {
+      "name": "Leo",
+      "type": "human_ugc",
+      "role": "student/young professional with chaotic bedtime and no wearable",
+      "locked_traits": [
+        "original fictional late-20s man, dark wavy hair, light stubble, medium skin tone",
+        "simple black tee, navy hoodie, or rumpled white sleep shirt",
+        "settings repeat across videos: desk at 1:47 AM, small apartment bedroom, phone on nightstand",
+        "tone: dry, self-aware, funny, not overacted"
+      ],
+      "reference_assets": [],
+      "best_for": [
+        "doomscrolling",
+        "no wearable",
+        "smart alarm",
+        "student bedtime chaos"
+      ],
+      "continuity_notes": "Use the same reference portrait/wardrobe if generating. Keep him grounded and native-social, not commercial-model polished."
+    },
+    "hands_only_phone": {
+      "name": "Hands-only phone demo",
+      "type": "non_face_ugc",
+      "role": "repeatable creator-free product demo style",
+      "locked_traits": [
+        "real human hands holding an iPhone; face never shown",
+        "warm bedside lamp, sheets/duvet, nightstand, or car cupholder background",
+        "screen inserts should use real Koala screenshots or accurate composites",
+        "native handheld camera, slight imperfect framing, no glossy commercial rig"
+      ],
+      "reference_assets": [
+        "design/figma-export/screens/screen__dashboard-populated.png",
+        "design/figma-export/screens/cover__sleep-mode-active.png",
+        "design/figma-export/screens/screen__stats-audio.png",
+        "design/figma-export/screens/screen__stats-populated.png"
+      ],
+      "best_for": [
+        "fast product demos",
+        "screen-recording overlays",
+        "privacy/no-wearable explanations"
+      ],
+      "continuity_notes": "Safest format when human consistency is not needed. Reuse the same bedding/phone/lamp visual language for brand continuity."
+    }
+  },
+  "styles": {
+    "ultra_realistic_ugc": {
+      "name": "Ultra-realistic UGC",
+      "prompt_prefix": "Ultra-realistic vertical 9:16 phone video, native TikTok/Reels energy, believable real-world lighting and handheld iPhone framing",
+      "camera_rules": [
+        "handheld iPhone selfie or rear camera, slight micro-shake, natural autofocus breathing",
+        "use available light from car windows, bedside lamp, morning window, or phone glow",
+        "sub-2s first-frame hook; new visual/caption beat every 1.0-1.5s",
+        "captions are native TikTok style: white text, black rounded box, large enough to read muted"
+      ],
+      "negative_prompt": "no AI face warping, no uncanny skin, no extra fingers, no unreadable phone UI, no fake App Store badges unless provided, no medical diagnosis claims, no glossy corporate ad lighting"
+    },
+    "cinematic_mascot_realism": {
+      "name": "Cinematic mascot realism",
+      "prompt_prefix": "Ultra-realistic but stylized cinematic 9:16 ad with Kappy as a consistent soft 3D/plush mascot in a real cozy room",
+      "camera_rules": [
+        "macro lens feel, shallow depth of field, soft moonlight or warm lamp, gentle realistic shadows",
+        "Kappy moves minimally: blink, tiny wave, breathing loop, head tilt, yawn",
+        "do not over-animate; keep the mascot adorable, sleepy, and calm",
+        "end on crisp Koala app logo/mascot card with readable CTA"
+      ],
+      "negative_prompt": "no realistic wild koala fur, no sharp claws, no teeth, no horror plush, no overactive cartoon squash-stretch, no brand-inconsistent colors, no clinical claims"
+    },
+    "app_screen_composite": {
+      "name": "App screen composite",
+      "prompt_prefix": "Ultra-realistic 9:16 ad that mixes real phone footage with crisp Koala app screen composites and simple motion graphics",
+      "camera_rules": [
+        "show the phone in a real hand or on a nightstand, then punch into the app screen",
+        "use real Koala screenshots when available; do not hallucinate product features",
+        "captions and arrows should feel native and minimal, not a polished SaaS explainer",
+        "screen text must be large, sharp, and legible"
+      ],
+      "negative_prompt": "no unreadable tiny UI, no incorrect app nav, no fake health-device integration, no medical-grade EEG/wearable claims, no cluttered infographics"
+    },
+    "static_meta_story": {
+      "name": "Static Meta story/poster",
+      "prompt_prefix": "High-converting static 9:16 Meta ad creative with realistic product/mascot focal point, bold hook, and simple CTA",
+      "camera_rules": [
+        "one dominant message; do not create a busy collage",
+        "use Koala navy/lavender night palette, warm moon accents, and one white rounded CTA pill",
+        "make headline readable at phone-thumb size",
+        "preserve top/bottom safe zones"
+      ],
+      "negative_prompt": "no generic tech gradient, no tiny body copy, no fake medical stats, no stock-photo sleep lab visuals, no overstuffed layout"
+    }
+  },
+  "concepts": {
+    "score_without_shame": {
+      "name": "A sleep score that doesn't shame you",
+      "pillar": "Anti-shame sleep tracking",
+      "default_duration_seconds": 14,
+      "hooks": [
+        "every morning my old sleep app told me I failed",
+        "your sleep score should not bully you",
+        "POV: a sleep app that's actually nice to you",
+        "I deleted my sleep tracker because it stressed me out \u2014 got this instead"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "creator in bed or car, morning light, tired face, phone just out of frame",
+          "caption": "old app: you failed again"
+        },
+        {
+          "time": "2.0-4.0s",
+          "visual": "quick generic harsh red old-app score mock; make it clearly generic, not Koala",
+          "caption": "again."
+        },
+        {
+          "time": "4.0-7.0s",
+          "visual": "cut to Koala Stats with gentle score and Kappy beside it",
+          "caption": "Koala: here's what happened, kindly"
+        },
+        {
+          "time": "7.0-10.5s",
+          "visual": "scroll calm stats: time asleep, stages, wake-ups, no shame language",
+          "caption": "insight without the guilt trip"
+        },
+        {
+          "time": "10.5-14.0s",
+          "visual": "Kappy end card on navy night gradient",
+          "caption": "Sleep a little kinder tonight"
+        }
+      ],
+      "app_moments": [
+        "Stats gentle score",
+        "sleep pattern curve",
+        "Kappy mascot end card"
+      ],
+      "audio_direction": "soft honest spoken confession, quiet morning room tone, optional lo-fi bed"
+    },
+    "what_kappy_heard": {
+      "name": "What Kappy heard last night",
+      "pillar": "Found-audio curiosity",
+      "default_duration_seconds": 12,
+      "hooks": [
+        "POV: you check what your sleep app recorded last night",
+        "I didn't know I talked in my sleep until this app",
+        "things my koala caught me doing at 3am",
+        "my boyfriend said I snore. so I got receipts."
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "black screen or bedside phone, single centered hook line",
+          "caption": "POV: you check what your sleep app recorded last night \ud83d\ude34"
+        },
+        {
+          "time": "2.0-4.0s",
+          "visual": "Koala Stats, tap Snoring & talking audio card, waveform starts",
+          "caption": "3:14 AM \u00b7 snoring \ud83d\ude2e\u200d\ud83d\udca8"
+        },
+        {
+          "time": "4.0-6.5s",
+          "visual": "next clip auto-plays; iMessage-style reaction bubble",
+          "caption": "wait \u2014 what did I SAY??"
+        },
+        {
+          "time": "6.5-9.5s",
+          "visual": "Kappy appears as a tiny supportive overlay beside waveform",
+          "caption": "no judgment though \ud83d\udc28"
+        },
+        {
+          "time": "9.5-12.0s",
+          "visual": "end card: Kappy + app icon + CTA",
+          "caption": "Hear your nights. Free. No wearable."
+        }
+      ],
+      "app_moments": [
+        "Stats Snoring & talking card",
+        "audio waveform playback",
+        "Kappy end card"
+      ],
+      "audio_direction": "real or synthetic snore/sleep-talk style audio may carry the curiosity, but captions must make sense muted"
+    },
+    "no_wearable_phone_first": {
+      "name": "No $300 ring required",
+      "pillar": "Objection killer / phone-first",
+      "default_duration_seconds": 12,
+      "hooks": [
+        "you don't need a $300 ring to understand your sleep",
+        "I tracked my sleep with zero gadgets",
+        "the $0 alternative to a sleep wearable",
+        "stop charging another thing just to go to bed"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "hand sets a ring or watch on a nightstand, then pushes it aside",
+          "caption": "you don't need a $300 ring"
+        },
+        {
+          "time": "2.0-4.0s",
+          "visual": "phone placed face-down or beside pillow; Koala Sleep Mode glows softly",
+          "caption": "just start Koala on your phone"
+        },
+        {
+          "time": "4.0-7.5s",
+          "visual": "morning Koala Stats: time asleep, wake-ups, stage estimate curve",
+          "caption": "wake up to a kinder summary"
+        },
+        {
+          "time": "7.5-10.0s",
+          "visual": "Snoring & talking or Sleep Mode clip",
+          "caption": "sound patterns stay on device"
+        },
+        {
+          "time": "10.0-12.0s",
+          "visual": "Kappy end card",
+          "caption": "No wearable. No shame. Free."
+        }
+      ],
+      "app_moments": [
+        "Sleep Mode active",
+        "Stats populated",
+        "privacy/on-device wording"
+      ],
+      "audio_direction": "satisfying object-on-nightstand sound, calm VO, soft sleep-sound bed"
+    },
+    "doomscroll_clock_shock": {
+      "name": "Doomscroll clock shock",
+      "pillar": "Relatable bedtime failure",
+      "default_duration_seconds": 10,
+      "hooks": [
+        "POV: you said you were going to sleep early and now it's 1:47 AM",
+        "be honest: are you watching this from bed?",
+        "if your bedtime routine is TikTok and regret, meet Koala",
+        "night routine for people who never stick to night routines"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "phone glow in dark bedroom; creator's thumb scrolls; clock reads 1:47 AM",
+          "caption": "you said 'one more video'"
+        },
+        {
+          "time": "2.0-4.0s",
+          "visual": "creator winces, turns phone toward Koala plan",
+          "caption": "Koala gives you one tiny goal"
+        },
+        {
+          "time": "4.0-7.0s",
+          "visual": "Home plan: start rain, put phone down, sleep goal",
+          "caption": "not a perfect routine. one tiny win."
+        },
+        {
+          "time": "7.0-10.0s",
+          "visual": "Sleep Mode with Kappy breathing under moon",
+          "caption": "Track tonight, free"
+        }
+      ],
+      "app_moments": [
+        "Home tonight plan",
+        "Sleep Mode active",
+        "sleep sound selected"
+      ],
+      "audio_direction": "quiet room, thumb scroll sounds, then soft rain-on-leaves transition"
+    },
+    "kappy_hot_take": {
+      "name": "Kappy's hot take",
+      "pillar": "Animated mascot monologue",
+      "default_duration_seconds": 15,
+      "hooks": [
+        "hot take for everyone who dreads their sleep score",
+        "hot take for all my can't-sleep girlies",
+        "you don't need a worse grade. you need a kinder sleep app.",
+        "someone built a koala for your bedtime chaos"
+      ],
+      "beats": [
+        {
+          "time": "0.0-1.5s",
+          "visual": "Kappy sits on moonlit branch, slow blink",
+          "caption": "hot take for tired people \ud83c\udf19"
+        },
+        {
+          "time": "1.5-4.0s",
+          "visual": "Kappy rubs eyes, sympathetic",
+          "caption": "if sleep apps make you feel like you failed..."
+        },
+        {
+          "time": "4.0-6.5s",
+          "visual": "Kappy holds tiny glowing heart",
+          "caption": "you don't need a worse grade"
+        },
+        {
+          "time": "6.5-9.0s",
+          "visual": "Koala app screen floats beside Kappy",
+          "caption": "you need a kinder one"
+        },
+        {
+          "time": "9.0-12.5s",
+          "visual": "Kappy curls up as stars drift",
+          "caption": "no watch. no ring. no shame."
+        },
+        {
+          "time": "12.5-15.0s",
+          "visual": "end card with Kappy asleep",
+          "caption": "Meet Kappy"
+        }
+      ],
+      "app_moments": [
+        "Kappy mascot",
+        "Home/Stats screen overlay",
+        "brand end card"
+      ],
+      "audio_direction": "optional gentle mascot VO, soft lo-fi, tiny chime on heart"
+    },
+    "tamagotchi_for_sleep": {
+      "name": "We built a tamagotchi for your sleep",
+      "pillar": "Mascot/streak gamification",
+      "default_duration_seconds": 12,
+      "hooks": [
+        "I'm only sleeping on time to keep my koala alive",
+        "this app turned my bedtime into a tamagotchi",
+        "your koala has a 10-night streak",
+        "rate my koala sleep streak"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "Home screen with hearts and moon streak, finger hovers",
+          "caption": "your koala has a 10-night streak"
+        },
+        {
+          "time": "2.0-4.0s",
+          "visual": "zoom on hearts; Kappy sleepy but cute",
+          "caption": "skip wind-down... Kappy loses a heart \ud83d\udc94"
+        },
+        {
+          "time": "4.0-6.5s",
+          "visual": "tap Start sleep; Sleep Mode opens",
+          "caption": "all you do is start sleep before bed"
+        },
+        {
+          "time": "6.5-9.5s",
+          "visual": "morning score; streak ticks up",
+          "caption": "tiny wins that actually stick"
+        },
+        {
+          "time": "9.5-12.0s",
+          "visual": "end card: Kappy thriving",
+          "caption": "A sleep tracker your koala keeps you honest with"
+        }
+      ],
+      "app_moments": [
+        "Home hearts/streak",
+        "Start sleep",
+        "Sleep Mode",
+        "Challenges/streak board"
+      ],
+      "audio_direction": "playful but calm UI taps, soft chimes, no aggressive game SFX"
+    },
+    "rain_on_leaves_asmr": {
+      "name": "Rain on Leaves ASMR",
+      "pillar": "Sleep sounds / sound-on scroll stopper",
+      "default_duration_seconds": 10,
+      "hooks": [
+        "the sound that puts me to sleep in 4 minutes",
+        "if rain sounds knock you out, save this",
+        "my sleep app starts rain and tracks the night",
+        "brown noise girlies, meet rain on leaves"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "macro realistic rain on glossy leaves; Koala sound picker overlay",
+          "caption": "Rain on Leaves \u2713"
+        },
+        {
+          "time": "2.0-5.0s",
+          "visual": "Sleep Mode active, Kappy under moon, timer begins",
+          "caption": "Koala plays it and tracks your night"
+        },
+        {
+          "time": "5.0-8.0s",
+          "visual": "slow zoom on Kappy asleep; room gets dimmer",
+          "caption": "then wakes you gently"
+        },
+        {
+          "time": "8.0-10.0s",
+          "visual": "end card",
+          "caption": "Sleep sounds + gentle tracking. Free."
+        }
+      ],
+      "app_moments": [
+        "Sound picker",
+        "Sleep Mode active",
+        "Kappy sleeping"
+      ],
+      "audio_direction": "rain-on-leaves audio is the hero; keep captions simple and sparse"
+    },
+    "smart_alarm_lightest_sleep": {
+      "name": "Smart alarm without the jolt",
+      "pillar": "Feel-rested / smart wake",
+      "default_duration_seconds": 11,
+      "hooks": [
+        "tired of waking up feeling hit by a truck?",
+        "my alarm finally stopped jumpscaring me",
+        "set a wake window, not a panic button",
+        "wake up human, not haunted"
+      ],
+      "beats": [
+        {
+          "time": "0.0-2.0s",
+          "visual": "jarring alarm clock, creator jolts awake",
+          "caption": "hit by a truck?"
+        },
+        {
+          "time": "2.0-4.5s",
+          "visual": "Koala wake-window slider and Sleep Mode",
+          "caption": "Koala uses a gentle wake window"
+        },
+        {
+          "time": "4.5-7.5s",
+          "visual": "soft morning light; Kappy awake; calm score",
+          "caption": "wake up, then see your night"
+        },
+        {
+          "time": "7.5-11.0s",
+          "visual": "end card with Kappy and CTA",
+          "caption": "Smart wake. No wearable. Free."
+        }
+      ],
+      "app_moments": [
+        "wake window picker",
+        "alarm screen",
+        "morning review"
+      ],
+      "audio_direction": "contrast ugly alarm beep with soft Koala alarm; avoid making claims of guaranteed lightest sleep detection"
+    }
+  }
+}
