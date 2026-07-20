@@ -29,6 +29,7 @@ The growth story should be emotional and behavioral, not clinical:
 ## Wiki Map
 
 - [Organic Content SOP](organic-content-sop.md): account setup, warmup, posting cadence, comments, trends, and daily workflow.
+- [Lightreel UGC Strategy](lightreel-ugc-strategy.md): UGC creator direction, mascot role, content pillars, first briefs, and first post batch.
 - [Content Bank](content-bank.md): ICPs, pillars, hooks, scripts, captions, pinned comments, and bio copy.
 - [Content Ideas And Systems](content-ideas-and-systems.md): raw post ideas plus systems for collecting, producing, posting, commenting, and reviewing content.
 - [Internal Tooling Plan](internal-tooling-plan.md): plan for the content canvas, editable app-flow tool, production queue, and metrics review system.

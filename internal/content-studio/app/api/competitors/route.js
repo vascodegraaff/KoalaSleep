@@ -1,16 +1,14 @@
-import { getCompetitorDbPath, listCompetitors, replaceCompetitors } from "../../../lib/competitor-db";
-
-export const runtime = "nodejs";
+import { listCompetitors, replaceCompetitors } from "../../../lib/competitor-db";
 
 export async function GET() {
   try {
     return Response.json({
       ok: true,
       storage: {
-        type: "sqlite",
-        path: getCompetitorDbPath()
+        type: "d1",
+        path: "koala-growth-studio"
       },
-      competitors: listCompetitors()
+      competitors: await listCompetitors()
     });
   } catch (error) {
     return Response.json(
@@ -33,10 +31,10 @@ export async function PUT(request) {
     return Response.json({
       ok: true,
       storage: {
-        type: "sqlite",
-        path: getCompetitorDbPath()
+        type: "d1",
+        path: "koala-growth-studio"
       },
-      competitors: replaceCompetitors(body.competitors)
+      competitors: await replaceCompetitors(body.competitors)
     });
   } catch (error) {
     return Response.json(

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "content-studio",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd internal/content-studio && NEXT_DIST_DIR=.next-preview npx next dev"],
+      "autoPort": true
+    },
+    {
+      "name": "content-studio-3222",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd internal/content-studio && NEXT_DIST_DIR=.next-preview npx next start -p 3222"],
+      "port": 3222
+    }
+  ]
+}

@@ -132,6 +132,26 @@ MVP behavior:
 - Export JSON, CSV, and Markdown briefs.
 - Persist competitor records in a local SQLite database, with browser localStorage kept only as a backup/migration source.
 
+## Paused Tool: Acquisition Command Center
+
+Status: paused. The local `/acquisition` page was removed because its sample data
+was not accurate enough for scaling decisions.
+
+Purpose if rebuilt:
+
+- Understand exactly where users come from across Meta Ads, Apple Search Ads, App Store organic, creator/UGC, organic social, web, and future attribution imports.
+- Separate measured, blended, inferred, manual, and sample data so scale decisions are not made from weak evidence.
+- Export a compact audit pack for Claude Ads analysis.
+
+Rebuild requirements:
+
+- Store app, source, event, and audit rows from measured platform exports or live connectors.
+- Track connection state for App Store Connect, Apple Search Ads, Meta Ads, SKAN/AdAttributionKit/MMP, Content Studio, and Claude Ads.
+- Show channel mix, spend, CPI, paid/organic share, source confidence, and attribution gaps.
+- Let the operator add manual evidence rows before automated connectors exist.
+- Export a Markdown acquisition audit pack for `/ads apple`, `/ads meta`, `/ads attribution`, `/ads tracking`, and `/ads budget`.
+- Do not seed sample rows into the operator-facing dashboard.
+
 ## Data Model
 
 Start with plain JSON that can later move to SQLite, Supabase, Airtable, or a small backend.
@@ -192,6 +212,8 @@ Phase 3: Workflow connections.
 - Generate production briefs from selected idea plus selected app screens.
 - Add a weekly review board that reads posted metrics.
 - Generate repeat variants from winning formats.
+- Connect Content Studio campaign IDs to acquisition rows so organic posts can be tied to App Store lift.
+- Export acquisition audit packs to Claude Ads and save findings back into the command center.
 
 Phase 4: Team operations.
 
@@ -220,3 +242,4 @@ The tools should feel like working surfaces, not dashboards.
 4. Use the canvas for the next 20 saved references.
 5. Use the app-flow editor to tag the 10 most filmable Koala app moments.
 6. Review the workflow after one week and decide whether to keep data local or introduce a shared datastore.
+7. Replace acquisition sample rows with measured App Store Connect and paid-platform imports.

@@ -4,25 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Koala Content Ideas Canvas</title>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Geist+Mono:wght@400;500&display=swap">
   <style>
     :root {
       color-scheme: light;
-      --bg: #f5f6f2;
+      --bg: #f6f6f4;
       --surface: #ffffff;
-      --surface-soft: #edf2ef;
-      --surface-warm: #fbf2ea;
-      --ink: #171922;
-      --muted: #667064;
-      --line: #d7ded5;
-      --line-strong: #bdc7bd;
-      --night: #202640;
+      --surface-soft: #eeeeeb;
+      --surface-warm: #f6f4ee;
+      --ink: #131417;
+      --muted: #6e7178;
+      --line: #e5e5e1;
+      --line-strong: #d0d0ca;
+      --night: #16181d;
       --sage: #5d8a73;
       --teal: #3b9c9b;
       --coral: #d96a57;
-      --amber: #c28b2c;
+      --amber: #b8860f;
       --blue: #4f74a6;
-      --shadow: 0 16px 38px rgba(30, 36, 48, 0.12);
-      --radius: 8px;
+      --accent: #0d7566;
+      --shadow: 0 10px 30px rgba(19, 20, 23, 0.07);
+      --radius: 10px;
+      --font-body: "Instrument Sans", system-ui, sans-serif;
+      --font-mono: "Geist Mono", ui-monospace, monospace;
     }
 
     * { box-sizing: border-box; }
@@ -475,6 +481,16 @@
       .canvas { width: 1220px; height: 880px; }
       .twoCol { grid-template-columns: 1fr; }
     }
+
+
+    /* --- Sleek studio layer --- */
+    body { font-family: var(--font-body); background: var(--bg); }
+    h1 { font-weight: 640; letter-spacing: -0.02em; }
+    .topbar { background: rgba(255,255,255,.88); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+    .button.primary, button.primary { border-color: var(--ink); background: var(--ink); color: #fff; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,117,102,.14); }
+    ::selection { background: rgba(13,117,102,.16); }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>

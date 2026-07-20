@@ -1,4 +1,8 @@
-.next
+.next/
+.next-*/
+.open-next/
+.wrangler/
+cloudflare-env.d.ts
 node_modules
 out
 *.log
@@ -6,3 +10,6 @@ out
 data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
+data/*.json
+!data/superscale-expert-library.json
+data/ad-studio/

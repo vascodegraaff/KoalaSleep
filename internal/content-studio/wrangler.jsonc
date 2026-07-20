@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "koala-growth-studio",
+  "main": "./cloudflare-worker.js",
+  "compatibility_date": "2026-07-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "koala-growth-studio",
+      "database_id": "4e9845d8-f1c8-4c74-8271-d54c794ec6d2",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "koala-growth-media"
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "GENERATION_WORKFLOW",
+      "name": "koala-ad-generation",
+      "class_name": "AdGenerationWorkflow"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": { "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  }
+}
