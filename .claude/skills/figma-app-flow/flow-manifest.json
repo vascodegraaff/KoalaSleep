@@ -28,7 +28,8 @@
     "screen/onboarding-building":  { "title": "7 · Building plan",     "type": "screen", "group": "onboarding", "note": "Auto-advances to ready after ~1.4s." },
     "screen/onboarding-ready":       { "title": "8 · Tonight's plan",    "type": "screen", "group": "onboarding" },
 
-    "screen/dashboard-populated":  { "title": "Home (Today)",           "type": "screen", "group": "home", "primary": true, "note": "Koala 'breathes' (scale loop, 2.6s easeInOut repeatForever); stars twinkle (3s repeatForever); live elapsed clock when a session is active." },
+    "screen/dashboard-populated":  { "title": "Home — night",           "type": "screen", "group": "home", "primary": true, "note": "Captured at 21:00. In production the Home environment follows the real time of day. Koala 'breathes' (scale loop, 2.6s easeInOut repeatForever); stars twinkle (3s repeatForever); live elapsed clock when a session is active." },
+    "screen/dashboard-day":        { "title": "Home — day",             "type": "screen", "group": "home", "note": "Captured at 09:00 to document the same Home surface after the time-of-day environment switches to day." },
     "screen/dashboard-empty":      { "title": "Home — empty",           "type": "screen", "group": "home" },
 
     "alert/remember":              { "title": "Remember (placement)",   "type": "alert",  "group": "sleepmode" },
@@ -37,7 +38,9 @@
     "sheet/sleep-mode-sound-picker":{ "title": "Sleep Mode — sound picker","type": "sheet","group": "sleepmode" },
     "cover/sleep-mode-morning":    { "title": "Morning summary",         "type": "cover",  "group": "sleepmode", "note": "Sunrise gradient; quality rater slider. Reached by sliding the 'Slide to stop' handle up." },
 
-    "screen/stats-populated":      { "title": "Stats",                  "type": "screen", "group": "stats", "primary": true, "note": "Day pager (snappy 0.32s); sleep-depth curve animates its draw; stage bar; hero score band recolours by score." },
+    "screen/stats-populated":      { "title": "Stats — top",            "type": "screen", "group": "stats", "primary": true, "note": "Top of the scrollable Stats page: day pager, score hero, and the Snoring & talking recording card directly under the koala. Day pager is snappy 0.32s; hero score band recolours by score." },
+    "screen/stats-audio":          { "title": "Stats — metrics",        "type": "screen", "group": "stats", "note": "Scrolled position showing the sleep-pattern curve and key metric tiles." },
+    "screen/stats-stages":         { "title": "Stats — stages",         "type": "screen", "group": "stats", "note": "Scrolled position showing Sleep stages, Koala insight, and the destructive delete affordance." },
     "screen/stats-empty":          { "title": "Stats — empty",          "type": "screen", "group": "stats" },
     "sheet/stats-month-calendar":  { "title": "Month calendar",         "type": "sheet",  "group": "stats", "note": "Calendar expands inline from the day-label header (snappy 0.32s)." },
 
@@ -68,6 +71,7 @@
     { "from": "screen/dashboard-populated", "to": "screen/stats-populated", "type": "tab", "label": "Stats tab" },
     { "from": "screen/dashboard-populated", "to": "screen/account-populated", "type": "tab", "label": "Profile tab" },
     { "from": "screen/dashboard-populated", "to": "alert/remember", "type": "alert", "label": "Start sleep" },
+    { "from": "screen/dashboard-populated", "to": "screen/dashboard-day", "type": "state", "label": "time of day" },
     { "from": "screen/dashboard-populated", "to": "screen/dashboard-empty", "type": "state", "label": "no data" },
 
     { "from": "alert/remember", "to": "cover/sleep-mode-active", "type": "cover", "label": "OK" },
@@ -77,11 +81,13 @@
     { "from": "cover/sleep-mode-morning", "to": "screen/dashboard-populated", "type": "dismiss", "label": "See full stats" },
 
     { "from": "screen/stats-populated", "to": "sheet/stats-month-calendar", "type": "sheet", "label": "tap day label" },
+    { "from": "screen/stats-populated", "to": "screen/stats-audio", "type": "state", "label": "scroll" },
+    { "from": "screen/stats-audio", "to": "screen/stats-stages", "type": "state", "label": "scroll" },
     { "from": "screen/stats-populated", "to": "screen/stats-empty", "type": "state", "label": "no data" },
 
     { "from": "screen/account-populated", "to": "sheet/sound-picker", "type": "sheet", "label": "Sleep sound" },
     { "from": "screen/account-populated", "to": "sheet/koala-name", "type": "sheet", "label": "Koala's name" },
-    { "from": "screen/account-populated", "to": "anim/alarm-window-expanded", "type": "sheet", "label": "Wake time" },
+    { "from": "screen/account-populated", "to": "anim/alarm-window-expanded", "type": "sheet", "label": "Alarm sound" },
     { "from": "screen/account-populated", "to": "screen/challenges-board", "type": "push", "label": "Challenges" },
     { "from": "screen/challenges-board", "to": "cover/achievement-streak", "type": "cover", "label": "streak unlocked" },
     { "from": "screen/challenges-board", "to": "cover/achievement-challenge", "type": "cover", "label": "challenge complete" },

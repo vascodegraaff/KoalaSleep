@@ -61,7 +61,7 @@ This regenerates the Xcode project, runs the four capture scenarios on a booted
 simulator (set `KOALA_SIM_ID` to pin one), and writes PNGs to
 `design/figma-export/screens/`. Each test is defensive — a control that moved just
 drops one frame instead of failing the run. After it finishes, sanity-check the count
-(expect ~25) and, if a frame is missing, grep the log for `KOALASNAP` to see which
+(expect ~31) and, if a frame is missing, grep the log for `KOALASNAP` to see which
 steps fired, then re-run `testDumpTrees` (see Troubleshooting) to re-confirm labels.
 
 ### 2. Resolve the Figma target
@@ -136,9 +136,12 @@ in any browser. To render a PNG preview headless:
 
 ## What's in the board
 
-- **Launch → Onboarding (5 steps) → Home / Stats / Profile** with their empty-data
+- **Launch → Onboarding (5 steps) → Home / Stats / Profile** with Home day/night
+  time-of-day environments and their empty-data
   variants, connected by navigation arrows colored by transition type (tab / sheet /
   cover / alert / push / dismiss / state).
+- **Stats scroll coverage**: top, audio/key-metrics, and stages/insight scroll
+  positions, because the production Stats screen is taller than one viewport.
 - **Sheets & covers**: Remember alert, Sleep Mode (active, wake picker, sound picker,
   morning summary), achievement unlock covers, month calendar, sound picker, name sheet,
   alarm editor.

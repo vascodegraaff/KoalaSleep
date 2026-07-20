@@ -43,16 +43,18 @@ def main():
         by_group.setdefault(node["group"], []).append(key)
 
     box, frames_html = {}, []
-    x = LEFT
-    max_y = TOP
+    y = TOP
+    max_x = LEFT
     for g in m["groups"]:
         items = by_group.get(g["id"], [])
         if not items:
             continue
+        x = LEFT
+        row_w = len(items) * FW + max(0, len(items) - 1) * GAP_X
         frames_html.append(
-            f'<div class="ghdr" style="left:{x}px;top:{TOP-58}px;width:{FW}px">{g["title"].upper()}</div>'
+            f'<div class="ghdr" style="left:{LEFT}px;top:{y-58}px;width:{row_w}px">{g["title"].upper()}</div>'
         )
-        y = TOP
+        row_has_note = False
         for key in items:
             node = m["nodes"][key]
             png = os.path.join(screens, key.replace("/", "__") + ".png")
@@ -74,12 +76,13 @@ def main():
                 f'<div class="noteWrap" style="left:{x}px;top:{y+FH+8}px;width:{FW}px">{note}</div>'
             )
             box[key] = (x, y, FW, FH)
-            y += FH + GAP_Y + (NOTE_H if node.get("note") else 0)
-        max_y = max(max_y, y)
-        x += FW + GROUP_GAP
+            row_has_note = row_has_note or bool(node.get("note"))
+            x += FW + GAP_X
+        max_x = max(max_x, x - GAP_X)
+        y += FH + GAP_Y + (NOTE_H if row_has_note else 0)
 
-    W = x + LEFT
-    H = max_y + 120
+    W = max_x + LEFT
+    H = y + 120
 
     def edge_pts(a, b):
         ax, ay, aw, ah = a

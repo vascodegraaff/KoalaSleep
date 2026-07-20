@@ -1,0 +1,39 @@
+{
+  "$comment": "Schema for recording-to-flow's build_board.py. Copy this to <outdir>/flow-manifest.json and edit. 'file' is resolved relative to the manifest's own directory. Author it from the contact sheet + screens/screen_NN.png stills produced by extract_screens.py, using index.json's 'sequence' and 'transitions' as hints for the edges.",
+
+  "app": "My App",
+  "frameAspect": [886, 1920],
+  "$frameAspect": "Source frame [width, height] from index.json -> videoMeta. Keeps frames uncropped. Defaults to [393, 852] (iPhone) if omitted.",
+
+  "layout": { "frameWidth": 270, "frameGap": 80, "rowGap": 150, "topPad": 170, "leftPad": 120 },
+  "$layout": "Optional. frameWidth sets frame size (height derived from frameAspect). frameGap = horizontal gap within a row, rowGap = vertical gap between group rows.",
+
+  "groups": [
+    { "id": "onboarding", "title": "Onboarding" },
+    { "id": "home",       "title": "Home" },
+    { "id": "paywall",    "title": "Paywall" }
+  ],
+  "$groups": "Columns/rows of the board, rendered top-to-bottom in this order. Each node's 'group' must match an id here (unknown groups are appended).",
+
+  "nodes": {
+    "onboarding/welcome": {
+      "title": "Welcome",
+      "type": "screen",
+      "group": "onboarding",
+      "primary": true,
+      "file": "screens/screen_01.png",
+      "note": "Optional caption shown under the frame — animation/timing/behavior."
+    },
+    "onboarding/signup": { "title": "Sign up", "type": "replace", "group": "onboarding", "file": "screens/screen_02.png" },
+    "home/dashboard":    { "title": "Dashboard", "type": "screen", "group": "home", "primary": true, "file": "screens/screen_05.png" },
+    "paywall/offer":     { "title": "Offer", "type": "cover", "group": "paywall", "file": "screens/screen_09.png" }
+  },
+  "$nodes": "Keyed 'group/slug'. type colors the incoming arrow: screen | tab | sheet | cover | alert | push | dismiss | replace | state. 'primary': true bolds the label. Omit a node entirely to drop a junk frame (Home screen, Control Center, app switcher).",
+
+  "edges": [
+    { "from": "onboarding/welcome", "to": "onboarding/signup", "type": "replace", "label": "Get started" },
+    { "from": "onboarding/signup",  "to": "home/dashboard",    "type": "replace", "label": "Create account" },
+    { "from": "home/dashboard",     "to": "paywall/offer",     "type": "cover",   "label": "Go Pro" }
+  ],
+  "$edges": "Navigation arrows. 'type' picks the color; 'label' is the triggering button/gesture. Derive from index.json sequence/transitions, but collapse self-loops and back-navigation into clean forward edges."
+}
