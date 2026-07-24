@@ -10,7 +10,44 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`.
+Open `http://localhost:3000` — the studio home links every active tool (Growth `/growth`, Ads `/ads`, Ideas Canvas `/canvas`, App Flow `/flow/`, Tooling Plan `/wiki`).
+
+## Ad Studio
+
+Open `http://localhost:3000/ads`.
+
+End-to-end AI UGC ad generation on fal.ai (research + architecture:
+`internal/growth-wiki/ai-ugc-ad-pipeline.md`). The flow:
+
+1. **Personas** — create 2–5 recurring Koala creators. A canonical portrait is
+   generated once (Seedream v4, ~$0.03) and anchors identity across every ad;
+   the reference pack re-styles that portrait into new scenes/outfits for
+   variety without losing the face.
+2. **Briefs** — paste/upload a competitor ad video. Gemini analyzes the video
+   directly and produces the hook, transcript, timed structure, and a
+   first-draft Koala adaptation as an editable brief.
+3. **Generate** — one job = TTS (MiniMax/ElevenLabs) → optional scene frame
+   (Seedream edit) → talking-head video (Kling AI Avatar v2 `$0.056/s`, or
+   OmniHuman `$0.14/s` for winners). The avatar provider's video is saved
+   directly in the Renders panel with per-stage cost tracking. A typical 30s
+   ad lands around `$1.50–2.50`. B-roll compositing is intentionally disabled.
+
+Environment:
+
+```sh
+FAL_KEY=...            # fal.ai API key (required for any generation)
+OPENAI_API_KEY=...     # OpenAI key (required for the Studio Agent)
+GEMINI_API_KEY=...     # Gemini key (required for direct competitor-video analysis)
+GEMINI_MODEL=gemini-2.5-flash # optional analysis model override
+AD_STUDIO_MEDIA_ROOT=  # optional; defaults to data/ad-studio/
+```
+
+Every fal endpoint can be swapped via env (`AD_STUDIO_PORTRAIT_MODEL`,
+`AD_STUDIO_EDIT_MODEL`, `AD_STUDIO_TTS_MINIMAX_MODEL`,
+`AD_STUDIO_TTS_ELEVENLABS_MODEL`, `AD_STUDIO_AVATAR_MODEL`,
+`AD_STUDIO_AVATAR_QUALITY_MODEL`, `AD_STUDIO_BROLL_MODEL`) — see
+`lib/ad-models.js` for defaults and pricing. Generated media is stored under
+`data/ad-studio/` (gitignored) and served through `/api/media/...`.
 
 ## Competitor Tracker
 

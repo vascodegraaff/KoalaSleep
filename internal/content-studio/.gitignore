@@ -1,4 +1,8 @@
 .next
+.next-preview
+.next-codex/
+.open-next/
+.wrangler/
 node_modules
 out
 *.log
@@ -6,3 +10,5 @@ out
 data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
+data/*.json
+data/ad-studio/

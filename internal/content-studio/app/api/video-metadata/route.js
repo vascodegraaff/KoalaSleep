@@ -86,7 +86,11 @@ async function fetchTikTokOEmbed(url, warnings) {
       authorUrl: data.author_url || "",
       thumbnailUrl: data.thumbnail_url || "",
       embedHtml: html,
-      videoId: html.match(/data-video-id="([^"]+)"/)?.[1] || "",
+      videoId: extractTikTokPostId(
+        html.match(/data-video-id="([^"]+)"/)?.[1] ||
+        html.match(/data-post-id="([^"]+)"/)?.[1] ||
+        html
+      ),
       hashtags: extractHashtags(`${data.title || ""} ${html}`),
       musicTitle: extractTikTokMusic(html),
       raw: data
@@ -164,6 +168,7 @@ async function fetchOpenGraphMetadata(url, provider, warnings) {
     }
 
     const html = (await response.text()).slice(0, MAX_HTML_CHARS);
+    const canonicalUrl = getCanonicalUrl(html, url);
     const title =
       getMeta(html, "property", "og:title") ||
       getMeta(html, "name", "twitter:title") ||
@@ -189,6 +194,9 @@ async function fetchOpenGraphMetadata(url, provider, warnings) {
       description: cleanText(description),
       authorName: cleanText(author),
       thumbnailUrl: absolutizeUrl(image, url),
+      videoId: provider === "TikTok"
+        ? extractTikTokPostId(response.url || canonicalUrl || url.toString()) || extractTikTokPostId(html)
+        : "",
       hashtags: extractHashtags(`${title || ""} ${description || ""}`)
     });
   } catch (error) {
@@ -276,6 +284,19 @@ function extractTikTokDescription(html) {
 function extractTikTokMusic(html) {
   const title = html.match(/title=["'](♬[^"']+)["']/)?.[1] || "";
   return cleanText(title.replace(/^♬\s*/, ""));
+}
+
+function extractTikTokPostId(value) {
+  const text = String(value || "");
+  if (/^\d+$/.test(text)) return text;
+  return text.match(/\/(?:video|photo)\/(\d+)/i)?.[1] || "";
+}
+
+function getCanonicalUrl(html, baseUrl) {
+  const value = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["'][^>]*>/i)?.[1]
+    || html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["'][^>]*>/i)?.[1]
+    || "";
+  return absolutizeUrl(decodeHtml(value), baseUrl);
 }
 
 function extractHashtags(value) {

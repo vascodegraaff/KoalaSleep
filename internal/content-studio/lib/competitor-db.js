@@ -1,48 +1,43 @@
-import { existsSync, mkdirSync } from "node:fs";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { seedCompetitorInputs } from "./competitor-seeds";
+import { indexCompetitorContent } from "./media-library";
+import { cloudflareDb } from "./cloudflare";
 
 const DB_VERSION = 1;
 const SEEDED_KEY = "competitors_seeded_v1";
 
-export function getCompetitorDbPath() {
-  return process.env.KOALA_SQLITE_PATH || path.join(process.cwd(), "data", "koala-growth.sqlite");
-}
-
-export function listCompetitors() {
-  const db = getDatabase();
-  seedCompetitorsIfNeeded(db);
-  return db
+export async function listCompetitors(bindings) {
+  const db = cloudflareDb(bindings);
+  await seedCompetitorsIfNeeded(db);
+  const result = await db
     .prepare("SELECT data_json FROM competitors ORDER BY sort_order ASC, name ASC")
-    .all()
+    .all();
+  return result.results
     .map(row => parseCompetitor(row.data_json))
     .filter(Boolean);
 }
 
-export function replaceCompetitors(competitors) {
+export async function replaceCompetitors(competitors, bindings) {
   if (!Array.isArray(competitors)) {
     throw new Error("competitors must be an array");
   }
 
-  const db = getDatabase();
+  const db = cloudflareDb(bindings);
   const now = new Date().toISOString();
   const normalized = competitors.map((competitor, index) => sanitizeCompetitorRecord(competitor, index, now));
   const ids = normalized.map(competitor => competitor.id).filter(Boolean);
 
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    if (ids.length) {
-      const placeholders = ids.map(() => "?").join(",");
-      db.prepare(`DELETE FROM competitors WHERE id NOT IN (${placeholders})`).run(...ids);
-    } else {
-      db.prepare("DELETE FROM competitors").run();
-    }
+  const statements = [];
+  if (ids.length) {
+    const placeholders = ids.map((_, index) => `?${index + 1}`).join(",");
+    statements.push(db.prepare(`DELETE FROM competitors WHERE id NOT IN (${placeholders})`).bind(...ids));
+  } else {
+    statements.push(db.prepare("DELETE FROM competitors"));
+  }
 
-    const upsert = db.prepare(`
+  const upsert = db.prepare(`
       INSERT INTO competitors (
         id, app_id, name, country, sort_order, data_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
       ON CONFLICT(id) DO UPDATE SET
         app_id = excluded.app_id,
         name = excluded.name,
@@ -50,10 +45,10 @@ export function replaceCompetitors(competitors) {
         sort_order = excluded.sort_order,
         data_json = excluded.data_json,
         updated_at = excluded.updated_at
-    `);
+  `);
 
-    for (const competitor of normalized) {
-      upsert.run(
+  for (const competitor of normalized) {
+    statements.push(upsert.bind(
         competitor.id,
         competitor.appId || null,
         competitor.name || "Untitled competitor",
@@ -62,76 +57,84 @@ export function replaceCompetitors(competitors) {
         JSON.stringify(competitor),
         competitor.createdAt || now,
         competitor.updatedAt || now
-      );
-    }
+    ));
+  }
+  statements.push(settingStatement(db, SEEDED_KEY, now));
+  await db.batch(statements);
 
-    setSetting(db, SEEDED_KEY, now);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
+  // After the commit (the library writes on its own connection): promote any
+  // fetched ads/posts into discovered_content for the media library.
+  for (const competitor of normalized) {
+    try {
+      await indexCompetitorContent(competitor, bindings);
+    } catch {
+      // Library indexing must never fail a competitor save.
+    }
   }
 
-  return listCompetitors();
+  return listCompetitors(bindings);
 }
 
-function getDatabase() {
-  if (globalThis.__koalaCompetitorDb) return globalThis.__koalaCompetitorDb;
+export async function upsertCompetitor(competitor, bindings) {
+  if (!competitor || typeof competitor !== "object") {
+    throw new Error("competitor must be an object");
+  }
 
-  const dbPath = getCompetitorDbPath();
-  const directory = path.dirname(dbPath);
-  if (!existsSync(directory)) mkdirSync(directory, { recursive: true });
+  const db = cloudflareDb(bindings);
+  await seedCompetitorsIfNeeded(db);
+  const now = new Date().toISOString();
+  const existingOrder = Number.isFinite(competitor.order)
+    ? competitor.order
+    : Number((await db.prepare("SELECT COUNT(*) AS count FROM competitors").first())?.count || 0);
+  const record = sanitizeCompetitorRecord(competitor, existingOrder, now);
+  record.updatedAt = now;
 
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
+  db.prepare(`
+    INSERT INTO competitors (
+      id, app_id, name, country, sort_order, data_json, created_at, updated_at
+    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    ON CONFLICT(id) DO UPDATE SET
+      app_id = excluded.app_id,
+      name = excluded.name,
+      country = excluded.country,
+      sort_order = excluded.sort_order,
+      data_json = excluded.data_json,
+      updated_at = excluded.updated_at
+  `).bind(
+    record.id,
+    record.appId || null,
+    record.name || "Untitled competitor",
+    record.country || "US",
+    Number.isFinite(record.order) ? record.order : 0,
+    JSON.stringify(record),
+    record.createdAt || now,
+    record.updatedAt
+  ).run();
 
-    CREATE TABLE IF NOT EXISTS competitors (
-      id TEXT PRIMARY KEY,
-      app_id TEXT,
-      name TEXT NOT NULL,
-      country TEXT NOT NULL DEFAULT 'US',
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      data_json TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
+  try {
+    await indexCompetitorContent(record, bindings);
+  } catch {
+    // Library indexing must never fail a competitor save.
+  }
 
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_competitors_app_id
-      ON competitors(app_id)
-      WHERE app_id IS NOT NULL AND app_id != '';
-
-    CREATE INDEX IF NOT EXISTS idx_competitors_country
-      ON competitors(country);
-  `);
-  setSetting(db, "schema_version", String(DB_VERSION));
-
-  globalThis.__koalaCompetitorDb = db;
-  return db;
+  return record;
 }
 
-function seedCompetitorsIfNeeded(db) {
-  const count = db.prepare("SELECT COUNT(*) AS count FROM competitors").get().count;
-  const seededAt = getSetting(db, SEEDED_KEY);
+async function seedCompetitorsIfNeeded(db) {
+  const count = Number((await db.prepare("SELECT COUNT(*) AS count FROM competitors").first())?.count || 0);
+  const seededAt = await getSetting(db, SEEDED_KEY);
   if (count > 0 || seededAt) return;
 
   const now = new Date().toISOString();
   const insert = db.prepare(`
     INSERT INTO competitors (
       id, app_id, name, country, sort_order, data_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
   `);
 
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    seedCompetitorInputs.forEach((competitor, index) => {
+  const statements = seedCompetitorInputs.map((competitor, index) => {
       const record = sanitizeCompetitorRecord(competitor, index, now);
-      insert.run(
+      return insert.bind(
         record.id,
         record.appId || null,
         record.name,
@@ -142,12 +145,8 @@ function seedCompetitorsIfNeeded(db) {
         record.updatedAt
       );
     });
-    setSetting(db, SEEDED_KEY, now);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  statements.push(settingStatement(db, SEEDED_KEY, now));
+  await db.batch(statements);
 }
 
 function sanitizeCompetitorRecord(competitor = {}, index = 0, now = new Date().toISOString()) {
@@ -251,14 +250,14 @@ function normalizeCountry(value) {
   );
 }
 
-function getSetting(db, key) {
-  return db.prepare("SELECT value FROM settings WHERE key = ?").get(key)?.value || "";
+async function getSetting(db, key) {
+  return (await db.prepare("SELECT value FROM settings WHERE key = ?1").bind(key).first())?.value || "";
 }
 
-function setSetting(db, key, value) {
-  db.prepare(`
+function settingStatement(db, key, value) {
+  return db.prepare(`
     INSERT INTO settings (key, value)
-    VALUES (?, ?)
+    VALUES (?1, ?2)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run(key, value);
+  `).bind(key, value);
 }
