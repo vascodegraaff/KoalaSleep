@@ -1,6 +1,13 @@
 # macOS
 .DS_Store
 
+# Local agent artifacts
+.codex/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # Xcode user state
 *.xcuserstate
 xcuserdata/
@@ -31,11 +38,6 @@ node_modules/
 .env
 .env.*
 !.env.example
-.codex/
 
 # figma-app-flow: transient capture artifacts (keep screens/ + figma.json)
 design/figma-export/.result.xcresult/
-
-# Python caches
-__pycache__/
-*.py[cod]
