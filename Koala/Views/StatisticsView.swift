@@ -2,8 +2,8 @@ import AVFoundation
 import SwiftUI
 
 /// Single-night statistics screen. Pick any night from the week strip (which
-/// expands into a full month calendar) and the whole page — score, sleep-pattern
-/// curve, key stats, stage breakdown, and insight — describes that one night.
+/// expands into a full month calendar) and the whole page — score, sleep stages,
+/// key stats, sound events, and insight — describes that one night.
 /// All values come from real `KoalaStore` data.
 struct StatisticsView: View {
     @EnvironmentObject private var store: KoalaStore
@@ -23,7 +23,7 @@ struct StatisticsView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            KoalaTheme.night.ignoresSafeArea()
+            KoalaTheme.appCanvas.ignoresSafeArea()
 
             VStack(spacing: 18) {
                 // Pinned: the header and date selector stay fixed at the top — only the
@@ -112,16 +112,17 @@ struct StatisticsView: View {
                 HStack(spacing: 8) {
                     Text(isCalendarExpanded ? monthYearLabel(visibleMonth) : dayControlLabel(selectedDay))
                         .font(.system(size: 30, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(KoalaTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 16, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .foregroundStyle(KoalaTheme.inkSub)
                         .rotationEffect(.degrees(isCalendarExpanded ? 180 : 0))
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("stats.date-selector")
 
             Spacer()
 
@@ -138,9 +139,9 @@ struct StatisticsView: View {
         Button(action: action) {
             Image(systemName: system)
                 .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(KoalaTheme.ink)
                 .frame(width: 36, height: 36)
-                .background(Color.white.opacity(0.12), in: Circle())
+                .background(Color.white.opacity(0.72), in: Circle())
         }
         .buttonStyle(.plain)
     }
@@ -180,12 +181,16 @@ struct StatisticsView: View {
             VStack(spacing: 8) {
                 Text(weekdayLetter(day))
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.secondaryText)
+                    .foregroundStyle(KoalaTheme.inkSub)
 
                 VStack(spacing: 5) {
                     Text("\(cal.component(.day, from: day))")
                         .font(.system(size: 17, weight: .heavy, design: .rounded))
-                        .foregroundStyle(isSelected ? KoalaTheme.ink : (isFuture ? .white.opacity(0.3) : .white))
+                        .foregroundStyle(
+                            isSelected
+                                ? KoalaTheme.ink
+                                : (isFuture ? KoalaTheme.ink.opacity(0.28) : KoalaTheme.ink)
+                        )
                     Circle()
                         .fill(dot ?? .clear)
                         .frame(width: 5, height: 5)
@@ -198,7 +203,7 @@ struct StatisticsView: View {
                             .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                     } else if isToday {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(.white.opacity(0.28), lineWidth: 1)
+                            .stroke(KoalaTheme.ink.opacity(0.18), lineWidth: 1)
                     }
                 }
             }
@@ -305,10 +310,9 @@ struct StatisticsView: View {
         if let night = night(on: day) {
             VStack(spacing: 18) {
                 heroCard(night)
-                sleepPatternCard(night)
+                stagesCard(night)
                 statGrid(night)
                 sleepSoundsCard(night)
-                stagesCard(night)
                 insightCard(night)
                 deleteNightButton(night)
             }
@@ -353,30 +357,6 @@ struct StatisticsView: View {
                     .padding(.bottom, 4)
             }
             .frame(maxWidth: .infinity)
-        }
-    }
-
-    // MARK: - Sleep pattern (depth curve)
-
-    @ViewBuilder
-    private func sleepPatternCard(_ night: SleepNight) -> some View {
-        if night.phaseSegments.count > 1 {
-            HomeCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    cardTitle("Sleep pattern")
-                    SleepDepthCurve(night: night)
-                        .frame(height: 150)
-                        .padding(.top, 18)
-                    HStack {
-                        Text(timeLabel(night.bedtime))
-                        Spacer()
-                        Text(timeLabel(night.wakeTime))
-                    }
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .padding(.top, 14)
-                }
-            }
         }
     }
 
@@ -687,33 +667,47 @@ struct StatisticsView: View {
     private func stagesCard(_ night: SleepNight) -> some View {
         let summary = night.phaseSummary
         if summary.total > 0 {
-            HomeCard {
+            HomeCard(padding: 20) {
                 VStack(alignment: .leading, spacing: 0) {
-                    cardTitle("Sleep stages")
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("Sleep stages")
+                            .font(.system(size: 19, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KoalaTheme.ink)
+                        Spacer(minLength: 8)
+                        Text("\(timeAsleep(night).koalaDurationLabel) asleep")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(KoalaTheme.inkSub)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
 
-                    StageBar(summary: summary, order: stageOrder)
-                        .frame(height: 12)
-                        .padding(.top, 16)
+                    SleepStageTimeline(night: night, order: stageOrder)
+                        .frame(height: 174)
+                        .padding(.top, 18)
 
-                    VStack(spacing: 0) {
-                        ForEach(Array(stageOrder.enumerated()), id: \.element) { index, phase in
-                            HStack(spacing: 11) {
-                                Circle().fill(stageColor(phase)).frame(width: 11, height: 11)
-                                Text(stageName(phase))
-                                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(KoalaTheme.inkSub)
-                                Spacer()
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(stageOrder, id: \.self) { phase in
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 6) {
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .fill(stageColor(phase))
+                                        .frame(width: 10, height: 10)
+                                    Text(stageName(phase))
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .foregroundStyle(KoalaTheme.inkSub)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                }
                                 Text(summary.duration(for: phase).koalaDurationLabel)
                                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                                     .foregroundStyle(KoalaTheme.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
                             }
-                            .padding(.vertical, 13)
-                            if index < stageOrder.count - 1 {
-                                Divider().overlay(KoalaTheme.cardTrack)
-                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 16)
                 }
             }
         }
@@ -787,15 +781,15 @@ struct StatisticsView: View {
             .foregroundStyle(KoalaTheme.inkMuted)
     }
 
-    // MARK: - Stage helpers (mockup order/naming: Awake · Light · Dream · Deep)
+    // MARK: - Stage helpers (top-to-bottom chart order)
 
-    private let stageOrder: [SleepPhaseKind] = [.awake, .core, .rem, .deep]
+    private let stageOrder: [SleepPhaseKind] = [.awake, .rem, .core, .deep]
 
     private func stageName(_ phase: SleepPhaseKind) -> String {
         switch phase {
         case .awake: "Awake"
         case .core: "Light"
-        case .rem: "Dream"
+        case .rem: "REM"
         case .deep: "Deep"
         }
     }
@@ -942,126 +936,17 @@ extension Calendar {
     }
 }
 
-// MARK: - Sleep depth curve
+// MARK: - Sleep-stage timeline
 
-/// A single smooth "depth" curve for one night: the line rides high when the
-/// sleeper is near waking and dips toward Deep, built from the night's phase
-/// segments. The precise per-stage durations live in the Sleep stages card below,
-/// so this stays a calm shape rather than a dense hypnogram.
-private struct SleepDepthCurve: View {
+/// A true nightly hypnogram: horizontal blocks show time spent in a stage and
+/// vertical bridges make each transition easy to follow at a glance.
+private struct SleepStageTimeline: View {
     let night: SleepNight
-
-    /// 0 = shallowest (Awake) … 3 = deepest (Deep), matching the app's lane order.
-    private func depth(_ phase: SleepPhaseKind) -> Double {
-        switch phase {
-        case .awake: 0
-        case .rem: 1
-        case .core: 2
-        case .deep: 3
-        }
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let segments = night.phaseSegments.sorted { $0.startDate < $1.startDate }
-            let start = night.bedtime
-            let total = max(night.wakeTime.timeIntervalSince(start), 1)
-
-            let points = curvePoints(segments: segments, width: w, height: h, start: start, total: total)
-            let line = smoothPath(points)
-
-            ZStack {
-                // soft fill under the curve
-                fillPath(from: line, points: points, height: h)
-                    .fill(LinearGradient(
-                        colors: [KoalaTheme.teal.opacity(0.22), KoalaTheme.teal.opacity(0.02)],
-                        startPoint: .top, endPoint: .bottom
-                    ))
-
-                // the curve itself
-                line.stroke(
-                    LinearGradient(
-                        colors: [KoalaTheme.lavender, KoalaTheme.teal],
-                        startPoint: .leading, endPoint: .trailing
-                    ),
-                    style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
-                )
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sleep pattern from \(night.bedtime.formatted(date: .omitted, time: .shortened)) to \(night.wakeTime.formatted(date: .omitted, time: .shortened))")
-    }
-
-    /// Sample the night's depth on an even time grid, then moving-average smooth it so
-    /// short Awake/Dream blips become gentle rises rather than tall spikes — a calm wave,
-    /// not a noisy hypnogram. The exact stage durations live in the Sleep stages card.
-    private func curvePoints(segments: [SleepPhaseSegment], width: CGFloat, height: CGFloat, start: Date, total: TimeInterval) -> [CGPoint] {
-        func y(_ level: Double) -> CGFloat { 10 + (height - 20) * CGFloat(level / 3) }
-        guard !segments.isEmpty else {
-            return [CGPoint(x: 0, y: height / 2), CGPoint(x: width, y: height / 2)]
-        }
-
-        let sampleCount = 90
-        func depthAt(_ t: TimeInterval) -> Double {
-            let time = start.addingTimeInterval(t)
-            for segment in segments where time >= segment.startDate && time < segment.endDate {
-                return depth(segment.phase)
-            }
-            return depth(time < segments[0].startDate ? segments[0].phase : (segments.last?.phase ?? .core))
-        }
-
-        let raw: [Double] = (0..<sampleCount).map { i in
-            depthAt(total * Double(i) / Double(sampleCount - 1))
-        }
-
-        let window = 7
-        let smoothed: [Double] = (0..<sampleCount).map { i in
-            let lo = max(0, i - window), hi = min(sampleCount - 1, i + window)
-            return raw[lo...hi].reduce(0, +) / Double(hi - lo + 1)
-        }
-
-        return (0..<sampleCount).map { i in
-            CGPoint(x: width * CGFloat(i) / CGFloat(sampleCount - 1), y: y(smoothed[i]))
-        }
-    }
-
-    /// Catmull-Rom → cubic Bézier so the line glides through every point.
-    private func smoothPath(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard points.count > 1 else { return path }
-        path.move(to: points[0])
-        for i in 0..<(points.count - 1) {
-            let p0 = i == 0 ? points[0] : points[i - 1]
-            let p1 = points[i]
-            let p2 = points[i + 1]
-            let p3 = (i + 2 < points.count) ? points[i + 2] : p2
-            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
-            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
-            path.addCurve(to: p2, control1: c1, control2: c2)
-        }
-        return path
-    }
-
-    private func fillPath(from line: Path, points: [CGPoint], height: CGFloat) -> Path {
-        var path = line
-        if let lastX = points.last?.x, let firstX = points.first?.x {
-            path.addLine(to: CGPoint(x: lastX, y: height))
-            path.addLine(to: CGPoint(x: firstX, y: height))
-            path.closeSubpath()
-        }
-        return path
-    }
-}
-
-// MARK: - Stage proportion bar
-
-/// A single rounded bar split into stage-colored segments by their share of the
-/// night — a compact legend/visual companion to the stage duration rows.
-private struct StageBar: View {
-    let summary: SleepPhaseSummary
     let order: [SleepPhaseKind]
+
+    private let labelWidth: CGFloat = 46
+    private let laneSpacing: CGFloat = 32
+    private let segmentHeight: CGFloat = 25
 
     private func color(_ phase: SleepPhaseKind) -> Color {
         switch phase {
@@ -1073,18 +958,143 @@ private struct StageBar: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let total = max(summary.total, 1)
-            let visible = order.filter { summary.duration(for: $0) > 0 }
-            HStack(spacing: 2) {
-                ForEach(visible, id: \.self) { phase in
-                    color(phase)
-                        .frame(width: max(6, geo.size.width * CGFloat(summary.duration(for: phase) / total)))
+        HStack(alignment: .top, spacing: 8) {
+            VStack(spacing: 0) {
+                ForEach(order, id: \.self) { phase in
+                    Text(label(phase))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                        .frame(width: labelWidth, height: laneSpacing, alignment: .leading)
                 }
             }
-            .frame(width: geo.size.width, alignment: .leading)
-            .clipShape(Capsule())
+
+            VStack(spacing: 8) {
+                GeometryReader { _ in
+                    Canvas { context, size in
+                        drawGrid(in: &context, size: size)
+                        drawSegments(in: &context, size: size)
+                    }
+                }
+                .frame(height: laneSpacing * CGFloat(order.count))
+
+                GeometryReader { geometry in
+                    ForEach(Array(timeTicks.enumerated()), id: \.offset) { _, tick in
+                        Text(tick.formatted(date: .omitted, time: .shortened))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(KoalaTheme.inkSub)
+                            .fixedSize()
+                            .position(
+                                x: tickX(tick, width: geometry.size.width),
+                                y: geometry.size.height / 2
+                            )
+                    }
+                }
+                .frame(height: 20)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private func drawGrid(in context: inout GraphicsContext, size: CGSize) {
+        for index in order.indices {
+            let y = laneSpacing * (CGFloat(index) + 0.5)
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: y))
+            path.addLine(to: CGPoint(x: size.width, y: y))
+            context.stroke(path, with: .color(KoalaTheme.cardTrack), lineWidth: 1)
+        }
+    }
+
+    private func drawSegments(in context: inout GraphicsContext, size: CGSize) {
+        let segments = visibleSegments
+        guard !segments.isEmpty else { return }
+
+        for (current, next) in zip(segments, segments.dropFirst()) {
+            let x = xPosition(for: min(current.endDate, next.startDate), width: size.width)
+            let startY = laneCenter(current.phase)
+            let endY = laneCenter(next.phase)
+            let bridge = CGRect(
+                x: x - 1.5,
+                y: min(startY, endY),
+                width: 3,
+                height: abs(endY - startY)
+            )
+            context.fill(
+                Path(roundedRect: bridge, cornerRadius: 1.5),
+                with: .color(color(next.phase).opacity(0.34))
+            )
+        }
+
+        for segment in segments {
+            let startX = xPosition(for: max(segment.startDate, night.bedtime), width: size.width)
+            let endX = xPosition(for: min(segment.endDate, night.wakeTime), width: size.width)
+            let width = max(3, endX - startX)
+            let rect = CGRect(
+                x: min(startX, max(0, size.width - width)),
+                y: laneCenter(segment.phase) - segmentHeight / 2,
+                width: min(width, size.width),
+                height: segmentHeight
+            )
+            context.fill(
+                Path(roundedRect: rect, cornerRadius: 6),
+                with: .color(color(segment.phase))
+            )
+        }
+    }
+
+    private var visibleSegments: [SleepPhaseSegment] {
+        night.phaseSegments
+            .filter { $0.endDate > night.bedtime && $0.startDate < night.wakeTime }
+            .sorted { $0.startDate < $1.startDate }
+    }
+
+    private var timeTicks: [Date] {
+        let duration = max(night.duration, 1)
+        let calendar = Calendar.current
+        return (1...3).compactMap { index in
+            let raw = night.bedtime.addingTimeInterval(duration * Double(index) / 3)
+            let startOfHour = calendar.dateInterval(of: .hour, for: raw)?.start ?? raw
+            let minutes = calendar.component(.minute, from: raw)
+            let rounded = minutes >= 30
+                ? calendar.date(byAdding: .hour, value: 1, to: startOfHour) ?? startOfHour
+                : startOfHour
+            return rounded > night.bedtime && rounded <= night.wakeTime ? rounded : nil
+        }
+        .reduce(into: [Date]()) { ticks, date in
+            if ticks.last != date { ticks.append(date) }
+        }
+    }
+
+    private func xPosition(for date: Date, width: CGFloat) -> CGFloat {
+        let progress = date.timeIntervalSince(night.bedtime) / max(night.duration, 1)
+        return width * CGFloat(min(1, max(0, progress)))
+    }
+
+    private func tickX(_ date: Date, width: CGFloat) -> CGFloat {
+        // Keep the final label inside the plot while preserving its actual time position.
+        min(width - 18, max(18, xPosition(for: date, width: width)))
+    }
+
+    private func laneCenter(_ phase: SleepPhaseKind) -> CGFloat {
+        let index = order.firstIndex(of: phase) ?? 0
+        return laneSpacing * (CGFloat(index) + 0.5)
+    }
+
+    private func label(_ phase: SleepPhaseKind) -> String {
+        switch phase {
+        case .awake: "Awake"
+        case .rem: "REM"
+        case .core: "Light"
+        case .deep: "Deep"
+        }
+    }
+
+    private var accessibilitySummary: String {
+        let summary = night.phaseSummary
+        return order
+            .map { "\(label($0)) \(summary.duration(for: $0).koalaDurationLabel)" }
+            .joined(separator: ", ")
     }
 }
 

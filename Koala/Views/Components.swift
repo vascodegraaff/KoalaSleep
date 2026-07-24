@@ -4,14 +4,43 @@ import UIKit
 /// Lightweight haptic helpers used for key tactile moments (start sleep, end-session swipe).
 @MainActor
 enum Haptics {
+    private static let lightImpact = UIImpactFeedbackGenerator(style: .light)
+    private static let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
+    private static let heavyImpact = UIImpactFeedbackGenerator(style: .heavy)
+    private static let softImpact = UIImpactFeedbackGenerator(style: .soft)
+    private static let rigidImpact = UIImpactFeedbackGenerator(style: .rigid)
+
+    static func prepare(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
+        generator(for: style).prepare()
+    }
+
     static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
-        let generator = UIImpactFeedbackGenerator(style: style)
+        let generator = generator(for: style)
+        generator.impactOccurred(intensity: 1)
         generator.prepare()
-        generator.impactOccurred()
     }
 
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    private static func generator(
+        for style: UIImpactFeedbackGenerator.FeedbackStyle
+    ) -> UIImpactFeedbackGenerator {
+        switch style {
+        case .light:
+            lightImpact
+        case .medium:
+            mediumImpact
+        case .heavy:
+            heavyImpact
+        case .soft:
+            softImpact
+        case .rigid:
+            rigidImpact
+        @unknown default:
+            mediumImpact
+        }
     }
 }
 
@@ -39,6 +68,59 @@ private func makeKoalaGlass(tint: Color?, interactive: Bool) -> Glass {
     if let tint { glass = glass.tint(tint) }
     if interactive { glass = glass.interactive() }
     return glass
+}
+
+/// Keeps a complete onboarding page inside the available vertical space without
+/// introducing a vertical scroll gesture. Content lays out at the device width
+/// first and is uniformly reduced only when its natural height is too tall.
+struct OnboardingVerticalFit<Content: View>: View {
+    private let content: Content
+
+    @State private var naturalHeight: CGFloat = 0
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let availableHeight = max(proxy.size.height, 1)
+            let fittedScale = naturalHeight > 0
+                ? min(1, availableHeight / naturalHeight)
+                : 1
+
+            content
+                .frame(width: proxy.size.width)
+                .fixedSize(horizontal: false, vertical: true)
+                .background {
+                    GeometryReader { contentProxy in
+                        Color.clear.preference(
+                            key: OnboardingNaturalHeightPreferenceKey.self,
+                            value: contentProxy.size.height
+                        )
+                    }
+                }
+                .scaleEffect(fittedScale, anchor: .top)
+                .frame(
+                    width: proxy.size.width,
+                    height: proxy.size.height,
+                    alignment: .top
+                )
+                .clipped()
+        }
+        .onPreferenceChange(OnboardingNaturalHeightPreferenceKey.self) { height in
+            guard height.isFinite, height > 0 else { return }
+            naturalHeight = height
+        }
+    }
+}
+
+private struct OnboardingNaturalHeightPreferenceKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }
 
 /// Frosted "light blur" placeholder shown on the Home and Stats screens before any
@@ -78,6 +160,8 @@ struct NotEnoughDataView: View {
 /// White rounded card used across the redesigned Home and Statistics screens.
 struct HomeCard<Content: View>: View {
     var padding: CGFloat = 24
+    var cornerRadius: CGFloat = 32
+    var showsShadow = true
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -85,8 +169,12 @@ struct HomeCard<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(KoalaTheme.cardSurface)
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .shadow(color: Color.black.opacity(0.18), radius: 18, y: 10)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .shadow(
+                color: showsShadow ? Color.black.opacity(0.18) : .clear,
+                radius: showsShadow ? 18 : 0,
+                y: showsShadow ? 10 : 0
+            )
     }
 }
 

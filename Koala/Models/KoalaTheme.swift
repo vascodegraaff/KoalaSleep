@@ -38,14 +38,18 @@ enum KoalaTheme {
     static let inkSub = Color(hex: 0x6b7080)         // card secondary text
     static let cardTrack = Color(hex: 0xeef0f4)      // bar/ring track
 
+    /// Pale lavender-gray canvas shared by the app's light surfaces.
+    static let appCanvas = Color(hex: 0xcfccdd)
+    static let gamifiedCanvas = appCanvas
+
     static let iris = Color(hex: 0x7c6cf0)           // CTA + time-asleep ring
     static let goodGreen = Color(hex: 0x2bb673)      // score ring + positive delta
     static let heart = Color(hex: 0xff5a6e)
 
-    static let deepBar = Color(hex: 0x4f5bd5)
-    static let remBar = Color(hex: 0x8b5cf6)
-    static let lightBar = Color(hex: 0x5ec5e8)
-    static let awakeBar = Color(hex: 0xef6ea3)        // sleep-stage timeline "Awake" lane
+    static let deepBar = Color(hex: 0x3f2fe2)
+    static let remBar = Color(hex: 0x7d91f4)
+    static let lightBar = Color(hex: 0x5870eb)
+    static let awakeBar = Color(hex: 0xeb9137)        // sleep-stage timeline "Awake" lane
 
     /// Green backdrop shared by the Challenges board (matches the in-app challenge palette).
     static let challengeGreenGradient = LinearGradient(

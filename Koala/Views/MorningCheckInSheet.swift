@@ -1,0 +1,148 @@
+import SwiftUI
+
+struct WakeCompletionPrompt: Identifiable {
+    var id: WakeRunID { run.id }
+
+    let run: WakeRun
+    let missionAwardedXP: Int
+    let checkInAvailableXP: Int
+    let shouldOpenSleepSummary: Bool
+}
+
+struct MorningCheckInSheet: View {
+    let prompt: WakeCompletionPrompt
+    let onCheckIn: (Int) -> Void
+    let onSkip: () -> Void
+
+    @State private var selectedEnergy: Int?
+
+    private let canvas = Color(hex: 0xF6F6F8)
+    private let optionSurface = Color.white
+    private let disabledFill = Color(hex: 0xE4E4E9)
+    private let disabledText = Color(hex: 0x9898A2)
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 26) {
+                Spacer(minLength: 12)
+
+                ZStack {
+                    Circle()
+                        .fill(KoalaTheme.goodGreen.opacity(0.16))
+                        .frame(width: 104, height: 104)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 58, weight: .bold))
+                        .foregroundStyle(KoalaTheme.goodGreen)
+                }
+
+                VStack(spacing: 8) {
+                    Text("Quest complete")
+                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.ink)
+                    Text("+\(prompt.missionAwardedXP) XP")
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(KoalaTheme.iris)
+                }
+
+                VStack(spacing: 14) {
+                    Text("How awake do you feel?")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(KoalaTheme.ink)
+
+                    HStack(spacing: 10) {
+                        ForEach(1...5, id: \.self) { value in
+                            Button {
+                                selectedEnergy = value
+                                Haptics.impact(.light)
+                            } label: {
+                                VStack(spacing: 7) {
+                                    Text(energyEmoji(value))
+                                        .font(.system(size: 28))
+                                    Text("\(value)")
+                                        .font(.caption.weight(.bold))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(
+                                    selectedEnergy == value
+                                        ? KoalaTheme.iris.opacity(0.12)
+                                        : optionSurface,
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(
+                                            selectedEnergy == value
+                                                ? KoalaTheme.iris
+                                                : Color.clear,
+                                            lineWidth: 2
+                                        )
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Energy \(value) out of 5")
+                            .accessibilityAddTraits(selectedEnergy == value ? .isSelected : [])
+                        }
+                    }
+                }
+
+                if prompt.shouldOpenSleepSummary {
+                    Label("Your optional sleep summary is next", systemImage: "moon.stars.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                }
+
+                Spacer()
+
+                VStack(spacing: 10) {
+                    Button {
+                        guard let selectedEnergy else { return }
+                        onCheckIn(selectedEnergy)
+                    } label: {
+                        Text(continueButtonTitle)
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(selectedEnergy == nil ? disabledText : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(
+                                selectedEnergy == nil ? disabledFill : KoalaTheme.iris,
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(selectedEnergy == nil)
+
+                    Button("Not now", action: onSkip)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 6)
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 18)
+            .background(canvas.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.large])
+        .interactiveDismissDisabled()
+        .preferredColorScheme(.light)
+    }
+
+    private func energyEmoji(_ value: Int) -> String {
+        switch value {
+        case 1: "😴"
+        case 2: "🥱"
+        case 3: "🙂"
+        case 4: "😊"
+        default: "⚡️"
+        }
+    }
+
+    private var continueButtonTitle: String {
+        guard selectedEnergy != nil else { return "Choose how you feel" }
+        return prompt.checkInAvailableXP > 0
+            ? "Continue · +\(prompt.checkInAvailableXP) XP"
+            : "Continue · daily XP cap reached"
+    }
+}

@@ -272,20 +272,24 @@ struct FlowLayout: Layout {
 }
 
 struct SleepModeView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
     @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @Binding var isPresented: Bool
+    let startsInMorningSummary: Bool
     /// Called when the user ends the session, passing the quality they rated in the
     /// morning summary so the saved night reflects real input.
-    let onEndSleep: (Int) -> Void
+    let onEndSleep: (Int, SleepSessionEndReason) -> SleepSessionCompletion
 
     @State private var showMorning = false
     @State private var endSnapshot: Date?
-    @State private var showingWakePicker = false
-    @State private var showingSoundPicker = false
+    @State private var presentedSoundPicker: SleepModeSoundPicker?
     @State private var didAutoWake = false
     @State private var morningQuality: Double = 70
+    @State private var morningEarnedXP = 0
+    @State private var morningFeeling: MorningFeeling?
+    @State private var morningOutcome: SleepSessionOutcome?
     /// Bedtime of the just-ended session, captured on Stop so the morning summary can
     /// keep rendering after the session has been saved and cleared from the store.
     @State private var endedSessionStart: Date?
@@ -299,11 +303,26 @@ struct SleepModeView: View {
     private let endThreshold: CGFloat = 96
     private let commitAnimation = Animation.easeInOut(duration: 0.34)
 
+    init(
+        isPresented: Binding<Bool>,
+        startsInMorningSummary: Bool = false,
+        onEndSleep: @escaping (Int, SleepSessionEndReason) -> SleepSessionCompletion
+    ) {
+        _isPresented = isPresented
+        self.startsInMorningSummary = startsInMorningSummary
+        self.onEndSleep = onEndSleep
+        _showMorning = State(initialValue: startsInMorningSummary)
+        _endSnapshot = State(initialValue: startsInMorningSummary ? Date() : nil)
+    }
+
     private enum AlarmPhase { case idle, ringing, snoozing }
 
-    /// Ticks once a second so Sleep Mode can fire the in-app alarm at wake time even
-    /// when the app is foregrounded (where a local notification alone is unreliable).
-    private let wakeTicker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private enum SleepModeSoundPicker: String, Identifiable {
+        case sleepAid
+        case alarmChime
+
+        var id: String { rawValue }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -342,8 +361,13 @@ struct SleepModeView: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
-        .sheet(isPresented: $showingSoundPicker) {
-            soundSelectionSheet
+        .sheet(item: $presentedSoundPicker) { picker in
+            switch picker {
+            case .sleepAid:
+                soundSelectionSheet
+            case .alarmChime:
+                alarmChimeSelectionSheet
+            }
         }
         .onChange(of: store.activeSession) { _, activeSession in
             // Dismiss when the session ends — unless we're showing the morning summary
@@ -354,26 +378,18 @@ struct SleepModeView: View {
                 isPresented = false
             }
         }
-        .onReceive(wakeTicker) { _ in
-            checkForWakeAlarm()
-            // While the alarm is ringing, pulse a haptic and auto-snooze if ignored too long.
-            if alarmPhase == .ringing {
-                ringPulse += 1
-                if store.alarmSettings.hapticsEnabled, ringPulse.isMultiple(of: 2) {
-                    Haptics.impact(.heavy)
-                }
-                if
-                    let ringStartedAt,
-                    let autoSnoozeDuration = store.alarmSettings.autoSnoozeDuration,
-                    Date().timeIntervalSince(ringStartedAt) >= autoSnoozeDuration
-                {
-                    snoozeAlarm()
-                }
-            }
-        }
         .onAppear {
-            checkForWakeAlarm()
-            if store.activeSession != nil && !sleepSoundPlayer.isPlaying {
+            if startsInMorningSummary {
+                endedSessionStart = endedSessionStart ?? store.activeSession?.startDate
+                endSnapshot = endSnapshot ?? Date()
+                morningQuality = Double(currentSleepQuality)
+                sleepSoundPlayer.stop()
+                if store.activeSession != nil {
+                    let completion = onEndSleep(Int(morningQuality), .expected)
+                    morningEarnedXP = completion.earnedXP
+                    morningOutcome = completion.outcome
+                }
+            } else if store.activeSession != nil && !sleepSoundPlayer.isPlaying {
                 sleepSoundPlayer.play(store.selectedSound, durationMinutes: Double(store.selectedSound.minutes))
             }
         }
@@ -427,8 +443,7 @@ struct SleepModeView: View {
         // after the session is cleared from the store.
         endedSessionStart = store.activeSession?.startDate
         sleepSoundPlayer.stop()
-        commitEnd(triggerHaptic: false)
-        onEndSleep(Int(morningQuality))
+        commitEnd(triggerHaptic: false, endReason: .expected)
     }
 
     /// Silence the alarm for `snoozeDuration`; it rings again when that elapses.
@@ -490,7 +505,7 @@ struct SleepModeView: View {
             VStack(spacing: 0) {
                 header
 
-                soundSelectorButton
+                sessionSoundControls
                     .padding(.top, 12)
 
                 koalaMoonScene
@@ -527,17 +542,7 @@ struct SleepModeView: View {
     }
 
     private var sleepSkyBackground: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color(hex: 0x0b0f2e), location: 0),
-                .init(color: Color(hex: 0x161b48), location: 0.40),
-                .init(color: Color(hex: 0x222a63), location: 0.72),
-                .init(color: Color(hex: 0x2a3170), location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+        SleepTrackingBackground(.active)
         .overlay {
             ZStack {
                 ForEach(Self.skyStars.indices, id: \.self) { i in
@@ -562,40 +567,78 @@ struct SleepModeView: View {
         .padding(.vertical, 10)
     }
 
+    private var sessionSoundControls: some View {
+        HStack(spacing: 10) {
+            soundSelectorButton
+            alarmChimeSelectorButton
+        }
+        .padding(.horizontal, 18)
+    }
+
     private var soundSelectorButton: some View {
         Button {
-            showingSoundPicker = true
+            presentedSoundPicker = .sleepAid
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: store.selectedSound.symbol)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(store.selectedSound.tint)
 
-                Text("Sleep Aid")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sleep aid")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xaab1da))
+                    Text(store.selectedSound.title)
+                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
 
-                Spacer(minLength: 10)
-
-                Text(store.selectedSound.title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xaab1da))
-                    .lineLimit(1)
-
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 12, weight: .heavy))
-                    .foregroundStyle(Color(hex: 0xaab1da))
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .koalaGlass(in: Capsule(), interactive: true)
+            .padding(.vertical, 11)
+            .koalaGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: true)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 18)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("Sleep aid")
         .accessibilityValue(store.selectedSound.title)
         .accessibilityHint("Opens sound selection.")
+        .accessibilityIdentifier("sleep-mode.sleep-aid")
+    }
+
+    private var alarmChimeSelectorButton: some View {
+        Button {
+            presentedSoundPicker = .alarmChime
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: store.alarmSettings.alarmSound.symbol)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(store.alarmSettings.alarmSound.tint)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Wake chime")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xaab1da))
+                    Text(store.alarmSettings.alarmSound.title)
+                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .koalaGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel("Wake chime")
+        .accessibilityValue(store.alarmSettings.alarmSound.title)
+        .accessibilityHint("Opens chime selection and preview.")
+        .accessibilityIdentifier("sleep-mode.wake-chime")
     }
 
     private var soundSelectionSheet: some View {
@@ -625,6 +668,45 @@ struct SleepModeView: View {
         .preferredColorScheme(.dark)
     }
 
+    private var alarmChimeSelectionSheet: some View {
+        ZStack {
+            KoalaTheme.nightDeep
+                .ignoresSafeArea()
+                .accessibilityIdentifier("sleep-mode.alarm-chime-sheet")
+
+            VStack(spacing: 16) {
+                HStack {
+                    Text("Alarm chime")
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+
+                    Spacer()
+
+                    Button("Done") {
+                        presentedSoundPicker = nil
+                    }
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(KoalaTheme.teal)
+                    .accessibilityIdentifier("sleep-mode.alarm-chime-done")
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 22)
+
+                ScrollView(showsIndicators: false) {
+                    AlarmChimePickerView(
+                        selection: alarmChimeBinding,
+                        showsIntroduction: false
+                    )
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 28)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+    }
+
     private var soundSelectionOptions: [Soundscape] {
         [KoalaSeedData.noSoundscape] + KoalaSeedData.soundscapes.filter { $0.id != KoalaSeedData.noSoundscapeID }
     }
@@ -640,7 +722,7 @@ struct SleepModeView: View {
                 sleepSoundPlayer.play(sound, durationMinutes: Double(sound.minutes))
             }
             Haptics.impact(.light)
-            showingSoundPicker = false
+            presentedSoundPicker = nil
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: sound.symbol)
@@ -700,62 +782,64 @@ struct SleepModeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Alarm display (tap to edit)
+    // MARK: - Alarm display
 
     private var alarmSection: some View {
         VStack(spacing: 14) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    showingWakePicker.toggle()
+            TimelineView(.periodic(from: Date(), by: 1)) { context in
+                VStack(spacing: 5) {
+                    Text(clockText(context.date))
+                        .font(.system(size: 64, weight: .regular, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.92))
+                        .minimumScaleFactor(0.75)
+                        .lineLimit(1)
+
+                    Text("Alarm \(alarmWindowText)")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xcdd6ff))
                 }
-            } label: {
-                TimelineView(.periodic(from: Date(), by: 1)) { context in
-                    VStack(spacing: 5) {
-                        Text(clockText(context.date))
-                            .font(.system(size: 64, weight: .regular, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.92))
-                            .minimumScaleFactor(0.75)
-                            .lineLimit(1)
-
-                        Text("Alarm \(alarmWindowText)")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xcdd6ff))
-
-                        Capsule()
-                            .fill(Color(hex: 0xcdd6ff).opacity(0.5))
-                            .frame(width: 150, height: 2)
-                            .padding(.top, 2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Current time \(clockText(context.date)). Alarm \(alarmWindowText).")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Wake alarm")
-            .accessibilityValue(alarmWindowText)
-            .accessibilityHint("Shows or hides the wake time picker.")
 
-            if showingWakePicker {
-                wakePickerPanel
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+            wakeTimeControl
         }
     }
 
-    private var wakePickerPanel: some View {
-        DatePicker("Wake time", selection: wakeBinding, displayedComponents: .hourAndMinute)
-            .datePickerStyle(.wheel)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-            .frame(height: 138)
-            .clipped()
-            .tint(KoalaTheme.iris)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
-            .koalaGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .accessibilityLabel("Wake time")
-            .accessibilityValue(store.alarmSettings.formattedWakeTime)
+    private var wakeTimeControl: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "alarm.fill")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(KoalaTheme.lavender)
+                .frame(width: 34, height: 34)
+                .background(KoalaTheme.lavender.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Wake time")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(.white)
+                Text("Tap the time to edit")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0xaab1da))
+            }
+
+            Spacer(minLength: 8)
+
+            DatePicker("Wake time", selection: wakeBinding, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+                .tint(KoalaTheme.iris)
+                .accessibilityLabel("Wake time")
+                .accessibilityValue(clockText(store.alarmSettings.wakeDate))
+                .accessibilityHint("Opens a compact time editor.")
+                .accessibilityIdentifier("sleep-mode.wake-time")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .koalaGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     // MARK: - Swipe-up end handle
@@ -805,23 +889,14 @@ struct SleepModeView: View {
         .accessibilityHint("Slide up to finish and see your morning summary.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { commitEnd() }
+        .accessibilityIdentifier("sleep-mode.end-session")
     }
 
     // MARK: - Alarm ringing / snoozing screen
 
     private var alarmScreen: some View {
         ZStack {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(hex: 0x0b1437), location: 0),
-                    .init(color: Color(hex: 0x1f3a6b), location: 0.45),
-                    .init(color: Color(hex: 0x3f6aa6), location: 0.80),
-                    .init(color: Color(hex: 0x6c9bcf), location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            SleepTrackingBackground(.alarm)
             .overlay {
                 ZStack {
                     ForEach(Self.skyStars.indices, id: \.self) { i in
@@ -947,153 +1022,53 @@ struct SleepModeView: View {
     // MARK: - Morning summary (Layer A, revealed behind)
 
     private func morningLayer(start: Date, height: CGFloat) -> some View {
-        let end = endSnapshot ?? Date()
-        let elapsed = max(0, end.timeIntervalSince(start))
-        // Derive the deep-sleep preview from the rating the user is setting, so the
-        // morning summary stays internally consistent and matches the saved night.
-        let score = Int(morningQuality)
-        let deepLabel = previewDeepLabel(start: start, end: end, quality: score)
+        let end = endSnapshot ?? store.lastNight?.wakeTime ?? Date()
+        let night = store.lastNight
+        let score = night?.quality ?? Int(morningQuality)
+        let summary = GoodMorningSummary(
+            mascotName: store.alarmSettings.mascotName,
+            reaction: morningReaction(for: score),
+            sleepScore: score,
+            sleepDuration: night?.duration ?? max(0, end.timeIntervalSince(start)),
+            bedtime: night?.bedtime ?? start,
+            wakeTime: night?.wakeTime ?? end,
+            earnedXP: morningEarnedXP,
+            sessionOutcome: morningOutcome
+        )
 
-        return ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0xff9e6d), Color(hex: 0xffc488), Color(hex: 0xffe1b4), Color(hex: 0xfff4e2)],
-                startPoint: .top, endPoint: .bottom
+        return GoodMorningSummaryView(
+            summary: summary,
+            morningFeeling: $morningFeeling,
+            primaryActionTitle: "See sleep insights"
+        ) {
+            alarmPlayer.stop()
+            isPresented = false
+        }
+    }
+
+    private func morningReaction(for score: Int) -> GoodMorningSummary.Reaction {
+        switch score {
+        case 85...:
+            GoodMorningSummary.Reaction(
+                title: "A strong night to build on.",
+                message: "\(store.alarmSettings.mascotName) is proud of the rhythm you’re creating."
             )
-            .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                Spacer()
-
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [Color.white.opacity(0.95), Color(hex: 0xffd682).opacity(0.25), .clear],
-                                center: .center, startRadius: 2, endRadius: 95
-                            )
-                        )
-                        .frame(width: 200, height: 200)
-                    Image("KoalaCharacterSitting")
-                        .resizable().scaledToFit()
-                        .frame(width: 168, height: 168)
-                }
-                .padding(.bottom, 6)
-
-                Text("Good morning!")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x4a3019))
-
-                (Text("\(store.alarmSettings.mascotName) tracked ")
-                    .foregroundStyle(Color(hex: 0x7a5836))
-                 + Text(elapsed.koalaDurationLabel)
-                    .foregroundStyle(Color(hex: 0x4a3019))
-                 + Text(" of sleep ")
-                    .foregroundStyle(Color(hex: 0x7a5836))
-                 + Text(Image(systemName: "moon.fill"))
-                    .foregroundStyle(Color(hex: 0x7a5836)))
-                    .font(.system(size: 17, weight: .heavy))
-                    .padding(.top, 8)
-
-                HStack(spacing: 14) {
-                    morningStat(value: "\(Int(morningQuality))", label: "Sleep score")
-                    morningStat(value: deepLabel, label: "Deep sleep")
-                }
-                .padding(.top, 24)
-                .padding(.horizontal, 30)
-
-                qualityRater
-                    .padding(.top, 18)
-                    .padding(.horizontal, 30)
-                    .onChange(of: morningQuality) { _, newValue in
-                        // If the session was already saved on Stop, keep the saved night's
-                        // rating in sync as the user adjusts the slider.
-                        if store.activeSession == nil {
-                            store.updateLatestNightQuality(Int(newValue))
-                        }
-                    }
-
-                Button {
-                    alarmPlayer.stop()
-                    // Save now only if it wasn't already saved on Stop (manual swipe-to-end).
-                    if store.activeSession != nil {
-                        onEndSleep(Int(morningQuality))
-                    }
-                    isPresented = false
-                } label: {
-                    Text("See full stats")
-                        .font(.system(size: 19, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(KoalaTheme.iris)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .shadow(color: KoalaTheme.iris.opacity(0.4), radius: 18, y: 10)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 30)
-                .padding(.top, 20)
-
-                // Resume is only meaningful while the session is still active (manual end);
-                // after Stop has saved the night, you're awake and there's nothing to resume.
-                if store.activeSession != nil {
-                    Button {
-                        alarmPlayer.stop()
-                        endSnapshot = nil
-                        withAnimation(commitAnimation) {
-                            showMorning = false
-                        }
-                    } label: {
-                        Text("Resume session")
-                            .font(.system(size: 16, weight: .heavy))
-                            .foregroundStyle(Color(hex: 0x8a6740))
-                            .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-            }
-            .padding(.horizontal, 30)
-            .padding(.bottom, 40)
+        case 70..<85:
+            GoodMorningSummary.Reaction(
+                title: "A steady night counts.",
+                message: "Small, repeatable choices are helping your sleep settle."
+            )
+        case 55..<70:
+            GoodMorningSummary.Reaction(
+                title: "Let’s make today gentle.",
+                message: "One uneven night does not undo your progress."
+            )
+        default:
+            GoodMorningSummary.Reaction(
+                title: "You still showed up.",
+                message: "Keep today simple and give yourself another calm start tonight."
+            )
         }
-    }
-
-    /// Lets the user rate how they actually slept before saving, so the persisted
-    /// night reflects real input rather than only Koala's estimate.
-    private var qualityRater: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("How did you sleep?")
-                .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(Color(hex: 0x7a5836))
-            HStack(spacing: 14) {
-                Slider(value: $morningQuality, in: 1...100, step: 1)
-                    .tint(KoalaTheme.iris)
-                Text("\(Int(morningQuality))")
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x4a3019))
-                    .monospacedDigit()
-                    .frame(width: 42, alignment: .trailing)
-            }
-        }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 18)
-        .background(Color.white.opacity(0.5))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func morningStat(value: String, label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.system(size: 28, weight: .heavy, design: .rounded))
-                .foregroundStyle(Color(hex: 0x4a3019))
-            Text(label)
-                .font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(Color(hex: 0x8a6740))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(Color.white.opacity(0.5))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var noActiveSessionContent: some View {
@@ -1122,10 +1097,21 @@ struct SleepModeView: View {
 
     // MARK: - Derived values & helpers
 
-    private func commitEnd(triggerHaptic: Bool = true) {
+    private func commitEnd(
+        triggerHaptic: Bool = true,
+        endReason: SleepSessionEndReason = .userEnded
+    ) {
         guard !showMorning else { return }
+        endedSessionStart = endedSessionStart ?? store.activeSession?.startDate
         endSnapshot = Date()
-        morningQuality = Double(currentSleepQuality) // seed the rating with Koala's estimate
+        let score = currentSleepQuality
+        morningQuality = Double(score)
+        sleepSoundPlayer.stop()
+        if store.activeSession != nil {
+            let completion = onEndSleep(score, endReason)
+            morningEarnedXP = completion.earnedXP
+            morningOutcome = completion.outcome
+        }
         if triggerHaptic {
             Haptics.impact(.rigid)
         }
@@ -1146,6 +1132,17 @@ struct SleepModeView: View {
         )
     }
 
+    private var alarmChimeBinding: Binding<String> {
+        Binding(
+            get: { store.alarmSettings.alarmSound.id },
+            set: { soundID in
+                var settings = store.alarmSettings
+                settings.soundName = AlarmSound.option(for: soundID).id
+                store.alarmSettings = settings
+            }
+        )
+    }
+
     private var alarmWindowText: String {
         guard store.alarmSettings.isEnabled else { return "off" }
         let end = nextWakeDate
@@ -1162,8 +1159,10 @@ struct SleepModeView: View {
     }
 
     private func clockText(_ date: Date) -> String {
-        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", components.hour ?? 0, components.minute ?? 0)
+        date.formatted(
+            Date.FormatStyle(date: .omitted, time: .shortened)
+                .locale(locale)
+        )
     }
 
     private var currentSleepQuality: Int {
@@ -1664,18 +1663,28 @@ private struct SleepModeViewPreview: View {
 
         let store = KoalaStore(defaults: defaults)
         store.selectSound(KoalaSeedData.noSoundscape)
-        store.setWakeTime(Date().addingTimeInterval(8 * 60 * 60))
+        let previewWakeTime = Calendar.current.date(
+            bySettingHour: 7,
+            minute: 15,
+            second: 0,
+            of: Date()
+        ) ?? Date()
+        store.setWakeTime(previewWakeTime)
         store.startSleep(at: Date().addingTimeInterval(-42 * 60))
         _store = StateObject(wrappedValue: store)
     }
 
     var body: some View {
-        SleepModeView(isPresented: $isPresented) { quality in
+        SleepModeView(isPresented: $isPresented) { quality, _ in
             store.finishSleep(
                 quality: quality,
                 disturbances: 1,
                 factors: [],
                 note: "Preview session."
+            )
+            return SleepSessionCompletion(
+                earnedXP: 10,
+                outcome: .windowEstimateOnly
             )
         }
         .environmentObject(store)

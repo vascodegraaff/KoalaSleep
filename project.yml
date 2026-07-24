@@ -2,7 +2,7 @@ name: KoalaSleep
 options:
   bundleIdPrefix: com.vascodegraaff
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
 settings:
   base:
     MARKETING_VERSION: 1.0
@@ -14,11 +14,20 @@ packages:
   RevenueCat:
     url: https://github.com/RevenueCat/purchases-ios-spm.git
     from: 5.0.0
+  Mixpanel:
+    url: https://github.com/mixpanel/mixpanel-swift.git
+    from: 6.3.0
+  Rive:
+    url: https://github.com/rive-app/rive-ios.git
+    exactVersion: 6.21.1
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 9.0.0
 targets:
   Koala:
     type: application
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "26.0"
     configFiles:
       Debug: Config/Koala.xcconfig
       Release: Config/Koala.xcconfig
@@ -27,18 +36,30 @@ targets:
         excludes:
           - "Info.plist"
           - "Koala.entitlements"
+      - path: project_koala.riv
+        buildPhase: resources
     dependencies:
       - package: RevenueCat
         product: RevenueCat
       - package: RevenueCat
         product: RevenueCatUI
+      - package: Mixpanel
+        product: Mixpanel
+      - package: Rive
+        product: RiveRuntime
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: GoogleSignIn
+        product: GoogleSignInSwift
     entitlements:
       path: Koala/Koala.entitlements
       # NOTE: com.apple.developer.usernotifications.time-sensitive was removed to allow
       # device builds with the default provisioning profile. Re-add it (and enable the
       # "Time Sensitive Notifications" capability on the App ID) to let the wake alarm
       # pierce Focus / Do Not Disturb. The in-app alarm sound works without it.
-      properties: {}
+      properties:
+        com.apple.developer.applesignin:
+          - Default
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vascodegraaff.koala.sleeptracker
@@ -50,12 +71,25 @@ targets:
         SUPPORTS_MACCATALYST: false
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: true
+  KoalaTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: KoalaTests
+    dependencies:
+      - target: Koala
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vascodegraaff.koala.sleeptracker.tests
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: true
   # Screenshot harness for the figma-app-flow skill. Builds only when you run the
   # test action; the app target and production builds are unaffected.
   KoalaUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "26.0"
     sources:
       - path: KoalaUITests
     dependencies:
@@ -71,6 +105,7 @@ schemes:
     build:
       targets:
         Koala: all
+        KoalaTests: [test]
         KoalaUITests: [test]
     run:
       config: Debug
@@ -79,4 +114,6 @@ schemes:
       config: Debug
       gatherCoverageData: false
       targets:
+        - name: KoalaTests
+          parallelizable: true
         - KoalaUITests

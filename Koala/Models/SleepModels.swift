@@ -1302,18 +1302,42 @@ enum SleepBlocker: String, CaseIterable, Codable, Identifiable {
     case lateCaffeine
     case inconsistentBedtime
     case noise
+    case noWindDownRoutine
+    // Kept for persisted profiles created by the earlier onboarding questionnaire.
     case wakingOften
 
     var id: String { rawValue }
 
+    static let onboardingCases: [SleepBlocker] = [
+        .inconsistentBedtime,
+        .phoneInBed,
+        .stress,
+        .lateCaffeine,
+        .noise,
+        .noWindDownRoutine
+    ]
+
     var label: String {
         switch self {
-        case .phoneInBed: "Phone in bed"
-        case .stress: "Stress or racing thoughts"
-        case .lateCaffeine: "Late caffeine"
-        case .inconsistentBedtime: "Inconsistent bedtime"
-        case .noise: "Noise or distractions"
+        case .phoneInBed: "I use my phone in bed"
+        case .stress: "Stress follows me to bed"
+        case .lateCaffeine: "I have caffeine late in the day"
+        case .inconsistentBedtime: "My bedtime changes night to night"
+        case .noise: "Noise makes it hard to settle"
+        case .noWindDownRoutine: "I don’t have a wind-down routine"
         case .wakingOften: "Waking up often"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .phoneInBed: "Scrolling or watching keeps me up."
+        case .stress: "My mind stays busy when I lie down."
+        case .lateCaffeine: "Coffee, tea, or energy drinks can run late."
+        case .inconsistentBedtime: "It often shifts by more than an hour."
+        case .noise: "Sounds or distractions interrupt my evening."
+        case .noWindDownRoutine: "I usually go straight from my day to bed."
+        case .wakingOften: "I wake during the night and struggle to settle."
         }
     }
 
@@ -1322,22 +1346,325 @@ enum SleepBlocker: String, CaseIterable, Codable, Identifiable {
         case .phoneInBed, .stress: "Screen-free wind-down"
         case .lateCaffeine: "No late caffeine"
         case .inconsistentBedtime, .wakingOften: "Same wake time"
-        case .noise: "Screen-free wind-down"
+        case .noise, .noWindDownRoutine: "Screen-free wind-down"
+        }
+    }
+
+    fileprivate var recommendationPriority: Int {
+        switch self {
+        case .noWindDownRoutine: 0
+        case .phoneInBed: 1
+        case .lateCaffeine: 2
+        case .inconsistentBedtime: 3
+        case .stress: 4
+        case .noise: 5
+        case .wakingOften: 6
+        }
+    }
+}
+
+enum OnboardingAttributionSource: String, CaseIterable, Codable, Identifiable {
+    case appStore = "app_store"
+    case tiktok
+    case instagram
+    case youtube
+    case friendOrReferral = "friend_or_referral"
+    case search
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .appStore: "App Store"
+        case .tiktok: "TikTok"
+        case .instagram: "Instagram"
+        case .youtube: "YouTube"
+        case .friendOrReferral: "A friend or referral"
+        case .search: "Search"
+        case .other: "Other"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .appStore: "app.badge.fill"
+        case .tiktok: "play.rectangle.fill"
+        case .instagram: "camera.fill"
+        case .youtube: "play.rectangle.fill"
+        case .friendOrReferral: "person.2.fill"
+        case .search: "magnifyingglass"
+        case .other: "ellipsis.circle.fill"
+        }
+    }
+}
+
+enum MorningPersonIdentity: String, CaseIterable, Codable, Identifiable {
+    case yes
+    case notYet = "not_yet"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .yes: "Yes"
+        case .notYet: "Not yet"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .yes: "Mornings usually feel natural to me."
+        case .notYet: "I want mornings to feel easier."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .yes: "sun.max.fill"
+        case .notYet: "sunrise.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .yes: KoalaTheme.amber
+        case .notYet: KoalaTheme.iris
+        }
+    }
+}
+
+enum OnboardingAgeRange: String, CaseIterable, Codable, Identifiable {
+    case under18 = "under_18"
+    case age18To24 = "18_24"
+    case age25To34 = "25_34"
+    case age35To44 = "35_44"
+    case age45To54 = "45_54"
+    case age55Plus = "55_plus"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .under18: "17 or younger"
+        case .age18To24: "18–24"
+        case .age25To34: "25–34"
+        case .age35To44: "35–44"
+        case .age45To54: "45–54"
+        case .age55Plus: "55+"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .under18: "figure.child"
+        case .age18To24: "figure.walk"
+        case .age25To34: "figure.run"
+        case .age35To44: "figure.strengthtraining.traditional"
+        case .age45To54: "figure.cooldown"
+        case .age55Plus: "figure.mind.and.body"
+        }
+    }
+}
+
+enum AlarmFirstThought: String, CaseIterable, Codable, Identifiable {
+    case ready
+    case fiveMoreMinutes = "five_more_minutes"
+    case anotherAlarm = "another_alarm"
+    case whyDidIDoThis = "why_did_i_do_this"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .ready: "I’m up"
+        case .fiveMoreMinutes: "Just five more minutes"
+        case .anotherAlarm: "I’ll set another alarm"
+        case .whyDidIDoThis: "Why did I do this?"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .ready: "bolt.fill"
+        case .fiveMoreMinutes: "zzz"
+        case .anotherAlarm: "alarm.waves.left.and.right.fill"
+        case .whyDidIDoThis: "cloud.rain.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .ready: KoalaTheme.teal
+        case .fiveMoreMinutes: KoalaTheme.lavender
+        case .anotherAlarm: KoalaTheme.coral
+        case .whyDidIDoThis: KoalaTheme.sky
+        }
+    }
+}
+
+enum MorningWakeFeeling: String, CaseIterable, Codable, Identifiable {
+    case ready
+    case groggy
+    case anxiousOrStressed = "anxious_or_stressed"
+    case neutral
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .ready: "Ready to go"
+        case .groggy: "Groggy"
+        case .anxiousOrStressed: "Anxious or stressed"
+        case .neutral: "Neutral"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .ready: "sun.max.fill"
+        case .groggy: "cloud.fog.fill"
+        case .anxiousOrStressed: "brain.head.profile"
+        case .neutral: "minus.circle.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .ready: KoalaTheme.amber
+        case .groggy: KoalaTheme.lavender
+        case .anxiousOrStressed: KoalaTheme.coral
+        case .neutral: KoalaTheme.sky
+        }
+    }
+}
+
+enum MorningWakeLatency: String, CaseIterable, Codable, Identifiable {
+    case instantly
+    case tenToFifteenMinutes = "10_15_minutes"
+    case thirtyMinutesOrMore = "30_plus_minutes"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .instantly: "Instantly"
+        case .tenToFifteenMinutes: "10–15 minutes"
+        case .thirtyMinutesOrMore: "30 minutes or more"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .instantly: "I’m alert as soon as I’m out of bed."
+        case .tenToFifteenMinutes: "I need a short transition."
+        case .thirtyMinutesOrMore: "The groggy feeling tends to linger."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .instantly: "bolt.fill"
+        case .tenToFifteenMinutes: "timer"
+        case .thirtyMinutesOrMore: "hourglass"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .instantly: KoalaTheme.teal
+        case .tenToFifteenMinutes: KoalaTheme.amber
+        case .thirtyMinutesOrMore: KoalaTheme.iris
         }
     }
 }
 
 struct SleepProfile: Codable, Equatable {
+    var morningPersonIdentity: MorningPersonIdentity?
+    var ageRange: OnboardingAgeRange?
+    var alarmFirstThought: AlarmFirstThought?
+    var wakeFeeling: MorningWakeFeeling?
+    var wakeLatency: MorningWakeLatency?
     var primaryGoal: SleepHelpGoal?
     var blockers: [SleepBlocker] = []
+    /// Stored on-device only. Analytics receives the source category, never this detail.
+    var attributionSource: OnboardingAttributionSource?
+    var attributionOtherDetail: String?
+
+    init(
+        morningPersonIdentity: MorningPersonIdentity? = nil,
+        ageRange: OnboardingAgeRange? = nil,
+        alarmFirstThought: AlarmFirstThought? = nil,
+        wakeFeeling: MorningWakeFeeling? = nil,
+        wakeLatency: MorningWakeLatency? = nil,
+        primaryGoal: SleepHelpGoal? = nil,
+        blockers: [SleepBlocker] = [],
+        attributionSource: OnboardingAttributionSource? = nil,
+        attributionOtherDetail: String? = nil
+    ) {
+        self.morningPersonIdentity = morningPersonIdentity
+        self.ageRange = ageRange
+        self.alarmFirstThought = alarmFirstThought
+        self.wakeFeeling = wakeFeeling
+        self.wakeLatency = wakeLatency
+        self.primaryGoal = primaryGoal
+        self.blockers = Self.sortedBlockers(blockers)
+        self.attributionSource = attributionSource
+        self.attributionOtherDetail = Self.normalizedOtherDetail(attributionOtherDetail, source: attributionSource)
+    }
 
     var primaryBlocker: SleepBlocker? {
-        blockers.first
+        Self.sortedBlockers(blockers).first
     }
 
     var recommendedHabitTitle: String? {
         guard let blocker = primaryBlocker else { return nil }
         return blocker.recommendedHabitTitle
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case morningPersonIdentity
+        case ageRange
+        case alarmFirstThought
+        case wakeFeeling
+        case wakeLatency
+        case primaryGoal
+        case blockers
+        case attributionSource
+        case attributionOtherDetail
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        morningPersonIdentity = try container.decodeIfPresent(MorningPersonIdentity.self, forKey: .morningPersonIdentity)
+        ageRange = try container.decodeIfPresent(OnboardingAgeRange.self, forKey: .ageRange)
+        alarmFirstThought = try container.decodeIfPresent(AlarmFirstThought.self, forKey: .alarmFirstThought)
+        wakeFeeling = try container.decodeIfPresent(MorningWakeFeeling.self, forKey: .wakeFeeling)
+        wakeLatency = try container.decodeIfPresent(MorningWakeLatency.self, forKey: .wakeLatency)
+        primaryGoal = try container.decodeIfPresent(SleepHelpGoal.self, forKey: .primaryGoal)
+        blockers = Self.sortedBlockers(
+            try container.decodeIfPresent([SleepBlocker].self, forKey: .blockers) ?? []
+        )
+        attributionSource = try container.decodeIfPresent(OnboardingAttributionSource.self, forKey: .attributionSource)
+        attributionOtherDetail = Self.normalizedOtherDetail(
+            try container.decodeIfPresent(String.self, forKey: .attributionOtherDetail),
+            source: attributionSource
+        )
+    }
+
+    private static func sortedBlockers(_ blockers: [SleepBlocker]) -> [SleepBlocker] {
+        Array(Set(blockers)).sorted {
+            if $0.recommendationPriority == $1.recommendationPriority {
+                return $0.rawValue < $1.rawValue
+            }
+            return $0.recommendationPriority < $1.recommendationPriority
+        }
+    }
+
+    private static func normalizedOtherDetail(_ detail: String?, source: OnboardingAttributionSource?) -> String? {
+        guard source == .other else { return nil }
+        let trimmed = detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : String(trimmed.prefix(120))
     }
 }
 

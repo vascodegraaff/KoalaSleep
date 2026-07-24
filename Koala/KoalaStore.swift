@@ -57,9 +57,9 @@ final class KoalaStore: ObservableObject {
             save()
         }
 
-        // If the app was killed mid-session and relaunched after the wake time, save the
-        // abandoned night now so its data isn't lost.
-        finalizeAbandonedSessionIfNeeded()
+        // Abandoned-session reconciliation is deliberately deferred to ContentView.
+        // AlarmKit may be opening the app into a wake mission, in which case the active
+        // session must survive long enough to show the optional morning summary.
     }
 
     /// Entry point used by `KoalaApp`. In production this is just `KoalaStore()`. When the
@@ -146,13 +146,6 @@ final class KoalaStore: ObservableObject {
             cursor = previous
         }
         return streak
-    }
-
-    /// Recovery "hearts" (0...4): of the last four nights, how many cleared the quality bar.
-    var recoveryHearts: Int {
-        let lastFour = nightsNewestFirst.prefix(4)
-        let earned = lastFour.filter { $0.quality >= 75 }.count
-        return min(4, max(0, earned))
     }
 
     var selectedSound: Soundscape {
@@ -534,6 +527,163 @@ final class KoalaStore: ObservableObject {
         "Good morning light helped.",
         "Felt heavy after dinner."
     ]
+}
+
+struct RhythmProgress: Equatable {
+    static let weeklyGoal = 5
+
+    let qualifyingDays: Set<Date>
+    let currentWeekStart: Date
+    let currentWeekDays: Set<Date>
+    let weekStreak: Int
+    let isBehindPace: Bool
+
+    var currentWeekCount: Int {
+        currentWeekDays.count
+    }
+
+    var isWeeklyGoalComplete: Bool {
+        currentWeekCount >= Self.weeklyGoal
+    }
+}
+
+enum RhythmProgressEvaluator {
+    static let trackedScheduleTolerance: TimeInterval = 60 * 60
+    static let alarmCompletionTolerance: TimeInterval = 30 * 60
+
+    static func progress(
+        nights: [SleepNight],
+        wakeRuns: [WakeRun],
+        settings: AlarmSettings,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> RhythmProgress {
+        var calendar = calendar
+        calendar.firstWeekday = 2
+
+        let today = calendar.startOfDay(for: now)
+        var qualifyingDays = Set(
+            nights.compactMap { night -> Date? in
+                guard qualifiesTrackedNight(
+                    night,
+                    settings: settings,
+                    calendar: calendar
+                ) else {
+                    return nil
+                }
+                return night.sleepDay(calendar: calendar)
+            }
+        )
+
+        qualifyingDays.formUnion(
+            wakeRuns.compactMap { run -> Date? in
+                guard qualifiesWakeRun(run) else { return nil }
+                return calendar.startOfDay(for: run.scheduledFor)
+            }
+        )
+        qualifyingDays = qualifyingDays.filter { $0 <= today }
+
+        let currentWeekStart = weekStart(containing: today, calendar: calendar)
+        let currentWeekDays = qualifyingDays.filter {
+            weekStart(containing: $0, calendar: calendar) == currentWeekStart
+        }
+        let countsByWeek = Dictionary(grouping: qualifyingDays) {
+            weekStart(containing: $0, calendar: calendar)
+        }
+        .mapValues(\.count)
+
+        var streakWeek = currentWeekDays.count >= RhythmProgress.weeklyGoal
+            ? currentWeekStart
+            : calendar.date(byAdding: .weekOfYear, value: -1, to: currentWeekStart)
+                ?? currentWeekStart
+        var weekStreak = 0
+        while countsByWeek[streakWeek, default: 0] >= RhythmProgress.weeklyGoal {
+            weekStreak += 1
+            guard let previousWeek = calendar.date(
+                byAdding: .weekOfYear,
+                value: -1,
+                to: streakWeek
+            ) else {
+                break
+            }
+            streakWeek = previousWeek
+        }
+
+        let elapsedDays = max(
+            0,
+            calendar.dateComponents(
+                [.day],
+                from: currentWeekStart,
+                to: today
+            ).day ?? 0
+        )
+        let remainingDaysIncludingToday = max(1, 7 - elapsedDays)
+        let nightsStillNeeded = max(
+            0,
+            RhythmProgress.weeklyGoal - currentWeekDays.count
+        )
+        let hasStartedRhythm = weekStreak > 0 || !currentWeekDays.isEmpty
+        let isBehindPace = hasStartedRhythm
+            && elapsedDays >= 4
+            && nightsStillNeeded >= remainingDaysIncludingToday
+
+        return RhythmProgress(
+            qualifyingDays: qualifyingDays,
+            currentWeekStart: currentWeekStart,
+            currentWeekDays: currentWeekDays,
+            weekStreak: weekStreak,
+            isBehindPace: isBehindPace
+        )
+    }
+
+    static func qualifiesTrackedNight(
+        _ night: SleepNight,
+        settings: AlarmSettings,
+        calendar: Calendar = .current
+    ) -> Bool {
+        let wakeTargetMinutes = settings.wakeHour * 60 + settings.wakeMinute
+        let bedtimeTargetMinutes = wrappedMinutes(
+            wakeTargetMinutes - Int((settings.sleepGoalHours * 60).rounded())
+        )
+        let bedtimeMinutes = minutesSinceMidnight(night.bedtime, calendar: calendar)
+        let wakeMinutes = minutesSinceMidnight(night.wakeTime, calendar: calendar)
+        let toleranceMinutes = Int(trackedScheduleTolerance / 60)
+
+        return circularMinuteDistance(bedtimeMinutes, bedtimeTargetMinutes) <= toleranceMinutes
+            && circularMinuteDistance(wakeMinutes, wakeTargetMinutes) <= toleranceMinutes
+    }
+
+    static func qualifiesWakeRun(_ run: WakeRun) -> Bool {
+        guard run.state == .complete, let finishedAt = run.finishedAt else {
+            return false
+        }
+
+        let completionDelay = finishedAt.timeIntervalSince(run.scheduledFor)
+        return completionDelay >= 0 && completionDelay <= alarmCompletionTolerance
+    }
+
+    private static func weekStart(containing date: Date, calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .weekOfYear, for: date)?.start
+            ?? calendar.startOfDay(for: date)
+    }
+
+    private static func minutesSinceMidnight(
+        _ date: Date,
+        calendar: Calendar
+    ) -> Int {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+
+    private static func wrappedMinutes(_ minutes: Int) -> Int {
+        let dayMinutes = 24 * 60
+        return (minutes % dayMinutes + dayMinutes) % dayMinutes
+    }
+
+    private static func circularMinuteDistance(_ lhs: Int, _ rhs: Int) -> Int {
+        let directDistance = abs(lhs - rhs)
+        return min(directDistance, 24 * 60 - directDistance)
+    }
 }
 
 private struct PersistedState: Codable {

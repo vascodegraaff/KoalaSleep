@@ -1,0 +1,23 @@
+// Base build configuration for the Koala app target.
+// The generated Xcode project references this via project.yml `configFiles`.
+//
+// The RevenueCat *public* SDK key (`appl_...`) is publishable and ships inside
+// the app binary regardless. Keep it here instead of project.yml so target/project
+// build settings cannot accidentally shadow it.
+
+REVENUECAT_API_KEY = appl_NWnsOctysfVumWfrpZmDskwnDQm
+
+// Mixpanel project tokens are public identifiers bundled into the app. Keeping the
+// value in the target xcconfig avoids hardcoding it in Swift or project.yml.
+MIXPANEL_PROJECT_TOKEN = 9d55bc2878e34d03375be6aa9f38c8c7
+
+// Public Cloudflare endpoint for Object Hunt verification. The Google Gemini key is
+// stored only as an encrypted Worker secret and is never bundled into the app.
+QUEST_VERIFICATION_ENDPOINT = https:/$()/koala-quest-api.vascoo.workers.dev/v1/quests/object-hunt/verify
+
+// Public account API base URL. Provider client IDs are public OAuth identifiers;
+// replace the placeholders after creating the Google Cloud OAuth clients.
+ACCOUNT_API_ENDPOINT = https:/$()/koala-quest-api.vascoo.workers.dev
+GOOGLE_IOS_CLIENT_ID = 728120868417-ogcmpc20358ae9bdenpg8pn02hneg5r0.apps.googleusercontent.com
+GOOGLE_SERVER_CLIENT_ID = 728120868417-ird1qluc9bma2lpnt24tpb7fjn15hpkl.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.728120868417-ogcmpc20358ae9bdenpg8pn02hneg5r0

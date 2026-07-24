@@ -24,21 +24,21 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "4.99",
+          "displayPrice" : "6.99",
           "familyShareable" : false,
           "groupNumber" : 1,
-          "internalID" : "KOALA_PLUS_MONTHLY",
+          "internalID" : "KOALA_PLUS_WEEKLY",
           "introductoryOffer" : null,
           "localizations" : [
             {
               "description" : "Unlock deeper sleep stats, every sleep sound, smart wake, and challenges.",
-              "displayName" : "Koala Plus Monthly",
+              "displayName" : "Koala Plus Weekly",
               "locale" : "en_US"
             }
           ],
-          "productID" : "koala_plus_monthly",
-          "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "Koala Plus Monthly",
+          "productID" : "koala_plus_weekly",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "Koala Plus Weekly",
           "subscriptionGroupID" : "KOALA_PLUS_GROUP",
           "type" : "RecurringSubscription"
         },
@@ -49,12 +49,14 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "29.99",
+          "displayPrice" : "34.99",
           "familyShareable" : false,
-          "groupNumber" : 2,
+          "groupNumber" : 1,
           "internalID" : "KOALA_PLUS_YEARLY",
           "introductoryOffer" : {
+            "displayPrice" : "0",
             "internalID" : "KOALA_PLUS_YEARLY_TRIAL",
+            "numberOfPeriods" : 1,
             "paymentMode" : "free",
             "subscriptionPeriod" : "P1W"
           },

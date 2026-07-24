@@ -14,34 +14,34 @@ enum KoalaPlusFeature: String, Identifiable {
     var title: String {
         switch self {
         case .onboarding:
-            return "Start with Koala Plus"
+            return "Unlock Koala Sleep"
         case .advancedStats:
-            return "Koala Plus"
+            return "Unlock advanced sleep stats"
         case .sleepHistory:
-            return "Koala Plus"
+            return "Unlock your full sleep history"
         case .sleepSounds:
-            return "Koala Plus"
+            return "Unlock every sleep sound"
         case .smartWake:
-            return "Koala Plus"
+            return "Unlock Smart Wake"
         case .challenges:
-            return "Koala Plus"
+            return "Unlock sleep challenges"
         }
     }
 
     var subtitle: String {
         switch self {
         case .onboarding:
-            return "Koala Plus is available while premium features are being finalized."
+            return "Start your free trial to access every Koala sleep tool."
         case .advancedStats:
-            return "Premium features are being finalized."
+            return "See deeper trends, sleep phases, and progress over time."
         case .sleepHistory:
-            return "Premium features are being finalized."
+            return "Explore every recorded night and spot long-term patterns."
         case .sleepSounds:
-            return "Premium features are being finalized."
+            return "Settle in with Koala's complete library of calming sounds."
         case .smartWake:
-            return "Premium features are being finalized."
+            return "Wake more gently inside your personalized alarm window."
         case .challenges:
-            return "Premium features are being finalized."
+            return "Build lasting sleep habits with guided challenges."
         }
     }
 
@@ -60,8 +60,13 @@ enum KoalaPlusFeature: String, Identifiable {
 struct KoalaPaywallContext: Identifiable, Equatable {
     enum Source: String {
         case onboarding
+        case subscriptionAccess
         case profile
         case feature
+
+        var requiresSubscription: Bool {
+            self == .onboarding || self == .subscriptionAccess
+        }
     }
 
     let id = UUID()
@@ -73,7 +78,7 @@ struct KoalaPaywallContext: Identifiable, Equatable {
     }
 
     var subtitle: String {
-        feature?.subtitle ?? "Premium features are being finalized."
+        feature?.subtitle ?? "Unlock sleep tracking, complete insights, calming sounds, Smart Wake, and guided challenges."
     }
 }
 
@@ -94,18 +99,21 @@ final class PaywallCoordinator: ObservableObject {
 final class SubscriptionStore: NSObject, ObservableObject {
     static let entitlementID = "koala_plus"
     static let offeringID = "default"
-    static let monthlyProductID = "koala_plus_monthly"
+    static let weeklyProductID = "koala_plus_weekly"
     static let yearlyProductID = "koala_plus_yearly"
 
     @Published private(set) var customerInfo: CustomerInfo?
     @Published private(set) var paywallPackages: [Package] = []
-    @Published private(set) var trialEligibleProductIDs: Set<String> = []
+    @Published private(set) var currentOffering: Offering?
+    @Published private(set) var introductoryOfferEligibleProductIDs: Set<String> = []
     @Published private(set) var isConfigured = false
+    @Published private(set) var hasCompletedAccessCheck = false
     @Published private(set) var isRefreshing = false
     @Published private(set) var isLoadingPaywallPackages = false
     @Published private(set) var isPurchasing = false
     @Published private(set) var isRestoring = false
     @Published var errorMessage: String?
+    private var identifiedAccountUserID: UUID?
 
     var hasKoalaPlus: Bool {
         if Self.forcePremiumForUITest { return true }
@@ -119,11 +127,16 @@ final class SubscriptionStore: NSObject, ObservableObject {
         return "Setup needed"
     }
 
+    var isAccessStatusReady: Bool {
+        Self.forcePremiumForUITest || Self.forceFreeForUITest || hasCompletedAccessCheck
+    }
+
     func configureForLaunch() {
         guard !isConfigured else { return }
 
         guard let apiKey = Self.revenueCatAPIKey, Self.isUsableAPIKey(apiKey) else {
             errorMessage = "RevenueCat public SDK key is not configured."
+            hasCompletedAccessCheck = true
             return
         }
 
@@ -134,6 +147,7 @@ final class SubscriptionStore: NSObject, ObservableObject {
         Purchases.configure(withAPIKey: apiKey)
         Purchases.shared.delegate = self
         isConfigured = true
+        AnalyticsService.shared.synchronizeRevenueCatIdentity()
 
         Task {
             await refreshCustomerInfo()
@@ -144,7 +158,10 @@ final class SubscriptionStore: NSObject, ObservableObject {
     func refreshCustomerInfo() async {
         guard isConfigured else { return }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            hasCompletedAccessCheck = true
+        }
 
         do {
             updateCustomerInfo(try await Purchases.shared.customerInfo())
@@ -153,9 +170,14 @@ final class SubscriptionStore: NSObject, ObservableObject {
         }
     }
 
-    func restorePurchases() async {
+    func restorePurchases(source: KoalaPaywallContext.Source = .profile) async {
         guard isConfigured else {
             errorMessage = "Add the RevenueCat public SDK key before restoring purchases."
+            AnalyticsService.shared.trackRestoreOutcome(
+                outcome: "not_configured",
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
             return
         }
 
@@ -164,8 +186,35 @@ final class SubscriptionStore: NSObject, ObservableObject {
 
         do {
             updateCustomerInfo(try await Purchases.shared.restorePurchases())
+            AnalyticsService.shared.trackRestoreOutcome(
+                outcome: hasKoalaPlus ? "restored" : "no_active_entitlement",
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
         } catch {
             errorMessage = error.localizedDescription
+            AnalyticsService.shared.trackRestoreOutcome(
+                outcome: "failed",
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
+        }
+    }
+
+    func updateAccountIdentity(_ accountUserID: UUID?) async {
+        guard isConfigured, identifiedAccountUserID != accountUserID else { return }
+
+        do {
+            if let accountUserID {
+                let result = try await Purchases.shared.logIn(accountUserID.uuidString.lowercased())
+                updateCustomerInfo(result.customerInfo)
+                identifiedAccountUserID = accountUserID
+            } else if !Purchases.shared.isAnonymous {
+                updateCustomerInfo(try await Purchases.shared.logOut())
+                identifiedAccountUserID = nil
+            }
+        } catch {
+            errorMessage = "Koala Plus could not update its account identity."
         }
     }
 
@@ -178,36 +227,48 @@ final class SubscriptionStore: NSObject, ObservableObject {
 
         do {
             let offerings = try await Purchases.shared.offerings()
-            guard let offering = offerings.offering(identifier: Self.offeringID) ?? offerings.current else {
+            // RevenueCat's current offering reflects remote Default Offering changes,
+            // Targeting, and Experiments. The identifier is only a safe fallback.
+            guard let offering = offerings.current ?? offerings.offering(identifier: Self.offeringID) else {
+                currentOffering = nil
                 paywallPackages = []
                 errorMessage = "No RevenueCat offering is configured yet."
                 return
             }
 
+            currentOffering = offering
             let packages = Self.prioritizedPackages(from: offering)
             guard !packages.isEmpty else {
                 paywallPackages = []
-                errorMessage = "No Koala Plus subscriptions are attached to the default offering yet."
+                errorMessage = "No weekly or annual Koala Plus subscriptions are attached to the default offering yet."
                 return
             }
 
             paywallPackages = packages
-            await refreshTrialEligibility(for: packages)
+            await refreshIntroductoryOfferEligibility(for: packages)
             errorMessage = nil
         } catch {
+            currentOffering = nil
             paywallPackages = []
-            trialEligibleProductIDs = []
+            introductoryOfferEligibleProductIDs = []
             errorMessage = error.localizedDescription
         }
     }
 
-    func isTrialEligible(for package: Package) -> Bool {
-        trialEligibleProductIDs.contains(package.storeProduct.productIdentifier)
+    func isIntroductoryOfferEligible(for package: Package) -> Bool {
+        introductoryOfferEligibleProductIDs.contains(package.storeProduct.productIdentifier)
     }
 
-    func purchase(_ package: Package) async {
+    func purchase(_ package: Package, source: KoalaPaywallContext.Source) async {
         guard isConfigured else {
             errorMessage = "Add the RevenueCat public SDK key before purchasing Koala Plus."
+            AnalyticsService.shared.trackPurchaseOutcome(
+                outcome: "not_configured",
+                productID: package.storeProduct.productIdentifier,
+                packageID: package.identifier,
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
             return
         }
         guard !isPurchasing else { return }
@@ -221,31 +282,67 @@ final class SubscriptionStore: NSObject, ObservableObject {
             if result.userCancelled {
                 errorMessage = nil
             }
+            let purchaseOutcome: String
+            if result.userCancelled {
+                purchaseOutcome = "cancelled"
+            } else if result.transaction == nil {
+                purchaseOutcome = "pending"
+            } else {
+                purchaseOutcome = "purchased"
+            }
+            AnalyticsService.shared.trackPurchaseOutcome(
+                outcome: purchaseOutcome,
+                productID: package.storeProduct.productIdentifier,
+                packageID: package.identifier,
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
         } catch {
             errorMessage = error.localizedDescription
+            AnalyticsService.shared.trackPurchaseOutcome(
+                outcome: "failed",
+                productID: package.storeProduct.productIdentifier,
+                packageID: package.identifier,
+                source: source,
+                isKoalaPlusActive: hasKoalaPlus
+            )
+        }
+    }
+
+    func trackCustomPaywallImpression(paywallID: String) {
+        guard
+            isConfigured,
+            AnalyticsService.shared.hasAnalyticsConsent,
+            !AppConfiguration.isUITest
+        else { return }
+
+        if let currentOffering {
+            Purchases.shared.trackCustomPaywallImpression(
+                CustomPaywallImpressionParams(paywallId: paywallID, offering: currentOffering)
+            )
+        } else {
+            Purchases.shared.trackCustomPaywallImpression(
+                CustomPaywallImpressionParams(paywallId: paywallID)
+            )
         }
     }
 
     private func updateCustomerInfo(_ customerInfo: CustomerInfo) {
         self.customerInfo = customerInfo
+        hasCompletedAccessCheck = true
         errorMessage = nil
     }
 
-    private func refreshTrialEligibility(for packages: [Package]) async {
-        trialEligibleProductIDs = []
+    private func refreshIntroductoryOfferEligibility(for packages: [Package]) async {
+        introductoryOfferEligibleProductIDs = []
 
-        guard let annual = packages.first(where: { package in
-            let productID = package.storeProduct.productIdentifier.lowercased()
-            return package.packageType == .annual || productID.contains("annual") || productID.contains("year")
-        }),
-        annual.storeProduct.introductoryDiscount?.paymentMode == .freeTrial
-        else {
-            return
-        }
-
-        let eligibility = await Purchases.shared.checkTrialOrIntroDiscountEligibility(product: annual.storeProduct)
-        if eligibility.isEligible {
-            trialEligibleProductIDs.insert(annual.storeProduct.productIdentifier)
+        for package in packages where package.storeProduct.introductoryDiscount != nil {
+            let eligibility = await Purchases.shared.checkTrialOrIntroDiscountEligibility(
+                product: package.storeProduct
+            )
+            if eligibility.isEligible {
+                introductoryOfferEligibleProductIDs.insert(package.storeProduct.productIdentifier)
+            }
         }
     }
 
@@ -260,7 +357,13 @@ final class SubscriptionStore: NSObject, ObservableObject {
     }
 
     private static func isUsableAPIKey(_ apiKey: String) -> Bool {
-        apiKey.hasPrefix("appl_") && !apiKey.contains("REPLACE")
+        #if DEBUG
+        let hasSupportedPrefix = apiKey.hasPrefix("appl_") || apiKey.hasPrefix("test_")
+        #else
+        let hasSupportedPrefix = apiKey.hasPrefix("appl_")
+        #endif
+
+        return hasSupportedPrefix && !apiKey.contains("REPLACE")
     }
 
     private static func prioritizedPackages(from offering: Offering) -> [Package] {
@@ -268,11 +371,14 @@ final class SubscriptionStore: NSObject, ObservableObject {
         if let annual = offering.annual {
             packages.append(annual)
         }
-        if let monthly = offering.monthly {
-            packages.append(monthly)
+        if let weekly = offering.weekly {
+            packages.append(weekly)
         }
 
-        for package in offering.availablePackages where !packages.contains(where: { $0.identifier == package.identifier }) {
+        let supportedProductIDs = Set([weeklyProductID, yearlyProductID])
+        for package in offering.availablePackages where
+            supportedProductIDs.contains(package.storeProduct.productIdentifier) &&
+            !packages.contains(where: { $0.identifier == package.identifier }) {
             packages.append(package)
         }
 
@@ -292,6 +398,7 @@ extension SubscriptionStore: PurchasesDelegate {
     nonisolated func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
         Task { @MainActor [weak self] in
             self?.customerInfo = customerInfo
+            self?.hasCompletedAccessCheck = true
             self?.errorMessage = nil
         }
     }

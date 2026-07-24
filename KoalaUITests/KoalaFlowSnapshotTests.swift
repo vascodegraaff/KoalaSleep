@@ -8,10 +8,10 @@ import XCTest
 /// `nodeKey` (with `/` rewritten to `__`). `scripts/capture.sh` then extracts those
 /// attachments into `design/figma-export/screens/<nodeKey>.png`.
 ///
-/// Steps are intentionally defensive: a control that can't be found is logged and
-/// skipped rather than failing the whole run, so a single label change degrades to a
-/// missing frame instead of an empty export. When you add a screen to the app, add a
-/// `snap(...)` step here and a matching entry to `flow-manifest.json`.
+/// Every expected state is asserted before it is captured. This makes a changed label
+/// or navigation path fail the export instead of silently leaving a stale frame on the
+/// flow board. When you add a screen to the app, add a `snap(...)` step here and a
+/// matching entry to `flow-manifest.json`.
 @MainActor
 final class KoalaFlowSnapshotTests: XCTestCase {
 
@@ -24,6 +24,28 @@ final class KoalaFlowSnapshotTests: XCTestCase {
 
     // MARK: - Diagnostics
 
+    func testMainTabOrderAndDestinations() {
+        launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO"])
+
+        let titles = ["Stats", "Alarm", "Home", "Leaderboard", "Profile"]
+        let tabs = titles.map { app.buttons["tab.\($0)"] }
+        for tab in tabs {
+            XCTAssertTrue(tab.waitForExistence(timeout: 12))
+        }
+        XCTAssertEqual(tabs.map(\.frame.minX), tabs.map(\.frame.minX).sorted())
+
+        tabs[1].tap()
+        XCTAssertTrue(app.navigationBars["Wake-up alarms"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Done"].exists)
+
+        tabs[3].tap()
+        XCTAssertTrue(
+            app.staticTexts["WEEKLY LEAGUES"].waitForExistence(timeout: 8)
+                || app.staticTexts["YOUR WEEKLY LEAGUE"].waitForExistence(timeout: 2)
+        )
+        XCTAssertFalse(app.buttons["Back to Profile"].exists)
+    }
+
     /// Not part of the capture set — prints the accessibility trees of the screens whose
     /// controls were hard to address, so labels can be wired exactly. Run with:
     ///   -only-testing:KoalaUITests/KoalaFlowSnapshotTests/testDumpTrees
@@ -35,6 +57,12 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         _ = tapTab("Stats"); settle(1.0)
         print("===TREE:STATS===\n\(app.debugDescription)\n===END===")
 
+        _ = tapTab("Alarm"); settle(1.0)
+        print("===TREE:ALARM===\n\(app.debugDescription)\n===END===")
+
+        _ = tapTab("Leaderboard"); settle(1.0)
+        print("===TREE:LEADERBOARD===\n\(app.debugDescription)\n===END===")
+
         _ = tapTab("Profile"); settle(1.0)
         print("===TREE:PROFILE===\n\(app.debugDescription)\n===END===")
 
@@ -43,72 +71,222 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         print("===TREE:SLEEPMODE===\n\(app.debugDescription)\n===END===")
     }
 
+    /// Exercises the shipping sleep journey using only UI-test time compression:
+    /// configuration -> active tracking -> saved night -> Good Morning -> achievement
+    /// -> Challenges -> Home. Audio audibility remains a physical-device check, but the
+    /// preview control state and persisted selection are verified here.
+    func testCompleteSleepToMorningJourney() {
+        addPermissionMonitor()
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_SKIP_ONBOARDING",
+            "-KOALA_SLEEP_JOURNEY",
+        ])
+
+        let startSleep = app.buttons["sleep-journey.start-open"]
+        XCTAssertTrue(startSleep.waitForExistence(timeout: 12))
+        XCTAssertEqual(startSleep.label, "Start sleep")
+        startSleep.tap()
+
+        XCTAssertTrue(app.alerts["Remember"].waitForExistence(timeout: 5))
+        app.alerts["Remember"].buttons["OK"].tap()
+
+        XCTAssertTrue(app.staticTexts["Sleep session"].waitForExistence(timeout: 8))
+        XCTAssertTrue(anyIdentifier("sleep-mode.sleep-aid").exists)
+
+        let compactWakeTime = anyIdentifier("sleep-mode.wake-time")
+        XCTAssertTrue(compactWakeTime.waitForExistence(timeout: 5))
+        XCTAssertFalse(compactWakeTime.valueString.isEmpty)
+
+        let wakeChime = anyIdentifier("sleep-mode.wake-chime")
+        XCTAssertTrue(wakeChime.waitForExistence(timeout: 5))
+        wakeChime.tap()
+
+        XCTAssertTrue(anyIdentifier("sleep-mode.alarm-chime-sheet").waitForExistence(timeout: 5))
+        let deepPulse = app.buttons["alarm-chime.deep-pulse.select"]
+        XCTAssertTrue(deepPulse.waitForExistence(timeout: 5))
+        deepPulse.tap()
+        let previewIsPlaying = deepPulse.valueString == "Selected, preview playing"
+        XCTAssertTrue(
+            previewIsPlaying
+                || anyIdentifier("alarm-chime.preview-error").waitForExistence(timeout: 2),
+            "Selecting a sound should also start its preview or report an explicit simulator audio failure."
+        )
+
+        let done = app.buttons["sleep-mode.alarm-chime-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(waitUntilGone("Alarm chime", 5))
+        XCTAssertTrue(wakeChime.valueString.localizedCaseInsensitiveContains("Low pulse"))
+
+        let endSession = anyIdentifier("sleep-mode.end-session")
+        XCTAssertTrue(endSession.waitForExistence(timeout: 5))
+        endSession.tap()
+        if !anyIdentifier("good-morning.summary").waitForExistence(timeout: 2) {
+            // Some simulator runtimes do not expose SwiftUI's default accessibility
+            // action through XCUIElement.tap(); exercise the shipping drag gesture.
+            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            bottom.press(
+                forDuration: 0.25,
+                thenDragTo: top,
+                withVelocity: .slow,
+                thenHoldForDuration: 0
+            )
+        }
+
+        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 8))
+        XCTAssertEqual(anyIdentifier("good-morning.score").valueString, "1 out of 100")
+        XCTAssertEqual(anyIdentifier("good-morning.duration").label, "8 hr")
+        XCTAssertTrue(anyMatch("10 experience points earned").exists)
+
+        let refreshed = app.buttons["good-morning.feeling.refreshed"]
+        XCTAssertTrue(refreshed.waitForExistence(timeout: 5))
+        refreshed.tap()
+        XCTAssertEqual(refreshed.valueString, "Selected")
+
+        let summaryCTA = app.buttons["good-morning.primary-action"]
+        XCTAssertTrue(summaryCTA.waitForExistence(timeout: 5))
+        XCTAssertEqual(summaryCTA.label, "See sleep insights")
+        summaryCTA.tap()
+
+        XCTAssertTrue(app.staticTexts["Challenge complete"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["First night"].exists)
+
+        let challenges = app.buttons["achievement.open-challenges"]
+        XCTAssertTrue(challenges.waitForExistence(timeout: 5))
+        challenges.tap()
+
+        XCTAssertTrue(anyIdentifier("challenges.board").waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["1 of 9 unlocked"].exists)
+        XCTAssertFalse(
+            app.staticTexts["Challenge complete"].waitForExistence(timeout: 2),
+            "The completed-night achievement must be presented exactly once."
+        )
+
+        XCTAssertTrue(tap("Back"))
+        XCTAssertTrue(tapTab("Home"))
+        XCTAssertTrue(startSleep.waitForExistence(timeout: 8))
+        XCTAssertEqual(startSleep.label, "Start sleep")
+        XCTAssertTrue(anyMatch("Sleep score 1").waitForExistence(timeout: 5))
+    }
+
     // MARK: - Scenarios
 
     /// Cold-launch splash (no skip flags so the splash is visible).
     func testCaptureSplash() {
-        launch([])
-        // Splash is shown for ~1.15s before it crossfades; capture it immediately.
+        launch(["-KOALA_HOLD_SPLASH"])
+        // The harness-only flag freezes this transient state for a deterministic capture.
         _ = waitFor("Koala Sleep", 3)
         snap("screen/splash")
     }
 
-    /// The onboarding steps (meet → goal → schedule → blockers → permissions → sound → plan → ready).
+    /// The complete chaptered onboarding route. This intentionally captures every
+    /// routable screen with deterministic selections, including UI-test checkout.
     func testCaptureOnboarding() {
         addPermissionMonitor()
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_FORCE_ONBOARDING"])
 
-        guard waitFor("Meet your koala", 10) else {
+        func capture(_ name: String) {
+            settle(0.45)
+            snap("screen/onboarding-\(name)")
+        }
+
+        func advance(_ title: String? = nil) {
+            let didAdvance = title.map { tap($0) } ?? tapOnboardingPrimary()
+            XCTAssertTrue(didAdvance, "Unable to advance onboarding with \(title ?? "primary action")")
+            settle(0.25)
+        }
+
+        guard waitFor("Transform into a morning person in 21 days", 10) else {
             XCTFail("Onboarding did not appear"); return
         }
-        snap("screen/onboarding-meet")
+        capture("promise"); advance("Get Started")
+        capture("pain_hook"); advance()
+        capture("morning_loop"); advance()
+        capture("desired_morning"); advance()
+        capture("reframe"); advance()
+        capture("loop_transformation"); advance()
+        capture("sleep_pattern"); advance()
+        capture("roadmap"); advance()
+        capture("meet"); advance()
+        capture("name_koala"); advance()
+        capture("morning_person"); XCTAssertTrue(tap("Not yet")); advance()
+        capture("age_range"); XCTAssertTrue(tap("25–34")); advance()
+        capture("morning_reality"); XCTAssertTrue(tap("I keep hitting snooze")); advance()
+        capture("first_alarm_thought"); XCTAssertTrue(tap("Just five more minutes")); advance()
+        capture("wake_feeling"); XCTAssertTrue(tap("Groggy")); advance()
+        capture("wake_latency"); XCTAssertTrue(tap("10–15 minutes")); advance()
+        capture("emotional_cost"); XCTAssertTrue(tap("My energy")); advance()
+        capture("goal"); XCTAssertTrue(tap("Wake up easier")); advance()
+        capture("blockers"); XCTAssertTrue(tap("I use my phone in bed")); advance()
+        capture("schedule"); advance()
+        capture("alarm_sound"); XCTAssertTrue(tap("Low pulse")); advance()
+        capture("attribution"); XCTAssertTrue(tap("App Store")); advance()
+        capture("quest_intro"); advance()
+        capture("camera_trust"); advance()
+        capture("quest_choice"); XCTAssertTrue(tap("Object Hunt")); advance()
+        capture("quest_preview"); advance(); advance()
+        capture("first_achievement"); advance("See league progress")
+        capture("xp_levels"); advance("Continue to sleep tracking")
+        capture("sleep_tracking"); advance()
+        capture("habit_momentum"); advance("See my 21-day path")
+        capture("milestones"); advance("Make my promise")
+        capture("commitment_lock")
+        XCTAssertTrue(drawSignature())
+        advance()
+        capture("permissions"); advance()
+        XCTAssertTrue(waitFor("Calculating your 21-day sleep reset", 8))
+        capture("building_plan")
+        XCTAssertTrue(waitFor("Your 21-day sleep reset is ready", 8))
+        capture("plan_reveal"); advance()
+        capture("ready"); advance()
+        capture("premium_bridge"); advance("See plans & pricing")
+        capture("purchase_success"); advance("Create my account")
+        capture("account_provider"); advance("Continue with Apple")
+        capture("profile_identity")
+        let firstName = app.textFields["First name"]
+        XCTAssertTrue(firstName.waitForExistence(timeout: 5))
+        firstName.tap()
+        firstName.typeText("Vasco")
+        advance("Continue")
+        capture("notification_education"); advance("Not now")
+        capture("home_handoff"); advance("Go to Home")
+        XCTAssertTrue(waitForTab("Home", 12), "Onboarding did not hand off to Home")
+    }
 
-        if tap("Continue"), waitFor("What do you want help with?", 8) {
-            settle()
-            snap("screen/onboarding-goal")
-        }
+    /// The live StoreKit paywall is captured separately because the deterministic
+    /// onboarding harness skips the real purchase and advances to its success state.
+    func testCaptureOnboardingPaywall() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_SKIP_ONBOARDING",
+            "-KOALA_ONBOARDING_PAYWALL_SNAPSHOT",
+        ])
 
-        if tap("Fall asleep faster"), tap("Continue"), waitFor("When do you sleep?", 8) {
-            settle()
-            snap("screen/onboarding-schedule")
-        }
+        XCTAssertTrue(
+            anyIdentifier("paywall.trial-timeline").waitForExistence(timeout: 12),
+            "Onboarding paywall did not reveal the eligible trial timeline"
+        )
+        settle()
+        snap("screen/onboarding-paywall_timeline")
 
-        if tap("Continue"), waitFor("What gets in the way?", 8) {
-            settle()
-            snap("screen/onboarding-blockers")
-        }
-
-        if tap("Continue"), waitFor("Notifications", 8) {
-            settle()
-            snap("screen/onboarding-permissions")
-        }
-
-        // Tapping the primary CTA fires the system permission prompt(s); the interruption
-        // monitor + a follow-up interaction dismisses them, then the sleep-aid step opens.
-        if tap("Enable & continue") {
-            app.tap() // triggers the UI interruption monitor for any system alert
-            if waitFor("Pick a sleep sound", 10) {
-                settle()
-                snap("screen/onboarding-sleepaid")
-                if tap("Continue"), waitFor("Building tonight's plan", 10) {
-                    settle()
-                    snap("screen/onboarding-building")
-                    if waitFor("Tonight's plan is ready", 12) {
-                        settle()
-                        snap("screen/onboarding-ready")
-                    }
-                }
-            }
-        }
+        let continueButton = app.buttons["paywall.timeline.continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        continueButton.tap()
+        XCTAssertTrue(app.staticTexts["Annual"].waitForExistence(timeout: 5))
+        settle()
+        snap("screen/onboarding-paywall")
     }
 
     /// Main app, seeded with demo nights so every data surface is populated, plus the
-    /// sheets / covers reachable from the three tabs.
+    /// sheets / covers reachable from all five tabs.
     func testCaptureMainPopulated() {
+        addPermissionMonitor()
         let args = ["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO"]
 
-        // --- Segment A: Home + the Sleep Mode flow ---
-        launch(args)
+        // --- Segment A: nighttime Home + the Sleep Mode flow ---
+        launch(args + ["-KOALA_HOME_PHASE", "night"])
         guard waitForTab("Home", 12) else { XCTFail("Tab shell did not appear"); return }
         settle()
         snap("screen/dashboard-populated")
@@ -118,53 +296,23 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         // start clean rather than risk a lingering cover corrupting the tab captures.
         app.terminate()
 
-        // --- Segment B: Stats + Profile (and their sheets) ---
-        launch(args)
+        // --- Segment B: daytime Home + Stats + Alarm + Leaderboard + Profile ---
+        launch(args + ["-KOALA_HOME_PHASE", "day"])
         guard waitForTab("Home", 12) else { return }
         settle()
+        snap("screen/dashboard-day")
 
-        // Stats
-        if tapTab("Stats"), waitFor("Sleep stages", 8) {
-            settle()
-            snap("screen/stats-populated")
-            // Month calendar expands inline when the day-label header is tapped.
-            if tap("Today") || tap("Yesterday") {
-                settle()
-                snap("sheet/stats-month-calendar")
-                _ = tap("Today") || tap("Yesterday") // collapse again
-            }
-        }
+        captureStats()
+        captureAlarm(expectPopulated: true)
 
-        // Profile (Account) + its sheets
-        if tapTab("Profile"), waitFor("Challenges", 8) {
-            settle()
-            snap("screen/account-populated")
+        XCTAssertTrue(tapTab("Leaderboard"))
+        XCTAssertTrue(
+            waitFor("Weekly league", 8) || waitFor("Sleep rhythm standings", 2),
+            "Leaderboard tab did not load"
+        )
+        captureLeague()
 
-            // Upper rows first (visible without scrolling).
-            if tap("Challenges"), waitFor("unlocked", 6) {
-                settle(); snap("screen/challenges-board")
-                _ = back(); settle(0.4)
-            }
-            // Bedtime & alarm editor (shared sheet) + smart-wake window keyframes.
-            if tap("Wake time"), waitFor("Bedtime & alarm", 6) {
-                settle()
-                snap("anim/alarm-window-expanded")   // smart wake on by default -> window visible
-                if tap("Smart wake alarm") { settle(); snap("anim/alarm-window-collapsed") }
-                _ = tap("Cancel")
-                _ = waitUntilGone("Bedtime & alarm", 4)
-                settle(0.4)
-            }
-            app.swipeUp(velocity: .slow)
-            settle(0.5)
-            if tap("Sleep sound"), waitFor("Rain on Leaves", 6) {
-                settle(); snap("sheet/sound-picker"); _ = tap("Cancel"); _ = waitUntilGone("Cancel", 4); settle(0.4)
-            }
-            // "Koala's name" sits below the fold — scroll it into view first.
-            app.swipeUp(velocity: .slow); settle(0.5)
-            if tap("Koala's name"), waitFor("Name your koala", 6) {
-                settle(); snap("sheet/koala-name"); _ = tap("Cancel"); settle(0.4)
-            }
-        }
+        captureProfile()
     }
 
     /// Empty / first-run data states (no seeded nights).
@@ -175,25 +323,69 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         settle()
         snap("screen/dashboard-empty")
 
-        if tapTab("Stats"), waitFor("Stats", 8) { settle(); snap("screen/stats-empty") }
-        if tapTab("Profile"), waitFor("Profile", 8) { settle(); snap("screen/account-empty") }
+        XCTAssertTrue(tapTab("Stats"))
+        XCTAssertTrue(waitFor("Stats", 8))
+        settle()
+        snap("screen/stats-empty")
+
+        captureAlarm(expectPopulated: false)
+
+        XCTAssertTrue(tapTab("Profile"))
+        XCTAssertTrue(waitFor("Profile", 8))
+        settle()
+        snap("screen/account-empty")
     }
 
     /// Achievement completion covers. These are event-driven in the live app, so the app
     /// exposes a UI-test-only root hook to render a specific unlocked achievement.
     func testCaptureAchievementUnlocks() {
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO", "-KOALA_ACHIEVEMENT_SNAPSHOT", "streak-7"])
-        if waitFor("Streak unlocked", 8) {
-            settle()
-            snap("cover/achievement-streak")
+        guard waitFor("Streak unlocked", 8) else {
+            XCTFail("Streak achievement snapshot did not load")
+            return
         }
+        settle()
+        snap("cover/achievement-streak")
 
         app.terminate()
 
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO", "-KOALA_ACHIEVEMENT_SNAPSHOT", "score-90"])
-        if waitFor("Challenge complete", 8) {
+        guard waitFor("Challenge complete", 8) else {
+            XCTFail("Challenge achievement snapshot did not load")
+            return
+        }
+        settle()
+        snap("cover/achievement-challenge")
+    }
+
+    /// Object Hunt setup and mission loop. The simulator cannot provide a rear-camera
+    /// feed, so these launch hooks render the shipping mission UI in deterministic
+    /// camera/checking/failure/success states without touching AVFoundation.
+    func testCaptureQuestScreens() {
+        launch(["-KOALA_QUEST_SNAPSHOT", "configuration"])
+        guard waitFor("Select your objects", 8) else {
+            XCTFail("Quest configuration snapshot did not load")
+            return
+        }
+        settle()
+        snap("screen/quest-configuration")
+
+        let missionStates: [(route: String, waitFor: String, key: String)] = [
+            ("camera", "Camera viewfinder", "cover/quest-camera"),
+            ("checking", "Checking photo", "cover/quest-checking"),
+            ("failure", "Object not found", "cover/quest-failure"),
+            ("success", "Nice work!", "cover/quest-success"),
+        ]
+
+        for state in missionStates {
+            app.terminate()
+            launch(["-KOALA_QUEST_SNAPSHOT", state.route])
+            XCTAssertTrue(
+                waitFor(state.waitFor, 8),
+                "\(state.route) quest snapshot did not reach \(state.waitFor)"
+            )
             settle()
-            snap("cover/achievement-challenge")
+            snap(state.key)
         }
     }
 
@@ -201,34 +393,216 @@ final class KoalaFlowSnapshotTests: XCTestCase {
 
     private func captureSleepMode() {
         // Start a session from Home: "Start sleep" -> "Remember" alert -> Sleep Mode.
-        guard tap("Start sleep") else { return }
-        if waitFor("Remember", 5) {
-            snap("alert/remember")
-            _ = tap("OK")
+        let startSleep = app.buttons["sleep-journey.start-open"]
+        XCTAssertTrue(startSleep.waitForExistence(timeout: 8))
+        XCTAssertTrue(
+            scrollUpUntilHittable(startSleep, maxSwipes: 3),
+            "Start sleep remained hidden behind the folding Home cards"
+        )
+        startSleep.tap()
+
+        let placementAlert = app.alerts["Remember"]
+        if !placementAlert.waitForExistence(timeout: 2) {
+            startSleep.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        guard waitFor("Sleep session", 8) else { return }
+        guard placementAlert.waitForExistence(timeout: 5) else {
+            XCTFail("Start sleep did not present the placement reminder")
+            return
+        }
+        snap("alert/remember")
+        placementAlert.buttons["OK"].tap()
+
+        XCTAssertTrue(anyIdentifier("sleep-mode.sleep-aid").waitForExistence(timeout: 8))
         settle()
         snap("cover/sleep-mode-active")
 
         // Sleep aid sound picker
-        if tap("Sleep aid"), waitFor("Sleep Aid", 5) {
-            settle(); snap("sheet/sleep-mode-sound-picker")
-            _ = swipeSheetDown()
-        }
-        // Wake-time wheel picker
-        if tap("Wake alarm") {
-            settle(); snap("cover/sleep-mode-wake-picker")
-            _ = tap("Wake alarm") // collapse
-        }
+        let sleepAid = anyIdentifier("sleep-mode.sleep-aid")
+        sleepAid.tap()
+        let sleepAidSheetTitle = app.staticTexts["Sleep Aid"]
+        XCTAssertTrue(sleepAidSheetTitle.waitForExistence(timeout: 5))
+        settle()
+        snap("sheet/sleep-mode-sound-picker")
+        _ = swipeSheetDown()
+        XCTAssertTrue(waitUntilGone(sleepAidSheetTitle, 5))
+
+        // Wake chime picker
+        let wakeChime = anyIdentifier("sleep-mode.wake-chime")
+        XCTAssertTrue(wakeChime.waitForExistence(timeout: 5))
+        wakeChime.tap()
+        XCTAssertTrue(anyIdentifier("sleep-mode.alarm-chime-sheet").waitForExistence(timeout: 5))
+        settle()
+        snap("sheet/sleep-mode-alarm-chime")
+        _ = swipeSheetDown()
+        XCTAssertTrue(waitUntilGone("Alarm chime", 5))
+
+        // Compact wake-time picker
+        let wakeTime = anyIdentifier("sleep-mode.wake-time")
+        XCTAssertTrue(wakeTime.waitForExistence(timeout: 5))
+        wakeTime.tap()
+        settle()
+        snap("cover/sleep-mode-wake-picker")
+        wakeTime.tap()
+        settle(0.3)
+
         // Slide up the "Slide to stop" handle -> morning summary. Slide-to-confirm needs a
         // deliberate, slow drag across most of the screen height.
+        let endSession = app.buttons["sleep-mode.end-session"].firstMatch
+        XCTAssertTrue(endSession.waitForExistence(timeout: 5))
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        bottom.press(forDuration: 0.4, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.1)
-        if waitFor("Good morning!", 8) {
-            settle(); snap("cover/sleep-mode-morning")
-        }
+        bottom.press(
+            forDuration: 0.4,
+            thenDragTo: top,
+            withVelocity: .slow,
+            thenHoldForDuration: 0.1
+        )
+        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 8))
+        settle()
+        snap("cover/sleep-mode-morning")
         // No teardown needed — the caller relaunches the app after this segment.
+    }
+
+    private func captureStats() {
+        XCTAssertTrue(tapTab("Stats"))
+        XCTAssertTrue(waitFor("Sleep stages", 8), "Stats tab did not load a populated night")
+        settle()
+        snap("screen/stats-populated")
+
+        // Month calendar expands inline from the day header.
+        let dateSelector = anyIdentifier("stats.date-selector")
+        XCTAssertTrue(dateSelector.waitForExistence(timeout: 5))
+        dateSelector.tap()
+        settle()
+        snap("sheet/stats-month-calendar")
+        dateSelector.tap()
+        settle(0.4)
+
+        app.swipeUp(velocity: .slow)
+        settle()
+        snap("screen/stats-details")
+    }
+
+    private func captureAlarm(expectPopulated: Bool) {
+        XCTAssertTrue(tapTab("Alarm"))
+        XCTAssertTrue(
+            app.navigationBars["Wake-up alarms"].waitForExistence(timeout: 8),
+            "Alarm tab did not load"
+        )
+        settle()
+
+        if expectPopulated {
+            XCTAssertTrue(waitFor("Morning reset", 5), "Seeded alarm is missing")
+            snap("screen/alarm-populated")
+
+            XCTAssertTrue(tap("Morning reset"))
+            XCTAssertTrue(waitFor("Edit alarm", 6))
+            settle()
+            snap("screen/alarm-editor")
+
+            XCTAssertTrue(tap("Sound"))
+            XCTAssertTrue(waitFor("Alarm sound", 6))
+            settle()
+            snap("screen/alarm-sound-picker")
+            XCTAssertTrue(back(from: "Alarm sound"))
+            XCTAssertTrue(waitFor("Edit alarm", 5))
+
+            XCTAssertTrue(tap("Quest"))
+            XCTAssertTrue(waitFor("Wake-up quest", 6))
+            settle()
+            snap("screen/alarm-quest-picker")
+            XCTAssertTrue(back(from: "Wake-up quest"))
+            XCTAssertTrue(waitFor("Edit alarm", 5))
+            XCTAssertTrue(tap("Cancel"))
+            XCTAssertTrue(waitUntilGone("Edit alarm", 5))
+        } else {
+            XCTAssertTrue(waitFor("No alarms yet", 5), "Empty Alarm state is missing")
+            snap("screen/alarm-empty")
+        }
+    }
+
+    private func captureProfile() {
+        XCTAssertTrue(tapTab("Profile"))
+        XCTAssertTrue(waitFor("Profile", 8), "Profile tab did not load")
+        settle()
+        snap("screen/account-populated")
+
+        XCTAssertTrue(tap("Sign In"))
+        XCTAssertTrue(waitFor("Your Koala account", 6))
+        settle()
+        snap("sheet/account-sign-in")
+        XCTAssertTrue(tap("Close"))
+        XCTAssertTrue(waitUntilGone("Your Koala account", 5))
+
+        XCTAssertTrue(tap("Challenges"))
+        XCTAssertTrue(anyIdentifier("challenges.board").waitForExistence(timeout: 6))
+        settle()
+        snap("screen/challenges-board")
+        XCTAssertTrue(tap("Back"))
+        settle(0.4)
+
+        XCTAssertTrue(
+            scrollUpUntilHittable(best("Wake-up alarms"), maxSwipes: 5),
+            "Profile settings remained below the fold"
+        )
+        settle()
+        snap("screen/account-settings")
+
+        XCTAssertTrue(tap("Sleep sound"))
+        XCTAssertTrue(waitFor("Played while you drift off", 6))
+        settle()
+        snap("sheet/sound-picker")
+        XCTAssertTrue(tap("Cancel"))
+        XCTAssertTrue(waitUntilGone("Played while you drift off", 5))
+
+        XCTAssertTrue(
+            scrollUpUntilHittable(best("Koala's name"), maxSwipes: 3),
+            "Koala name setting remained below the fold"
+        )
+        XCTAssertTrue(tap("Koala's name"))
+        XCTAssertTrue(waitFor("Name your koala", 6))
+        settle()
+        snap("sheet/koala-name")
+        XCTAssertTrue(tap("Cancel"))
+        XCTAssertTrue(waitUntilGone("Name your koala", 5))
+    }
+
+    private func captureLeague() {
+        if waitFor("Join this week’s league", 2) {
+            settle()
+            snap("screen/league-join")
+            guard tap("Join this week’s league") else {
+                XCTFail("Unable to join the weekly league")
+                return
+            }
+            guard waitFor("Sleep rhythm standings", 8) || waitFor("YOUR WEEKLY LEAGUE", 2) else {
+                XCTFail("Joined league did not reveal the standings")
+                return
+            }
+            settle()
+            snap("screen/league-active")
+            return
+        }
+
+        // League participation is intentionally persistent. If a prior test run joined,
+        // capture that state first, leave, then capture the deterministic join state.
+        guard waitFor("Sleep rhythm standings", 5) || waitFor("YOUR WEEKLY LEAGUE", 2) else {
+            XCTFail("Leaderboard showed neither its join nor standings state")
+            return
+        }
+        settle()
+        snap("screen/league-active")
+        guard scrollUpUntilHittable(best("Leave weekly league"), maxSwipes: 6) else {
+            XCTFail("Leave weekly league remained below the fold")
+            return
+        }
+        XCTAssertTrue(tap("Leave weekly league"))
+        guard waitFor("Join this week’s league", 5) else {
+            XCTFail("Leaving the weekly league did not restore the join state")
+            return
+        }
+        settle()
+        snap("screen/league-join")
     }
 
     // MARK: - Launch
@@ -260,6 +634,10 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             .firstMatch
     }
 
+    private func anyIdentifier(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier]
+    }
+
     /// Best element to tap for `value`: prefer a real button (exact, then substring),
     /// then fall back to any matching element. Tapping the button avoids hitting an inner
     /// static text that isn't itself hittable.
@@ -282,6 +660,14 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     @discardableResult
     private func waitUntilGone(_ value: String, _ timeout: TimeInterval = 8) -> Bool {
         let element = anyMatch(value)
+        return waitUntilGone(element, timeout)
+    }
+
+    @discardableResult
+    private func waitUntilGone(
+        _ element: XCUIElement,
+        _ timeout: TimeInterval = 8
+    ) -> Bool {
         guard element.exists else { return true }
 
         let deadline = Date().addingTimeInterval(timeout)
@@ -301,6 +687,65 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         } else {
             e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
+        return true
+    }
+
+    @discardableResult
+    private func scrollUpUntilHittable(
+        _ element: XCUIElement,
+        maxSwipes: Int
+    ) -> Bool {
+        guard element.waitForExistence(timeout: 5) else { return false }
+
+        func isClearOfFloatingTabBar() -> Bool {
+            let homeTab = app.buttons["tab.Home"]
+            guard homeTab.exists else { return element.isHittable }
+            return element.isHittable && element.frame.maxY < homeTab.frame.minY - 8
+        }
+
+        if isClearOfFloatingTabBar() { return true }
+
+        for _ in 0..<maxSwipes {
+            app.swipeUp(velocity: .slow)
+            settle(0.35)
+            if isClearOfFloatingTabBar() { return true }
+        }
+        return isClearOfFloatingTabBar()
+    }
+
+    @discardableResult
+    private func tapOnboardingPrimary(_ timeout: TimeInterval = 6) -> Bool {
+        let button = app.buttons["onboarding.primary-action"]
+        guard button.waitForExistence(timeout: timeout) else { return false }
+        button.tap()
+        return true
+    }
+
+    @discardableResult
+    private func pressAndHold(
+        _ value: String,
+        duration: TimeInterval,
+        timeout: TimeInterval = 6
+    ) -> Bool {
+        guard anyMatch(value).waitForExistence(timeout: timeout) else { return false }
+        let element = best(value)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: duration)
+        return true
+    }
+
+    @discardableResult
+    private func drawSignature(timeout: TimeInterval = 6) -> Bool {
+        let pad = anyIdentifier("onboarding.commitment-signature")
+        guard pad.waitForExistence(timeout: timeout) else { return false }
+        let start = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.68))
+        let end = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.34))
+        start.press(
+            forDuration: 0.08,
+            thenDragTo: end,
+            withVelocity: .slow,
+            thenHoldForDuration: 0
+        )
         return true
     }
 
@@ -326,8 +771,25 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     }
 
     @discardableResult
+    private func back(from navigationTitle: String) -> Bool {
+        let navigationBar = app.navigationBars[navigationTitle]
+        guard navigationBar.waitForExistence(timeout: 3) else { return false }
+        let button = navigationBar.buttons.firstMatch
+        guard button.waitForExistence(timeout: 3) else { return false }
+        button.tap()
+        return true
+    }
+
+    @discardableResult
     private func swipeSheetDown() -> Bool {
-        app.swipeDown(velocity: .fast)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
+        top.press(
+            forDuration: 0.15,
+            thenDragTo: bottom,
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
         return true
     }
 
@@ -343,5 +805,11 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         add(attachment)
         print("KOALASNAP \(key)")
         return true
+    }
+}
+
+private extension XCUIElement {
+    var valueString: String {
+        (value as? String) ?? ""
     }
 }

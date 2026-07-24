@@ -29,6 +29,20 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DC4313796E5302AB5E6C349F"
+               BuildableName = "KoalaTests.xctest"
+               BlueprintName = "KoalaTests"
+               ReferencedContainer = "container:KoalaSleep.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "2F10DCADB8711F1ABE393BD5"
                BuildableName = "KoalaUITests.xctest"
                BlueprintName = "KoalaUITests"
@@ -53,6 +67,17 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DC4313796E5302AB5E6C349F"
+               BuildableName = "KoalaTests.xctest"
+               BlueprintName = "KoalaTests"
+               ReferencedContainer = "container:KoalaSleep.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
          <TestableReference
             skipped = "NO"
             parallelizable = "NO">

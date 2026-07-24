@@ -2,14 +2,9 @@ import SwiftUI
 
 struct RoutineView: View {
     @EnvironmentObject private var store: KoalaStore
-    @StateObject private var reminders = ReminderService()
-
-    private var wakeBinding: Binding<Date> {
-        Binding(
-            get: { store.alarmSettings.wakeDate },
-            set: { store.setWakeTime($0) }
-        )
-    }
+    @EnvironmentObject private var progression: ProgressionStore
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
+    @State private var showingWakeAlarms = false
 
     var body: some View {
         NavigationStack {
@@ -28,7 +23,17 @@ struct RoutineView: View {
                         SectionTitle("Today")
                         ForEach(store.habits) { habit in
                             HabitRow(habit: habit) {
+                                let isCompleting = !habit.isDone()
                                 store.toggleHabit(habit)
+                                if isCompleting {
+                                    progression.award(
+                                        .quest,
+                                        sourceEventID: .daily(
+                                            "routine-habit",
+                                            entityID: habit.id.uuidString
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -42,91 +47,14 @@ struct RoutineView: View {
             .navigationTitle("Routine")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .sheet(isPresented: $showingWakeAlarms) {
+            WakeAlarmManagementHost()
+        }
     }
 
     private var alarmPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Wake alarm")
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(KoalaTheme.primaryText)
-                    Text("Ring at your wake time, with optional smart-window nudges.")
-                        .font(.callout)
-                        .foregroundStyle(KoalaTheme.secondaryText)
-                }
-                Spacer()
-                Toggle("", isOn: $store.alarmSettings.isEnabled)
-                    .labelsHidden()
-                    .tint(KoalaTheme.teal)
-            }
-
-            DatePicker("Wake time", selection: wakeBinding, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.compact)
-                .tint(KoalaTheme.teal)
-
-            Toggle("Smart wake window", isOn: Binding(
-                get: { store.alarmSettings.smartWakeEnabled },
-                set: { isOn in
-                    store.alarmSettings.smartWakeEnabled = isOn
-                    if isOn && store.alarmSettings.smartWindowMinutes == 0 {
-                        store.alarmSettings.smartWindowMinutes = 25
-                    }
-                }
-            ))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(KoalaTheme.primaryText)
-            .tint(KoalaTheme.teal)
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Wake window")
-                    Spacer()
-                    Text(store.alarmSettings.smartWakeEnabled ? "\(store.alarmSettings.smartWindowMinutes)m" : "Off")
-                        .foregroundStyle(KoalaTheme.teal)
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(KoalaTheme.primaryText)
-                Slider(value: Binding(
-                    get: { Double(max(5, store.alarmSettings.smartWindowMinutes)) },
-                    set: { store.alarmSettings.smartWindowMinutes = Int($0.rounded()) }
-                ), in: 5...45, step: 5)
-                .tint(KoalaTheme.teal)
-                .disabled(!store.alarmSettings.smartWakeEnabled)
-                .opacity(store.alarmSettings.smartWakeEnabled ? 1 : 0.45)
-            }
-
-            Button {
-                Task {
-                    // Schedule the evening wind-down nudge AND the morning gentle
-                    // wake alarm for the current wake settings.
-                    await reminders.scheduleBedtimeReminder(for: store.alarmSettings)
-                    await reminders.scheduleWakeAlarm(store.alarmSettings)
-                }
-            } label: {
-                Label(reminderButtonTitle, systemImage: "bell.badge.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .tint(KoalaTheme.amber)
-
-            Text("Gentle wake sends notifications across your wake window. iOS can't guarantee a loud alarm in the background, so keep a backup alarm for must-wake mornings.")
-                .font(.caption)
-                .foregroundStyle(KoalaTheme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(18)
-        .koalaPanel()
-    }
-
-    private var reminderButtonTitle: String {
-        switch reminders.state {
-        case .scheduled: "Reminders & gentle wake set"
-        case .denied: "Notifications blocked"
-        case .failed: "Try reminders again"
-        case .idle: "Schedule reminders & gentle wake"
+        WakeAlarmHomeCard(alarms: wakeAlarms.alarms) {
+            showingWakeAlarms = true
         }
     }
 

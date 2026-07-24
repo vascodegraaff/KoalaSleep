@@ -6,6 +6,15 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Koala</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -18,35 +27,46 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>ACCOUNT_API_ENDPOINT</key>
+	<string>$(ACCOUNT_API_ENDPOINT)</string>
+	<key>GIDClientID</key>
+	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
+	<key>GIDServerClientID</key>
+	<string>$(GOOGLE_SERVER_CLIENT_ID)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<!-- Overnight sleep tracking samples the microphone for hours. The `audio` background
-	     mode keeps the active .record AVAudioSession (and the engine tap) capturing after
-	     the app backgrounds or the screen locks. Background audio needs no entitlement. -->
+	<key>MIXPANEL_PROJECT_TOKEN</key>
+	<string>$(MIXPANEL_PROJECT_TOKEN)</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Koala uses alarms to wake you at the time you choose and begin your selected wake-up quest.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Koala uses the camera for photo quests and silent Handstand clips, then sends only the capture you make through Koala's secure service to Gemini for verification.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Koala uses the microphone during sleep sessions to save local sleep audio for playback and estimate restlessness, snoring, and talking from sound patterns.</string>
+	<key>NSUserNotificationsUsageDescription</key>
+	<string>Koala can send quiet bedtime and wake-window reminders when you enable them.</string>
+	<key>QUEST_VERIFICATION_ENDPOINT</key>
+	<string>$(QUEST_VERIFICATION_ENDPOINT)</string>
+	<key>REVENUECAT_API_KEY</key>
+	<string>$(REVENUECAT_API_KEY)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
 	</array>
-	<key>DEBUG_FORCE_ONBOARDING</key>
-	<false/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>SplashArtwork</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Koala uses the microphone during sleep sessions to save local sleep audio for playback and estimate restlessness, snoring, and talking from sound patterns.</string>
-	<key>NSUserNotificationsUsageDescription</key>
-	<string>Koala can send quiet bedtime and wake-window reminders when you enable them.</string>
-	<key>REVENUECAT_API_KEY</key>
-	<string>$(REVENUECAT_API_KEY)</string>
-	<!-- Koala only uses standard HTTPS (exempt encryption), so no export-compliance
-	     documentation is required. Declaring this skips the per-build TestFlight prompt. -->
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 </dict>
 </plist>

@@ -7,39 +7,119 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		035D922F16B00FC8C07059DC /* ProgressionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA84D64FB124E06A2ABA2AEA /* ProgressionStore.swift */; };
+		039F7936E2C0BD0038766362 /* WakeAlarmManagementHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FDE7979674E84CAB415101 /* WakeAlarmManagementHost.swift */; };
 		051FC24F12E13762F68F344F /* AchievementUnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */; };
+		0B31DF383EF0F757934156C9 /* HandstandMissionSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 126804C4BCDD65DBE8A2EDC8 /* HandstandMissionSession.swift */; };
 		16FF7155667136DFFBC7C62F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420E72F612FB782FA1AA739D /* Components.swift */; };
+		1CD840B85C2395FC89B3FB39 /* OnboardingSleepProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F79DD305EEB58B1E037EBDAC /* OnboardingSleepProfileTests.swift */; };
 		1D674D0F9961ACD5D37618F4 /* KoalaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB2295FA5C0BC5136096830 /* KoalaApp.swift */; };
+		21372AD0DF5A29B6A239F382 /* SleepTrackingBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11CF31DA6AFC0F42FD96173 /* SleepTrackingBackground.swift */; };
+		224F480485F39A8BFAD4637F /* WakeAlarmHomeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FFFC77523B5BB0768AECCD5 /* WakeAlarmHomeCard.swift */; };
+		27EABD1DF03080DC75A9EA08 /* ObjectHuntMissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E7C2BAB9BA19F409C9E6FF /* ObjectHuntMissionView.swift */; };
 		2810D01EFC399B0BCC021820 /* ReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64D7220D7AF248A14DC1CEA /* ReminderService.swift */; };
 		282A95E135C30CD0884D83B0 /* TrackSleepView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269741A11918B278D0F6801A /* TrackSleepView.swift */; };
+		2A31A2BCFAC6606EE9264716 /* OnboardingNarrativeChapterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4860B49B14B56C97448BC9E /* OnboardingNarrativeChapterViews.swift */; };
+		2B247F93DC90995FE2900E8C /* OnboardingChapterProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77B9E86BD61692E2AACFFDC /* OnboardingChapterProgressBar.swift */; };
 		3129E1E7D47247DE724FA943 /* RevenueCatUI in Frameworks */ = {isa = PBXBuildFile; productRef = 9EEF76EE75CB0F7DF8B1CF82 /* RevenueCatUI */; };
+		32E9B0FEC86C958D0E26DDBB /* ObjectHuntDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EFCD9EDB56AC0C73C9DCE8 /* ObjectHuntDomain.swift */; };
 		35A175A1F83C5E2A6346BB45 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 57715DF42CCD59DDCCF8A58A /* RevenueCat */; };
 		37425C82DE3FBE1F1C57D7DE /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EFB39CF0E8EB130141DEF7A /* AccountView.swift */; };
+		3A208E5686EEE21F39D82758 /* project_koala.riv in Resources */ = {isa = PBXBuildFile; fileRef = 8906FA1F3CEF73D3B4B40E41 /* project_koala.riv */; };
+		3AEE5F157CC9355F398D3DE3 /* WakeAlarmStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32D0B1FC058FE9334080C0F8 /* WakeAlarmStoreTests.swift */; };
 		3BD3C76F53113414955F4F31 /* rain-on-leaves.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */; };
+		3D8A0F61EF843D70E6A5AD56 /* WakeAlarmEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF7D806638CB2E316838530 /* WakeAlarmEditorView.swift */; };
+		3DEB5EF08EC150D281147098 /* AccountSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A271C633298EC6C505375B42 /* AccountSessionController.swift */; };
 		40DC2642EDA6D64B990F23D8 /* KoalaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC920D25B90D9743DD070CE /* KoalaTheme.swift */; };
+		45AF565517544D27671E8D58 /* AlarmChimePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833CAEE1607003B9A0232DFA /* AlarmChimePickerView.swift */; };
+		48768F05A715FC1AB7A976D4 /* SleepSessionOutcomeClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B36EA48C6DB7AB512C5958 /* SleepSessionOutcomeClassifierTests.swift */; };
+		487EA836BC133C47DFBBF35C /* WakeFlowRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAFF9500A130F08E805C1488 /* WakeFlowRouter.swift */; };
 		499F0F2450648BA7F90E801C /* ocean-waves.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9694247F0A4846D5020A8759 /* ocean-waves.m4a */; };
+		4C706E14B8760B49856E975D /* OnboardingAccountCommunityChapterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4E9838445053A7E34D3315 /* OnboardingAccountCommunityChapterViews.swift */; };
+		5370A02361DB95BBD693E1A5 /* MissionSelectionIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C74B0E2A8F16D6B4F4EDF97E /* MissionSelectionIntegrationTests.swift */; };
+		5A1A0FFEFA3007E8DE072155 /* XPProgression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B0CD207B7BBF4BEF3D35BA /* XPProgression.swift */; };
+		5B086609ED88B18551F86446 /* WakeCompletionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E31B938C6A8B1FC16286EB5 /* WakeCompletionStore.swift */; };
+		5B1D7E265A07E19854C4153B /* HandstandMissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F356EBFE6C16AD3F5694497 /* HandstandMissionTests.swift */; };
+		5D23BB8F38BC55D018B49DD4 /* AlarmKitWakeAlarmAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8A1D3E2A3BC3351C7811A1 /* AlarmKitWakeAlarmAdapter.swift */; };
 		5E503FEA1756F162A98CD4AB /* KoalaFlowSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */; };
 		60EDBF482695E7FD9AA7E0E8 /* SoundsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521E746ECC301BFB00E04BA2 /* SoundsView.swift */; };
 		613A5662887892C7CA81D11D /* SleepSoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */; };
+		64FCEF8FE69B5F5FE8467ED4 /* CloudflareObjectHuntVerifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52734BCC9D509BE55A254BCF /* CloudflareObjectHuntVerifier.swift */; };
+		67B35A3747C18BA27A1D7CD7 /* LeagueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F89AEA3AA4F8518A425C80 /* LeagueView.swift */; };
+		684F5C4F43124C08CC73A32A /* ObjectHuntCameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A68E826CAB674D70119D80E /* ObjectHuntCameraPreview.swift */; };
+		6DAF4865156F6CD6FB96D764 /* PersonalizedPlanStoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905EF0FC65A684856CD95F5D /* PersonalizedPlanStoryView.swift */; };
+		7177BCDE537E83BE2EDCCB5D /* KoalaInstallationIdentifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 149D25C85E569ED96DFA1D90 /* KoalaInstallationIdentifier.swift */; };
 		71F8F9F401290CDFC0474F85 /* KoalaPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CD3AE4D5456CEF6150D06C /* KoalaPaywallView.swift */; };
+		740FF3242DEA54695ADFF1D4 /* OnboardingGoalPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E759D07828689F9624AC57 /* OnboardingGoalPlanView.swift */; };
+		7B233173F2E1C0D57D479CF1 /* VerifiedSocialProofView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A205D15AC74A18D4A5E7AF5D /* VerifiedSocialProofView.swift */; };
+		7C4C554F3169E61812017D75 /* OnboardingSleepPatternExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4EA7C6C7250C12024213D3 /* OnboardingSleepPatternExplainer.swift */; };
+		7EF10A2635711E0CD2D30B03 /* WakeAlarmStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28ACA0958D731522C1ECCBAD /* WakeAlarmStore.swift */; };
+		804837535214CAC8BBC9D998 /* AccountSignInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52BAC66114F48E60FC0C92D9 /* AccountSignInSheet.swift */; };
 		80D95FC68679098BD9949C4F /* AlarmPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5051AA442991C79996C093F3 /* AlarmPlayer.swift */; };
+		810C7448FDD1046436A1B64C /* OnboardingXPLevelsExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C184080A3B7D6245229630 /* OnboardingXPLevelsExplainer.swift */; };
 		843B5D4E346149E74CBC199A /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 803D5089ED0C425EAAF38F1D /* OnboardingView.swift */; };
+		85799256927A8ED9B19968C3 /* ObjectHuntRecognitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B53D06235F8DA0AA2881E20C /* ObjectHuntRecognitionTests.swift */; };
+		85853114B53C1CB391244146 /* LiveLeaderboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC5F15736EED57E94E6DAD4 /* LiveLeaderboardStore.swift */; };
+		85B1454424F0D72CFEBC71C8 /* RiveRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = DA2E40F397EF3BAE13DF71A9 /* RiveRuntime */; };
+		8D0260D9B79120CDDF1781CE /* SleepSessionOutcomeNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A371B4119D9D29C4D6F833D3 /* SleepSessionOutcomeNotice.swift */; };
+		900CFDB90B76471A85D315FF /* AlarmDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 876D41B25589BBAC777BDD60 /* AlarmDomain.swift */; };
+		9318A135F29610CDF43A72F6 /* OnboardingRecoveryHeartsExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C820342304474327F15898 /* OnboardingRecoveryHeartsExplainer.swift */; };
+		93C75FFBB36F8E618ED45C91 /* GoodMorningSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27B688443FA3D8B069CF116 /* GoodMorningSummaryView.swift */; };
+		9431F93E4F160660AC9A92BA /* PendingWakeRouteSignalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A47B99C33E155539D215E330 /* PendingWakeRouteSignalStore.swift */; };
+		94AFBC9B99FE6C4BB8796CD4 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = FEED1D510B2D0084C6823799 /* GoogleSignIn */; };
+		95CBF2250C0A57C88B91F74D /* WakeAlarmCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29D8E452CAF6690E061E59A6 /* WakeAlarmCoordinator.swift */; };
 		9849F0988C236E93D381B0A6 /* RoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */; };
+		9E0A753B632CA8D226D9B3F0 /* MissionKoalaBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48486B30894BCB98028EF9FD /* MissionKoalaBackdrop.swift */; };
 		9FD98BFCE446DBACBFA41B40 /* KoalaSubscriptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68782B076BF31268BE472205 /* KoalaSubscriptionTests.swift */; };
+		A112DBBFECC7740F38E12EE8 /* HandstandMissionDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88DA18E8D42D01CA532B6E29 /* HandstandMissionDomain.swift */; };
+		A1AC6BE2DB70707A86447EF3 /* XPProgressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 223F1612EDB9B05678EB22F9 /* XPProgressionTests.swift */; };
+		A36C02B6CAD77EB0C4667969 /* ObjectHuntCameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81648880F3C5D97B14676368 /* ObjectHuntCameraService.swift */; };
+		A525EC9B1DB38EA3CCA4F41B /* Mixpanel in Frameworks */ = {isa = PBXBuildFile; productRef = 0C616F3534305D9EDBFCAF17 /* Mixpanel */; };
+		A72651396E677EEB8A12E0F2 /* WakeCompletionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59800C714E5E86988D98DFE6 /* WakeCompletionStoreTests.swift */; };
+		AB03083E948A0220E92CAD2A /* AchievementPresentationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3318BFEF585D0DA1BB9B11E2 /* AchievementPresentationStore.swift */; };
+		AB711AEACC728A59DC58CF09 /* WakeAlarmPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D8BD198E2E425476A2F22B9 /* WakeAlarmPresentationTests.swift */; };
 		AE9396B18CBCFBC10AEED25F /* SleepModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */; };
 		AEEA226ECAA4F5E5C3683832 /* night-forest.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F8C5DD388F23C445DD4E2311 /* night-forest.m4a */; };
+		B3D341C235937B14259FDD44 /* SleepSessionOutcomeClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A795A138C0947D4EA883D0 /* SleepSessionOutcomeClassifier.swift */; };
 		B8F7151CB424404AED87CF88 /* KoalaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */; };
+		BAB101D045248D4A8290F644 /* WakeAlarmFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2A0DE626B6AA648663B7FB /* WakeAlarmFoundationTests.swift */; };
+		BEE996A2C52F71C7781F6334 /* WakeAlarmPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D469D9E4CAE02DDFE94497 /* WakeAlarmPresentation.swift */; };
 		C4910B826539FE5CB2B6653C /* SleepAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */; };
+		C639E7DC215632527C619BBF /* WakeAlarmModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D277A5B8AE5B349EDC39B73B /* WakeAlarmModels.swift */; };
 		C96584F99103A97A483337CE /* StatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D7DD67A10E13A248195B4C /* StatisticsView.swift */; };
 		CC03121D520C88F75B999254 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C9343DE42C916B337EECFF /* SubscriptionStore.swift */; };
+		CE10FE7700CDD28375035B2E /* OnboardingBadgesChallengesExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53ADB3158BA0ED9C0557956 /* OnboardingBadgesChallengesExplainer.swift */; };
+		CF620B7455E5507248BB38D1 /* OnboardingRewardPremiumChapterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718763AE88CAD7835DAA5A9A /* OnboardingRewardPremiumChapterViews.swift */; };
+		D1396932249D8E9C7AE5B595 /* OnboardingTwentyOneDayJourney.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56B1964C7803E196B3AE4232 /* OnboardingTwentyOneDayJourney.swift */; };
+		D19C1430CA36B6996DE405A8 /* WakeMissionSafetyIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78151C6C4A5E43B319B19F5D /* WakeMissionSafetyIntegrationTests.swift */; };
+		D1FFF6D70B2249ED01A4134F /* AchievementPresentationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC35A6E4D32AEFBEC64EF06F /* AchievementPresentationStoreTests.swift */; };
+		D2396995DB74237502115F64 /* ProgressionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 080E1AF327BFB6AFBC87AD28 /* ProgressionCard.swift */; };
+		D611D7CF1C4A912559B579CD /* WakeAlarmManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46C4B5EF165350690BA03DD5 /* WakeAlarmManagementView.swift */; };
 		D6883C7BD7D541D5F72D7C7E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CB3CF97F4A2B8384C5E915A /* ContentView.swift */; };
+		DC3330DCC3B8B49D31952A76 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 713DFA7D1DB070DB60DB9006 /* GoogleSignInSwift */; };
+		E4B7652672E0F2E091615394 /* HandstandMissionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF0BE7C0FD109EF6E15AC6C /* HandstandMissionService.swift */; };
+		E5AFE627C4C71AFFA66864AB /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB23DA376E67AB4CC9CCE41 /* AnalyticsService.swift */; };
+		E7818CFE9B818CB2D6CE5439 /* PersonalizedTransformationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08DE770E3373A3590B7FFAA9 /* PersonalizedTransformationView.swift */; };
 		E917514A5BC05F14628D088E /* SleepPhaseAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */; };
+		EB08B56DB5F2C673E68EBEF5 /* StartWakeMissionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D92B1E84D3A32AE4C95FBE75 /* StartWakeMissionIntent.swift */; };
 		EE396E9D21D090DC148E2041 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00F70255319FB022AD121ACF /* Assets.xcassets */; };
 		EF7CC62815A3BDF8BA0502E5 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */; };
+		F1800969DC6C76159B3ABEEF /* OnboardingSleepStreakExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4379E3732E027BF500D0F3A9 /* OnboardingSleepStreakExplainer.swift */; };
 		F1BE41DBF766EA57097EFE28 /* ThirdPartyAudioLicenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = FE22732150D85C88A4FA6A66 /* ThirdPartyAudioLicenses.txt */; };
+		F4D95C0A0E5E315BAE47CC9D /* OnboardingProgressLoopExplainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDE6353B2956CF81FCA4A32 /* OnboardingProgressLoopExplainer.swift */; };
+		F744CBEFA6753312B9759AF9 /* HandstandMissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9756D8F9FA572EFCF4FD092C /* HandstandMissionView.swift */; };
+		FBF470F9527695661813BAEB /* AlarmDomainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43B105ECE469BEC9F7FD057 /* AlarmDomainTests.swift */; };
+		FC33AFBF70EEECDBA93C3801 /* MorningCheckInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5172944102242D68073EFE27 /* MorningCheckInSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4B611401556C72CF1BE59644 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB52ADE085E0C1C76D40D126 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0352DFF6C282C7F59FC4DDB1;
+			remoteInfo = Koala;
+		};
 		DF65C2F8EA41E8583BFCCBDD /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CB52ADE085E0C1C76D40D126 /* Project object */;
@@ -52,35 +132,105 @@
 /* Begin PBXFileReference section */
 		00F70255319FB022AD121ACF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		02C999D589137D5FB5B7D0AC /* Koala.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Koala.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		03B36EA48C6DB7AB512C5958 /* SleepSessionOutcomeClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSessionOutcomeClassifierTests.swift; sourceTree = "<group>"; };
+		080E1AF327BFB6AFBC87AD28 /* ProgressionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionCard.swift; sourceTree = "<group>"; };
+		08DE770E3373A3590B7FFAA9 /* PersonalizedTransformationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalizedTransformationView.swift; sourceTree = "<group>"; };
+		08E7C2BAB9BA19F409C9E6FF /* ObjectHuntMissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectHuntMissionView.swift; sourceTree = "<group>"; };
 		0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepAudioRecorder.swift; sourceTree = "<group>"; };
+		0E31B938C6A8B1FC16286EB5 /* WakeCompletionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeCompletionStore.swift; sourceTree = "<group>"; };
+		126804C4BCDD65DBE8A2EDC8 /* HandstandMissionSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandstandMissionSession.swift; sourceTree = "<group>"; };
+		149D25C85E569ED96DFA1D90 /* KoalaInstallationIdentifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaInstallationIdentifier.swift; sourceTree = "<group>"; };
 		17C9343DE42C916B337EECFF /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
+		17F89AEA3AA4F8518A425C80 /* LeagueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeagueView.swift; sourceTree = "<group>"; };
 		1CB3CF97F4A2B8384C5E915A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		223F1612EDB9B05678EB22F9 /* XPProgressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPProgressionTests.swift; sourceTree = "<group>"; };
 		269741A11918B278D0F6801A /* TrackSleepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackSleepView.swift; sourceTree = "<group>"; };
+		28ACA0958D731522C1ECCBAD /* WakeAlarmStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmStore.swift; sourceTree = "<group>"; };
+		29D8E452CAF6690E061E59A6 /* WakeAlarmCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmCoordinator.swift; sourceTree = "<group>"; };
+		32D0B1FC058FE9334080C0F8 /* WakeAlarmStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmStoreTests.swift; sourceTree = "<group>"; };
+		3318BFEF585D0DA1BB9B11E2 /* AchievementPresentationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementPresentationStore.swift; sourceTree = "<group>"; };
 		420E72F612FB782FA1AA739D /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		4379E3732E027BF500D0F3A9 /* OnboardingSleepStreakExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSleepStreakExplainer.swift; sourceTree = "<group>"; };
+		46C4B5EF165350690BA03DD5 /* WakeAlarmManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmManagementView.swift; sourceTree = "<group>"; };
+		48486B30894BCB98028EF9FD /* MissionKoalaBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionKoalaBackdrop.swift; sourceTree = "<group>"; };
+		4DC5F15736EED57E94E6DAD4 /* LiveLeaderboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLeaderboardStore.swift; sourceTree = "<group>"; };
 		4EB2295FA5C0BC5136096830 /* KoalaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaApp.swift; sourceTree = "<group>"; };
+		4F356EBFE6C16AD3F5694497 /* HandstandMissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandstandMissionTests.swift; sourceTree = "<group>"; };
 		5051AA442991C79996C093F3 /* AlarmPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmPlayer.swift; sourceTree = "<group>"; };
+		50C184080A3B7D6245229630 /* OnboardingXPLevelsExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingXPLevelsExplainer.swift; sourceTree = "<group>"; };
 		50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepPhaseAnalyzer.swift; sourceTree = "<group>"; };
+		5172944102242D68073EFE27 /* MorningCheckInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningCheckInSheet.swift; sourceTree = "<group>"; };
+		51EFCD9EDB56AC0C73C9DCE8 /* ObjectHuntDomain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectHuntDomain.swift; sourceTree = "<group>"; };
 		521E746ECC301BFB00E04BA2 /* SoundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundsView.swift; sourceTree = "<group>"; };
+		52734BCC9D509BE55A254BCF /* CloudflareObjectHuntVerifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudflareObjectHuntVerifier.swift; sourceTree = "<group>"; };
+		52BAC66114F48E60FC0C92D9 /* AccountSignInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSignInSheet.swift; sourceTree = "<group>"; };
+		56B1964C7803E196B3AE4232 /* OnboardingTwentyOneDayJourney.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTwentyOneDayJourney.swift; sourceTree = "<group>"; };
+		59800C714E5E86988D98DFE6 /* WakeCompletionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeCompletionStoreTests.swift; sourceTree = "<group>"; };
+		5A68E826CAB674D70119D80E /* ObjectHuntCameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectHuntCameraPreview.swift; sourceTree = "<group>"; };
+		64A795A138C0947D4EA883D0 /* SleepSessionOutcomeClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSessionOutcomeClassifier.swift; sourceTree = "<group>"; };
 		68782B076BF31268BE472205 /* KoalaSubscriptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaSubscriptionTests.swift; sourceTree = "<group>"; };
+		6BDE6353B2956CF81FCA4A32 /* OnboardingProgressLoopExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingProgressLoopExplainer.swift; sourceTree = "<group>"; };
+		718763AE88CAD7835DAA5A9A /* OnboardingRewardPremiumChapterViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingRewardPremiumChapterViews.swift; sourceTree = "<group>"; };
+		72B0CD207B7BBF4BEF3D35BA /* XPProgression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPProgression.swift; sourceTree = "<group>"; };
+		78151C6C4A5E43B319B19F5D /* WakeMissionSafetyIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeMissionSafetyIntegrationTests.swift; sourceTree = "<group>"; };
 		7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSoundPlayer.swift; sourceTree = "<group>"; };
 		803D5089ED0C425EAAF38F1D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		81648880F3C5D97B14676368 /* ObjectHuntCameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectHuntCameraService.swift; sourceTree = "<group>"; };
+		81FDE7979674E84CAB415101 /* WakeAlarmManagementHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmManagementHost.swift; sourceTree = "<group>"; };
+		833CAEE1607003B9A0232DFA /* AlarmChimePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmChimePickerView.swift; sourceTree = "<group>"; };
 		838CA8C831B8B8DD94B56CD2 /* KoalaFlowSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaFlowSnapshotTests.swift; sourceTree = "<group>"; };
+		876D41B25589BBAC777BDD60 /* AlarmDomain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmDomain.swift; sourceTree = "<group>"; };
+		88DA18E8D42D01CA532B6E29 /* HandstandMissionDomain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandstandMissionDomain.swift; sourceTree = "<group>"; };
+		8906FA1F3CEF73D3B4B40E41 /* project_koala.riv */ = {isa = PBXFileReference; path = project_koala.riv; sourceTree = "<group>"; };
+		8DEA7864FC98FDB4F976DA9F /* KoalaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KoalaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EC920D25B90D9743DD070CE /* KoalaTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaTheme.swift; sourceTree = "<group>"; };
 		8EFB39CF0E8EB130141DEF7A /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		905EF0FC65A684856CD95F5D /* PersonalizedPlanStoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalizedPlanStoryView.swift; sourceTree = "<group>"; };
 		9694247F0A4846D5020A8759 /* ocean-waves.m4a */ = {isa = PBXFileReference; path = "ocean-waves.m4a"; sourceTree = "<group>"; };
+		9756D8F9FA572EFCF4FD092C /* HandstandMissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandstandMissionView.swift; sourceTree = "<group>"; };
+		99E759D07828689F9624AC57 /* OnboardingGoalPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalPlanView.swift; sourceTree = "<group>"; };
+		9AF0BE7C0FD109EF6E15AC6C /* HandstandMissionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandstandMissionService.swift; sourceTree = "<group>"; };
+		9D8BD198E2E425476A2F22B9 /* WakeAlarmPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmPresentationTests.swift; sourceTree = "<group>"; };
+		9FFFC77523B5BB0768AECCD5 /* WakeAlarmHomeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmHomeCard.swift; sourceTree = "<group>"; };
+		A205D15AC74A18D4A5E7AF5D /* VerifiedSocialProofView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifiedSocialProofView.swift; sourceTree = "<group>"; };
+		A271C633298EC6C505375B42 /* AccountSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSessionController.swift; sourceTree = "<group>"; };
+		A371B4119D9D29C4D6F833D3 /* SleepSessionOutcomeNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSessionOutcomeNotice.swift; sourceTree = "<group>"; };
+		A43B105ECE469BEC9F7FD057 /* AlarmDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmDomainTests.swift; sourceTree = "<group>"; };
+		A47B99C33E155539D215E330 /* PendingWakeRouteSignalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingWakeRouteSignalStore.swift; sourceTree = "<group>"; };
+		A4860B49B14B56C97448BC9E /* OnboardingNarrativeChapterViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingNarrativeChapterViews.swift; sourceTree = "<group>"; };
+		A5C820342304474327F15898 /* OnboardingRecoveryHeartsExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingRecoveryHeartsExplainer.swift; sourceTree = "<group>"; };
+		AC35A6E4D32AEFBEC64EF06F /* AchievementPresentationStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementPresentationStoreTests.swift; sourceTree = "<group>"; };
+		B3D469D9E4CAE02DDFE94497 /* WakeAlarmPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmPresentation.swift; sourceTree = "<group>"; };
 		B4D7DD67A10E13A248195B4C /* StatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsView.swift; sourceTree = "<group>"; };
+		B53D06235F8DA0AA2881E20C /* ObjectHuntRecognitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectHuntRecognitionTests.swift; sourceTree = "<group>"; };
+		BA2A0DE626B6AA648663B7FB /* WakeAlarmFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmFoundationTests.swift; sourceTree = "<group>"; };
+		BA4E9838445053A7E34D3315 /* OnboardingAccountCommunityChapterViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingAccountCommunityChapterViews.swift; sourceTree = "<group>"; };
+		BB4EA7C6C7250C12024213D3 /* OnboardingSleepPatternExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSleepPatternExplainer.swift; sourceTree = "<group>"; };
 		BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaStore.swift; sourceTree = "<group>"; };
+		C74B0E2A8F16D6B4F4EDF97E /* MissionSelectionIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionSelectionIntegrationTests.swift; sourceTree = "<group>"; };
 		C883843026D922B92F48F317 /* Koala.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Koala.xcconfig; sourceTree = "<group>"; };
+		CBF7D806638CB2E316838530 /* WakeAlarmEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmEditorView.swift; sourceTree = "<group>"; };
+		CD8A1D3E2A3BC3351C7811A1 /* AlarmKitWakeAlarmAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitWakeAlarmAdapter.swift; sourceTree = "<group>"; };
 		CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineView.swift; sourceTree = "<group>"; };
+		D11CF31DA6AFC0F42FD96173 /* SleepTrackingBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepTrackingBackground.swift; sourceTree = "<group>"; };
+		D277A5B8AE5B349EDC39B73B /* WakeAlarmModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeAlarmModels.swift; sourceTree = "<group>"; };
 		D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KoalaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D92B1E84D3A32AE4C95FBE75 /* StartWakeMissionIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartWakeMissionIntent.swift; sourceTree = "<group>"; };
+		DAFF9500A130F08E805C1488 /* WakeFlowRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeFlowRouter.swift; sourceTree = "<group>"; };
 		E044BD09CB0753A78E92451E /* rain-on-leaves.m4a */ = {isa = PBXFileReference; path = "rain-on-leaves.m4a"; sourceTree = "<group>"; };
 		E23A1093FFBA081C6EF7ECB6 /* SleepModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepModels.swift; sourceTree = "<group>"; };
+		E27B688443FA3D8B069CF116 /* GoodMorningSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoodMorningSummaryView.swift; sourceTree = "<group>"; };
+		E53ADB3158BA0ED9C0557956 /* OnboardingBadgesChallengesExplainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingBadgesChallengesExplainer.swift; sourceTree = "<group>"; };
 		E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementUnlockView.swift; sourceTree = "<group>"; };
+		E77B9E86BD61692E2AACFFDC /* OnboardingChapterProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingChapterProgressBar.swift; sourceTree = "<group>"; };
 		F5CD3AE4D5456CEF6150D06C /* KoalaPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KoalaPaywallView.swift; sourceTree = "<group>"; };
 		F64D7220D7AF248A14DC1CEA /* ReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderService.swift; sourceTree = "<group>"; };
 		F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		F79DD305EEB58B1E037EBDAC /* OnboardingSleepProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSleepProfileTests.swift; sourceTree = "<group>"; };
 		F8C5DD388F23C445DD4E2311 /* night-forest.m4a */ = {isa = PBXFileReference; path = "night-forest.m4a"; sourceTree = "<group>"; };
+		FA84D64FB124E06A2ABA2AEA /* ProgressionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionStore.swift; sourceTree = "<group>"; };
 		FE22732150D85C88A4FA6A66 /* ThirdPartyAudioLicenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyAudioLicenses.txt; sourceTree = "<group>"; };
+		FEB23DA376E67AB4CC9CCE41 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,19 +240,64 @@
 			files = (
 				35A175A1F83C5E2A6346BB45 /* RevenueCat in Frameworks */,
 				3129E1E7D47247DE724FA943 /* RevenueCatUI in Frameworks */,
+				A525EC9B1DB38EA3CCA4F41B /* Mixpanel in Frameworks */,
+				85B1454424F0D72CFEBC71C8 /* RiveRuntime in Frameworks */,
+				94AFBC9B99FE6C4BB8796CD4 /* GoogleSignIn in Frameworks */,
+				DC3330DCC3B8B49D31952A76 /* GoogleSignInSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		02FD35AA10789A617319851B /* Alarm */ = {
+			isa = PBXGroup;
+			children = (
+				9756D8F9FA572EFCF4FD092C /* HandstandMissionView.swift */,
+				48486B30894BCB98028EF9FD /* MissionKoalaBackdrop.swift */,
+				5A68E826CAB674D70119D80E /* ObjectHuntCameraPreview.swift */,
+				08E7C2BAB9BA19F409C9E6FF /* ObjectHuntMissionView.swift */,
+				CBF7D806638CB2E316838530 /* WakeAlarmEditorView.swift */,
+				9FFFC77523B5BB0768AECCD5 /* WakeAlarmHomeCard.swift */,
+				81FDE7979674E84CAB415101 /* WakeAlarmManagementHost.swift */,
+				46C4B5EF165350690BA03DD5 /* WakeAlarmManagementView.swift */,
+				B3D469D9E4CAE02DDFE94497 /* WakeAlarmPresentation.swift */,
+			);
+			path = Alarm;
+			sourceTree = "<group>";
+		};
+		06C00AAB676C2481EC0849AB /* KoalaTests */ = {
+			isa = PBXGroup;
+			children = (
+				AC35A6E4D32AEFBEC64EF06F /* AchievementPresentationStoreTests.swift */,
+				A43B105ECE469BEC9F7FD057 /* AlarmDomainTests.swift */,
+				4F356EBFE6C16AD3F5694497 /* HandstandMissionTests.swift */,
+				C74B0E2A8F16D6B4F4EDF97E /* MissionSelectionIntegrationTests.swift */,
+				B53D06235F8DA0AA2881E20C /* ObjectHuntRecognitionTests.swift */,
+				F79DD305EEB58B1E037EBDAC /* OnboardingSleepProfileTests.swift */,
+				03B36EA48C6DB7AB512C5958 /* SleepSessionOutcomeClassifierTests.swift */,
+				BA2A0DE626B6AA648663B7FB /* WakeAlarmFoundationTests.swift */,
+				9D8BD198E2E425476A2F22B9 /* WakeAlarmPresentationTests.swift */,
+				32D0B1FC058FE9334080C0F8 /* WakeAlarmStoreTests.swift */,
+				59800C714E5E86988D98DFE6 /* WakeCompletionStoreTests.swift */,
+				78151C6C4A5E43B319B19F5D /* WakeMissionSafetyIntegrationTests.swift */,
+				223F1612EDB9B05678EB22F9 /* XPProgressionTests.swift */,
+			);
+			path = KoalaTests;
+			sourceTree = "<group>";
+		};
 		1CEA497D1DEDCC462AC61C8D /* Koala */ = {
 			isa = PBXGroup;
 			children = (
 				00F70255319FB022AD121ACF /* Assets.xcassets */,
 				4EB2295FA5C0BC5136096830 /* KoalaApp.swift */,
 				BCB2E5EED3CAB9D0A48ADB0E /* KoalaStore.swift */,
+				7CA71946E83D016C5DB9BF69 /* Alarm */,
+				2D961A0B1566CADA76D37442 /* AlarmDomain */,
+				91D9C9824EB59D7F8604C598 /* Handstand */,
 				75F822575A0CBF70F2F6B400 /* Models */,
+				A2C231991A67FBA5C368CD3B /* ObjectHunt */,
+				DF14734DF6EE6A5D6BF88F68 /* Progression */,
 				FE6B0C9F5BE47297F3D38003 /* Resources */,
 				995E2F119C6D1CA7391EBA6D /* Services */,
 				44DDAC5D6F0BD2DCF269CBDF /* Views */,
@@ -110,20 +305,39 @@
 			path = Koala;
 			sourceTree = "<group>";
 		};
+		2D961A0B1566CADA76D37442 /* AlarmDomain */ = {
+			isa = PBXGroup;
+			children = (
+				876D41B25589BBAC777BDD60 /* AlarmDomain.swift */,
+				28ACA0958D731522C1ECCBAD /* WakeAlarmStore.swift */,
+			);
+			path = AlarmDomain;
+			sourceTree = "<group>";
+		};
 		44DDAC5D6F0BD2DCF269CBDF /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				52BAC66114F48E60FC0C92D9 /* AccountSignInSheet.swift */,
 				8EFB39CF0E8EB130141DEF7A /* AccountView.swift */,
 				E700B609F98F90A1DF56E7B6 /* AchievementUnlockView.swift */,
+				833CAEE1607003B9A0232DFA /* AlarmChimePickerView.swift */,
 				420E72F612FB782FA1AA739D /* Components.swift */,
 				1CB3CF97F4A2B8384C5E915A /* ContentView.swift */,
 				F760FBDC6A7FDD7C56290FB6 /* DashboardView.swift */,
+				E27B688443FA3D8B069CF116 /* GoodMorningSummaryView.swift */,
 				F5CD3AE4D5456CEF6150D06C /* KoalaPaywallView.swift */,
+				17F89AEA3AA4F8518A425C80 /* LeagueView.swift */,
+				5172944102242D68073EFE27 /* MorningCheckInSheet.swift */,
 				803D5089ED0C425EAAF38F1D /* OnboardingView.swift */,
+				080E1AF327BFB6AFBC87AD28 /* ProgressionCard.swift */,
 				CE9589ADFDF44D1961BA4B3E /* RoutineView.swift */,
+				A371B4119D9D29C4D6F833D3 /* SleepSessionOutcomeNotice.swift */,
+				D11CF31DA6AFC0F42FD96173 /* SleepTrackingBackground.swift */,
 				521E746ECC301BFB00E04BA2 /* SoundsView.swift */,
 				B4D7DD67A10E13A248195B4C /* StatisticsView.swift */,
 				269741A11918B278D0F6801A /* TrackSleepView.swift */,
+				02FD35AA10789A617319851B /* Alarm */,
+				BFEA3177452E7074366E28C1 /* Onboarding */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -137,6 +351,19 @@
 			path = Models;
 			sourceTree = "<group>";
 		};
+		7CA71946E83D016C5DB9BF69 /* Alarm */ = {
+			isa = PBXGroup;
+			children = (
+				CD8A1D3E2A3BC3351C7811A1 /* AlarmKitWakeAlarmAdapter.swift */,
+				A47B99C33E155539D215E330 /* PendingWakeRouteSignalStore.swift */,
+				D92B1E84D3A32AE4C95FBE75 /* StartWakeMissionIntent.swift */,
+				29D8E452CAF6690E061E59A6 /* WakeAlarmCoordinator.swift */,
+				D277A5B8AE5B349EDC39B73B /* WakeAlarmModels.swift */,
+				DAFF9500A130F08E805C1488 /* WakeFlowRouter.swift */,
+			);
+			path = Alarm;
+			sourceTree = "<group>";
+		};
 		874D4BBC462C7C1D4B651C69 /* KoalaUITests */ = {
 			isa = PBXGroup;
 			children = (
@@ -146,13 +373,28 @@
 			path = KoalaUITests;
 			sourceTree = "<group>";
 		};
+		91D9C9824EB59D7F8604C598 /* Handstand */ = {
+			isa = PBXGroup;
+			children = (
+				88DA18E8D42D01CA532B6E29 /* HandstandMissionDomain.swift */,
+				9AF0BE7C0FD109EF6E15AC6C /* HandstandMissionService.swift */,
+				126804C4BCDD65DBE8A2EDC8 /* HandstandMissionSession.swift */,
+			);
+			path = Handstand;
+			sourceTree = "<group>";
+		};
 		995E2F119C6D1CA7391EBA6D /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				A271C633298EC6C505375B42 /* AccountSessionController.swift */,
 				5051AA442991C79996C093F3 /* AlarmPlayer.swift */,
+				FEB23DA376E67AB4CC9CCE41 /* AnalyticsService.swift */,
+				149D25C85E569ED96DFA1D90 /* KoalaInstallationIdentifier.swift */,
+				4DC5F15736EED57E94E6DAD4 /* LiveLeaderboardStore.swift */,
 				F64D7220D7AF248A14DC1CEA /* ReminderService.swift */,
 				0C5C3D2BA32208FC1497F42C /* SleepAudioRecorder.swift */,
 				50F48832F4F5EF5760BB7B4F /* SleepPhaseAnalyzer.swift */,
+				64A795A138C0947D4EA883D0 /* SleepSessionOutcomeClassifier.swift */,
 				7C7101773C5E70A42D37F6FD /* SleepSoundPlayer.swift */,
 				17C9343DE42C916B337EECFF /* SubscriptionStore.swift */,
 			);
@@ -167,6 +409,16 @@
 			path = Config;
 			sourceTree = "<group>";
 		};
+		A2C231991A67FBA5C368CD3B /* ObjectHunt */ = {
+			isa = PBXGroup;
+			children = (
+				52734BCC9D509BE55A254BCF /* CloudflareObjectHuntVerifier.swift */,
+				81648880F3C5D97B14676368 /* ObjectHuntCameraService.swift */,
+				51EFCD9EDB56AC0C73C9DCE8 /* ObjectHuntDomain.swift */,
+			);
+			path = ObjectHunt;
+			sourceTree = "<group>";
+		};
 		AA4B442208981E67F2C33CA3 /* Sounds */ = {
 			isa = PBXGroup;
 			children = (
@@ -178,10 +430,44 @@
 			path = Sounds;
 			sourceTree = "<group>";
 		};
+		BFEA3177452E7074366E28C1 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				BA4E9838445053A7E34D3315 /* OnboardingAccountCommunityChapterViews.swift */,
+				E53ADB3158BA0ED9C0557956 /* OnboardingBadgesChallengesExplainer.swift */,
+				E77B9E86BD61692E2AACFFDC /* OnboardingChapterProgressBar.swift */,
+				99E759D07828689F9624AC57 /* OnboardingGoalPlanView.swift */,
+				A4860B49B14B56C97448BC9E /* OnboardingNarrativeChapterViews.swift */,
+				6BDE6353B2956CF81FCA4A32 /* OnboardingProgressLoopExplainer.swift */,
+				A5C820342304474327F15898 /* OnboardingRecoveryHeartsExplainer.swift */,
+				718763AE88CAD7835DAA5A9A /* OnboardingRewardPremiumChapterViews.swift */,
+				BB4EA7C6C7250C12024213D3 /* OnboardingSleepPatternExplainer.swift */,
+				4379E3732E027BF500D0F3A9 /* OnboardingSleepStreakExplainer.swift */,
+				56B1964C7803E196B3AE4232 /* OnboardingTwentyOneDayJourney.swift */,
+				50C184080A3B7D6245229630 /* OnboardingXPLevelsExplainer.swift */,
+				905EF0FC65A684856CD95F5D /* PersonalizedPlanStoryView.swift */,
+				08DE770E3373A3590B7FFAA9 /* PersonalizedTransformationView.swift */,
+				A205D15AC74A18D4A5E7AF5D /* VerifiedSocialProofView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		DF14734DF6EE6A5D6BF88F68 /* Progression */ = {
+			isa = PBXGroup;
+			children = (
+				3318BFEF585D0DA1BB9B11E2 /* AchievementPresentationStore.swift */,
+				FA84D64FB124E06A2ABA2AEA /* ProgressionStore.swift */,
+				0E31B938C6A8B1FC16286EB5 /* WakeCompletionStore.swift */,
+				72B0CD207B7BBF4BEF3D35BA /* XPProgression.swift */,
+			);
+			path = Progression;
+			sourceTree = "<group>";
+		};
 		E1F047C2222A7A0125981D80 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				02C999D589137D5FB5B7D0AC /* Koala.app */,
+				8DEA7864FC98FDB4F976DA9F /* KoalaTests.xctest */,
 				D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */,
 			);
 			name = Products;
@@ -190,8 +476,10 @@
 		E3A053D43C80CE6FA352832E = {
 			isa = PBXGroup;
 			children = (
+				8906FA1F3CEF73D3B4B40E41 /* project_koala.riv */,
 				9D471DE3D0937553BED90EFC /* Config */,
 				1CEA497D1DEDCC462AC61C8D /* Koala */,
+				06C00AAB676C2481EC0849AB /* KoalaTests */,
 				874D4BBC462C7C1D4B651C69 /* KoalaUITests */,
 				E1F047C2222A7A0125981D80 /* Products */,
 			);
@@ -224,6 +512,10 @@
 			packageProductDependencies = (
 				57715DF42CCD59DDCCF8A58A /* RevenueCat */,
 				9EEF76EE75CB0F7DF8B1CF82 /* RevenueCatUI */,
+				0C616F3534305D9EDBFCAF17 /* Mixpanel */,
+				DA2E40F397EF3BAE13DF71A9 /* RiveRuntime */,
+				FEED1D510B2D0084C6823799 /* GoogleSignIn */,
+				713DFA7D1DB070DB60DB9006 /* GoogleSignInSwift */,
 			);
 			productName = Koala;
 			productReference = 02C999D589137D5FB5B7D0AC /* Koala.app */;
@@ -247,6 +539,24 @@
 			productReference = D81F169FB1DB81FD0A82DD55 /* KoalaUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		DC4313796E5302AB5E6C349F /* KoalaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D616032604204B4F33CDD1BA /* Build configuration list for PBXNativeTarget "KoalaTests" */;
+			buildPhases = (
+				E2ACB165ED6080B6B2E4581C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				82E39537EFD00D731C2A9FB8 /* PBXTargetDependency */,
+			);
+			name = KoalaTests;
+			packageProductDependencies = (
+			);
+			productName = KoalaTests;
+			productReference = 8DEA7864FC98FDB4F976DA9F /* KoalaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -265,6 +575,10 @@
 						ProvisioningStyle = Automatic;
 						TestTargetID = 0352DFF6C282C7F59FC4DDB1;
 					};
+					DC4313796E5302AB5E6C349F = {
+						DevelopmentTeam = 9DF257V497;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 54C8937F18BB3E3ACACAB230 /* Build configuration list for PBXProject "KoalaSleep" */;
@@ -277,7 +591,10 @@
 			mainGroup = E3A053D43C80CE6FA352832E;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				181D9C3B296DF29AC460292F /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				41A0B055F1BA68430DA20252 /* XCRemoteSwiftPackageReference "mixpanel-swift" */,
 				406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
+				47D3F21EBF00D24911985A3C /* XCRemoteSwiftPackageReference "rive-ios" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1F047C2222A7A0125981D80 /* Products */;
@@ -285,6 +602,7 @@
 			projectRoot = "";
 			targets = (
 				0352DFF6C282C7F59FC4DDB1 /* Koala */,
+				DC4313796E5302AB5E6C349F /* KoalaTests */,
 				2F10DCADB8711F1ABE393BD5 /* KoalaUITests */,
 			);
 		};
@@ -299,6 +617,7 @@
 				F1BE41DBF766EA57097EFE28 /* ThirdPartyAudioLicenses.txt in Resources */,
 				AEEA226ECAA4F5E5C3683832 /* night-forest.m4a in Resources */,
 				499F0F2450648BA7F90E801C /* ocean-waves.m4a in Resources */,
+				3A208E5686EEE21F39D82758 /* project_koala.riv in Resources */,
 				3BD3C76F53113414955F4F31 /* rain-on-leaves.m4a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -319,27 +638,102 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3DEB5EF08EC150D281147098 /* AccountSessionController.swift in Sources */,
+				804837535214CAC8BBC9D998 /* AccountSignInSheet.swift in Sources */,
 				37425C82DE3FBE1F1C57D7DE /* AccountView.swift in Sources */,
+				AB03083E948A0220E92CAD2A /* AchievementPresentationStore.swift in Sources */,
 				051FC24F12E13762F68F344F /* AchievementUnlockView.swift in Sources */,
+				45AF565517544D27671E8D58 /* AlarmChimePickerView.swift in Sources */,
+				900CFDB90B76471A85D315FF /* AlarmDomain.swift in Sources */,
+				5D23BB8F38BC55D018B49DD4 /* AlarmKitWakeAlarmAdapter.swift in Sources */,
 				80D95FC68679098BD9949C4F /* AlarmPlayer.swift in Sources */,
+				E5AFE627C4C71AFFA66864AB /* AnalyticsService.swift in Sources */,
+				64FCEF8FE69B5F5FE8467ED4 /* CloudflareObjectHuntVerifier.swift in Sources */,
 				16FF7155667136DFFBC7C62F /* Components.swift in Sources */,
 				D6883C7BD7D541D5F72D7C7E /* ContentView.swift in Sources */,
 				EF7CC62815A3BDF8BA0502E5 /* DashboardView.swift in Sources */,
+				93C75FFBB36F8E618ED45C91 /* GoodMorningSummaryView.swift in Sources */,
+				A112DBBFECC7740F38E12EE8 /* HandstandMissionDomain.swift in Sources */,
+				E4B7652672E0F2E091615394 /* HandstandMissionService.swift in Sources */,
+				0B31DF383EF0F757934156C9 /* HandstandMissionSession.swift in Sources */,
+				F744CBEFA6753312B9759AF9 /* HandstandMissionView.swift in Sources */,
 				1D674D0F9961ACD5D37618F4 /* KoalaApp.swift in Sources */,
+				7177BCDE537E83BE2EDCCB5D /* KoalaInstallationIdentifier.swift in Sources */,
 				71F8F9F401290CDFC0474F85 /* KoalaPaywallView.swift in Sources */,
 				B8F7151CB424404AED87CF88 /* KoalaStore.swift in Sources */,
 				40DC2642EDA6D64B990F23D8 /* KoalaTheme.swift in Sources */,
+				67B35A3747C18BA27A1D7CD7 /* LeagueView.swift in Sources */,
+				85853114B53C1CB391244146 /* LiveLeaderboardStore.swift in Sources */,
+				9E0A753B632CA8D226D9B3F0 /* MissionKoalaBackdrop.swift in Sources */,
+				FC33AFBF70EEECDBA93C3801 /* MorningCheckInSheet.swift in Sources */,
+				684F5C4F43124C08CC73A32A /* ObjectHuntCameraPreview.swift in Sources */,
+				A36C02B6CAD77EB0C4667969 /* ObjectHuntCameraService.swift in Sources */,
+				32E9B0FEC86C958D0E26DDBB /* ObjectHuntDomain.swift in Sources */,
+				27EABD1DF03080DC75A9EA08 /* ObjectHuntMissionView.swift in Sources */,
+				4C706E14B8760B49856E975D /* OnboardingAccountCommunityChapterViews.swift in Sources */,
+				CE10FE7700CDD28375035B2E /* OnboardingBadgesChallengesExplainer.swift in Sources */,
+				2B247F93DC90995FE2900E8C /* OnboardingChapterProgressBar.swift in Sources */,
+				740FF3242DEA54695ADFF1D4 /* OnboardingGoalPlanView.swift in Sources */,
+				2A31A2BCFAC6606EE9264716 /* OnboardingNarrativeChapterViews.swift in Sources */,
+				F4D95C0A0E5E315BAE47CC9D /* OnboardingProgressLoopExplainer.swift in Sources */,
+				9318A135F29610CDF43A72F6 /* OnboardingRecoveryHeartsExplainer.swift in Sources */,
+				CF620B7455E5507248BB38D1 /* OnboardingRewardPremiumChapterViews.swift in Sources */,
+				7C4C554F3169E61812017D75 /* OnboardingSleepPatternExplainer.swift in Sources */,
+				F1800969DC6C76159B3ABEEF /* OnboardingSleepStreakExplainer.swift in Sources */,
+				D1396932249D8E9C7AE5B595 /* OnboardingTwentyOneDayJourney.swift in Sources */,
 				843B5D4E346149E74CBC199A /* OnboardingView.swift in Sources */,
+				810C7448FDD1046436A1B64C /* OnboardingXPLevelsExplainer.swift in Sources */,
+				9431F93E4F160660AC9A92BA /* PendingWakeRouteSignalStore.swift in Sources */,
+				6DAF4865156F6CD6FB96D764 /* PersonalizedPlanStoryView.swift in Sources */,
+				E7818CFE9B818CB2D6CE5439 /* PersonalizedTransformationView.swift in Sources */,
+				D2396995DB74237502115F64 /* ProgressionCard.swift in Sources */,
+				035D922F16B00FC8C07059DC /* ProgressionStore.swift in Sources */,
 				2810D01EFC399B0BCC021820 /* ReminderService.swift in Sources */,
 				9849F0988C236E93D381B0A6 /* RoutineView.swift in Sources */,
 				C4910B826539FE5CB2B6653C /* SleepAudioRecorder.swift in Sources */,
 				AE9396B18CBCFBC10AEED25F /* SleepModels.swift in Sources */,
 				E917514A5BC05F14628D088E /* SleepPhaseAnalyzer.swift in Sources */,
+				B3D341C235937B14259FDD44 /* SleepSessionOutcomeClassifier.swift in Sources */,
+				8D0260D9B79120CDDF1781CE /* SleepSessionOutcomeNotice.swift in Sources */,
 				613A5662887892C7CA81D11D /* SleepSoundPlayer.swift in Sources */,
+				21372AD0DF5A29B6A239F382 /* SleepTrackingBackground.swift in Sources */,
 				60EDBF482695E7FD9AA7E0E8 /* SoundsView.swift in Sources */,
+				EB08B56DB5F2C673E68EBEF5 /* StartWakeMissionIntent.swift in Sources */,
 				C96584F99103A97A483337CE /* StatisticsView.swift in Sources */,
 				CC03121D520C88F75B999254 /* SubscriptionStore.swift in Sources */,
 				282A95E135C30CD0884D83B0 /* TrackSleepView.swift in Sources */,
+				7B233173F2E1C0D57D479CF1 /* VerifiedSocialProofView.swift in Sources */,
+				95CBF2250C0A57C88B91F74D /* WakeAlarmCoordinator.swift in Sources */,
+				3D8A0F61EF843D70E6A5AD56 /* WakeAlarmEditorView.swift in Sources */,
+				224F480485F39A8BFAD4637F /* WakeAlarmHomeCard.swift in Sources */,
+				039F7936E2C0BD0038766362 /* WakeAlarmManagementHost.swift in Sources */,
+				D611D7CF1C4A912559B579CD /* WakeAlarmManagementView.swift in Sources */,
+				C639E7DC215632527C619BBF /* WakeAlarmModels.swift in Sources */,
+				BEE996A2C52F71C7781F6334 /* WakeAlarmPresentation.swift in Sources */,
+				7EF10A2635711E0CD2D30B03 /* WakeAlarmStore.swift in Sources */,
+				5B086609ED88B18551F86446 /* WakeCompletionStore.swift in Sources */,
+				487EA836BC133C47DFBBF35C /* WakeFlowRouter.swift in Sources */,
+				5A1A0FFEFA3007E8DE072155 /* XPProgression.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2ACB165ED6080B6B2E4581C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1FFF6D70B2249ED01A4134F /* AchievementPresentationStoreTests.swift in Sources */,
+				FBF470F9527695661813BAEB /* AlarmDomainTests.swift in Sources */,
+				5B1D7E265A07E19854C4153B /* HandstandMissionTests.swift in Sources */,
+				5370A02361DB95BBD693E1A5 /* MissionSelectionIntegrationTests.swift in Sources */,
+				85799256927A8ED9B19968C3 /* ObjectHuntRecognitionTests.swift in Sources */,
+				1CD840B85C2395FC89B3FB39 /* OnboardingSleepProfileTests.swift in Sources */,
+				48768F05A715FC1AB7A976D4 /* SleepSessionOutcomeClassifierTests.swift in Sources */,
+				BAB101D045248D4A8290F644 /* WakeAlarmFoundationTests.swift in Sources */,
+				AB711AEACC728A59DC58CF09 /* WakeAlarmPresentationTests.swift in Sources */,
+				3AEE5F157CC9355F398D3DE3 /* WakeAlarmStoreTests.swift in Sources */,
+				A72651396E677EEB8A12E0F2 /* WakeCompletionStoreTests.swift in Sources */,
+				D19C1430CA36B6996DE405A8 /* WakeMissionSafetyIntegrationTests.swift in Sources */,
+				A1AC6BE2DB70707A86447EF3 /* XPProgressionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,9 +745,33 @@
 			target = 0352DFF6C282C7F59FC4DDB1 /* Koala */;
 			targetProxy = DF65C2F8EA41E8583BFCCBDD /* PBXContainerItemProxy */;
 		};
+		82E39537EFD00D731C2A9FB8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0352DFF6C282C7F59FC4DDB1 /* Koala */;
+			targetProxy = 4B611401556C72CF1BE59644 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		016CA84838F7D81B8B21ECEB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vascodegraaff.koala.sleeptracker.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Koala.app/Koala";
+			};
+			name = Release;
+		};
 		28ABC6989DC6396EE07348E5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -401,7 +819,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -414,13 +832,32 @@
 			};
 			name = Release;
 		};
+		4F33D91AAEF2C54840BE3A7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vascodegraaff.koala.sleeptracker.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Koala.app/Koala";
+			};
+			name = Debug;
+		};
 		620073CCE10FB5D810ED8D8C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -444,7 +881,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Koala/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -510,7 +947,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -530,7 +967,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -554,7 +991,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Koala/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -597,9 +1034,26 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		D616032604204B4F33CDD1BA /* Build configuration list for PBXNativeTarget "KoalaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4F33D91AAEF2C54840BE3A7D /* Debug */,
+				016CA84838F7D81B8B21ECEB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		181D9C3B296DF29AC460292F /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.0.0;
+			};
+		};
 		406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
@@ -608,18 +1062,54 @@
 				minimumVersion = 5.0.0;
 			};
 		};
+		41A0B055F1BA68430DA20252 /* XCRemoteSwiftPackageReference "mixpanel-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/mixpanel/mixpanel-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 6.3.0;
+			};
+		};
+		47D3F21EBF00D24911985A3C /* XCRemoteSwiftPackageReference "rive-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/rive-app/rive-ios.git";
+			requirement = {
+				kind = exactVersion;
+				version = 6.21.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0C616F3534305D9EDBFCAF17 /* Mixpanel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 41A0B055F1BA68430DA20252 /* XCRemoteSwiftPackageReference "mixpanel-swift" */;
+			productName = Mixpanel;
+		};
 		57715DF42CCD59DDCCF8A58A /* RevenueCat */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
 			productName = RevenueCat;
 		};
+		713DFA7D1DB070DB60DB9006 /* GoogleSignInSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 181D9C3B296DF29AC460292F /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignInSwift;
+		};
 		9EEF76EE75CB0F7DF8B1CF82 /* RevenueCatUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 406DFAF0D3163E7446C99817 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
 			productName = RevenueCatUI;
+		};
+		DA2E40F397EF3BAE13DF71A9 /* RiveRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 47D3F21EBF00D24911985A3C /* XCRemoteSwiftPackageReference "rive-ios" */;
+			productName = RiveRuntime;
+		};
+		FEED1D510B2D0084C6823799 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 181D9C3B296DF29AC460292F /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

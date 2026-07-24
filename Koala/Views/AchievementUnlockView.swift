@@ -117,6 +117,7 @@ struct AchievementUnlockView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
+            .accessibilityIdentifier("achievement.close")
         }
     }
 
@@ -169,7 +170,7 @@ struct AchievementUnlockView: View {
                 return "\(max(achievement.currentValue, achievement.targetValue))"
             case "deep-1h":
                 return "1h"
-            case "goal-5", "nights-30":
+            case "goal-5", "nights-30", "early-bedtime-3", "wake-rhythm-5", "quiet-3":
                 return "\(achievement.targetValue)"
             case "marathon":
                 return "9h"
@@ -204,6 +205,12 @@ struct AchievementUnlockView: View {
             return "You finished a long recovery night."
         case "nights-30":
             return "Thirty tracked nights are now in your history."
+        case "early-bedtime-3":
+            return "You reached your target bedtime across three nights."
+        case "wake-rhythm-5":
+            return "Five wake-ups landed in the same gentle morning window."
+        case "quiet-3":
+            return "Three low-disturbance nights made room for deeper rest."
         default:
             return achievement.kind == .habitStreak
                 ? "Building a calmer bedtime routine with Koala Sleep."
@@ -236,6 +243,7 @@ struct AchievementUnlockView: View {
                         .background(secondaryButtonBackground, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("achievement.open-challenges")
             }
 
             Button(action: onClose) {
@@ -246,6 +254,7 @@ struct AchievementUnlockView: View {
                     .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("achievement.continue")
         }
     }
 
@@ -262,28 +271,19 @@ private struct UnlockAchievementMedallion: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(.white.opacity(0.18))
+                .fill(.white.opacity(0.14))
                 .frame(width: size, height: size)
-                .blur(radius: 0.5)
+                .scaleEffect(1.06)
 
             Circle()
-                .stroke(.white.opacity(0.24), lineWidth: 16)
-                .frame(width: size * 0.78, height: size * 0.78)
+                .stroke(.white.opacity(0.22), lineWidth: 3)
+                .frame(width: size * 0.94, height: size * 0.94)
 
-            Circle()
-                .trim(from: 0, to: achievement.ringProgress)
-                .stroke(achievement.tint, style: StrokeStyle(lineWidth: max(size * 0.075, 8), lineCap: .round))
-                .frame(width: size * 0.78, height: size * 0.78)
-                .rotationEffect(.degrees(-90))
-
-            Circle()
-                .fill(.white)
-                .frame(width: size * 0.62, height: size * 0.62)
-                .shadow(color: .black.opacity(0.20), radius: 18, y: 10)
-
-            Image(systemName: achievement.symbol)
-                .font(.system(size: size * 0.25, weight: .heavy))
-                .foregroundStyle(achievement.tint)
+            Image(achievement.assetName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.92, height: size * 0.92)
+                .shadow(color: achievement.tint.opacity(0.28), radius: 14, y: 9)
 
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: size * 0.20, weight: .heavy))
@@ -422,11 +422,10 @@ private struct InteractiveChallengeBadge: View {
                     RoundedRectangle(cornerRadius: 30, style: .continuous)
                         .fill(.white.opacity(0.15))
                     HStack(spacing: 14) {
-                        Image(systemName: achievement.symbol)
-                            .font(.system(size: 25, weight: .heavy))
-                            .foregroundStyle(achievement.tint)
+                        Image(achievement.assetName)
+                            .resizable()
+                            .scaledToFit()
                             .frame(width: 54, height: 54)
-                            .background(.white, in: Circle())
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Completed")
                                 .font(.system(size: 12, weight: .heavy, design: .rounded))
@@ -538,6 +537,7 @@ private struct UnlockSpark: Identifiable {
             title: "Week streak",
             detail: "Track 7 nights in a row",
             symbol: "flame.fill",
+            assetName: "Achievement-week-streak",
             tint: KoalaTheme.coral,
             progress: 1,
             valueLabel: "Unlocked",

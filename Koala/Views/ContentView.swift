@@ -1,34 +1,56 @@
 import SwiftUI
 
+private struct SaferObjectHuntHandoff: Equatable {
+    let runID: WakeRunID
+    let target: ObjectHuntTarget
+}
+
+extension WakeQuestVerificationOutcome {
+    init(handstandCompletion: HandstandMissionCompletion) {
+        switch handstandCompletion.verificationMethod {
+        case .manualAttestation:
+            self = .manualAttestation
+        case .geminiVideo:
+            self = .verifiedOnline
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var reminders: ReminderService
     @EnvironmentObject private var subscriptions: SubscriptionStore
     @EnvironmentObject private var paywalls: PaywallCoordinator
+    @EnvironmentObject private var analyticsConsent: AnalyticsConsentController
+    @EnvironmentObject private var progression: ProgressionStore
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
+    @EnvironmentObject private var wakeAlarmCoordinator: WakeAlarmCoordinator
+    @EnvironmentObject private var wakeMissionAlarmPlayer: AlarmPlayer
+    @EnvironmentObject private var wakeCompletions: WakeCompletionStore
     @Environment(\.scenePhase) private var scenePhase
 
+    @StateObject private var wakeFlowRouter = WakeFlowRouter()
+    @StateObject private var achievementPresentations = AchievementPresentationStore.makeForLaunch()
     @State private var selectedTab: MainTab = .home
     @State private var completedForcedOnboardingThisLaunch = false
     @State private var showingSplash = !AppConfiguration.skipSplash
-    @State private var seenUnlockedAchievementIDs: Set<String> = []
-    @State private var pendingAchievementUnlocks: [Achievement] = []
     @State private var activeAchievementUnlock: Achievement?
+    @State private var shouldOpenChallengesBoard = false
     @State private var didPresentPaywallSnapshot = false
+    @State private var activeWakeMission: WakeRun?
+    @State private var saferObjectHuntHandoff: SaferObjectHuntHandoff?
+    @State private var wakeCompletionPrompt: WakeCompletionPrompt?
+    @State private var wakeFlowErrorMessage: String?
+    @State private var didPrepareWakeAlarms = false
+    @State private var isHandlingWakeActivation = false
+
+    private let subscriptionAccessContext = KoalaPaywallContext(
+        source: .subscriptionAccess,
+        feature: .onboarding
+    )
 
     private var shouldShowOnboarding: Bool {
         !completedForcedOnboardingThisLaunch && (!store.onboardingComplete || AppConfiguration.forceOnboarding)
-    }
-
-    private var unlockedAchievements: [Achievement] {
-        Achievement.all(for: store).filter(\.isUnlocked)
-    }
-
-    private var unlockedAchievementIDs: Set<String> {
-        Set(unlockedAchievements.map(\.id))
-    }
-
-    private var unlockedAchievementToken: String {
-        unlockedAchievements.map(\.id).joined(separator: "|")
     }
 
     var body: some View {
@@ -38,9 +60,15 @@ struct ContentView: View {
                     OnboardingView {
                         selectedTab = .home
                         completedForcedOnboardingThisLaunch = true
+                        presentNextAchievementUnlock()
                     }
+                } else if shouldRequireSubscription && !subscriptions.isAccessStatusReady {
+                    SubscriptionAccessLoadingView()
+                } else if shouldRequireSubscription && !subscriptions.hasKoalaPlus {
+                    KoalaPaywallView(context: subscriptionAccessContext)
                 } else {
                     mainTabShell
+                        .environmentObject(wakeFlowRouter)
                 }
             }
             .opacity(showingSplash ? 0 : 1)
@@ -58,6 +86,20 @@ struct ContentView: View {
                 onOpenChallenges: { finishAchievementUnlock(openChallenges: true) }
             )
         }
+        .fullScreenCover(item: $activeWakeMission) { wakeRun in
+            wakeMissionView(for: wakeRun)
+        }
+        .sheet(item: $wakeCompletionPrompt) { prompt in
+            MorningCheckInSheet(
+                prompt: prompt,
+                onCheckIn: { energy in
+                    completeMorningCheckIn(prompt: prompt, energy: energy)
+                },
+                onSkip: {
+                    skipMorningCheckIn(prompt)
+                }
+            )
+        }
         .sheet(item: $paywalls.activePaywall, onDismiss: {
             Task { await subscriptions.refreshCustomerInfo() }
         }) { context in
@@ -66,28 +108,52 @@ struct ContentView: View {
                 .environmentObject(paywalls)
         }
         .onAppear {
-            seedAchievementUnlockBaselineIfNeeded()
             presentPaywallSnapshotIfNeeded()
+        }
+        .alert(
+            "Wake-up alarm",
+            isPresented: Binding(
+                get: { wakeFlowErrorMessage != nil },
+                set: { if !$0 { wakeFlowErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { wakeFlowErrorMessage = nil }
+        } message: {
+            Text(wakeFlowErrorMessage ?? "Please try again.")
         }
         .task {
             guard !AppConfiguration.skipSplash else {
+                analyticsConsent.prepareForLaunch()
                 presentPaywallSnapshotIfNeeded()
                 return
             }
+            // The app-flow capture harness holds this transient state long enough to
+            // take a deterministic screenshot. Production never receives this flag.
+            guard !AppConfiguration.holdSplashForSnapshot else { return }
             try? await Task.sleep(for: .seconds(1.15))
             withAnimation(.easeInOut(duration: 0.32)) {
                 showingSplash = false
             }
+            analyticsConsent.prepareForLaunch()
             presentPaywallSnapshotIfNeeded()
         }
-        // Single source of truth for alarm scheduling: whenever the user edits their
-        // wake time / sleep goal / smart window / enable toggle from ANY screen
-        // (the Today bedtime sheet or the in-session Sleep Mode picker), re-arm the
-        // wake alarm and the evening wind-down reminder so the notifications always
-        // track the latest settings. scheduleWakeAlarm cancels itself when disabled.
+        .alert("Share app analytics?", isPresented: $analyticsConsent.shouldShowPrompt) {
+            Button("Don’t Allow", role: .cancel) {
+                analyticsConsent.decline()
+            }
+            Button("Allow") {
+                analyticsConsent.accept()
+            }
+        } message: {
+            Text("Help improve Koala by sharing anonymous product analytics. Koala never sends sleep notes, onboarding answers, or audio recordings to Mixpanel.")
+        }
+        .task {
+            await prepareWakeAlarmsIfNeeded()
+        }
+        // The legacy sleep settings now own only the optional bedtime reminder.
+        // Morning wake-ups are registered through AlarmKit from WakeAlarmStore.
         .onChange(of: store.alarmSettings) { _, settings in
             Task {
-                await reminders.scheduleWakeAlarm(settings)
                 await reminders.scheduleBedtimeReminder(for: settings)
             }
         }
@@ -95,28 +161,479 @@ struct ContentView: View {
         // (backgrounded overnight and reopened), save that night so its data isn't lost.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                store.finalizeAbandonedSessionIfNeeded()
+                Task {
+                    resumeActiveWakeMissionAlarmIfNeeded()
+                    await handleWakeActivation()
+                    if activeWakeMission == nil {
+                        let activeSessionStartedAt = store.activeSession?.startDate
+                        let unlockedAchievementIDsBefore = currentUnlockedAchievementIDs
+                        store.finalizeAbandonedSessionIfNeeded()
+                        reconcileWakeRewardsAndPresentation()
+                        if let activeSessionStartedAt, store.activeSession == nil {
+                            recordCompletedNightAchievements(
+                                completionID: XPSourceEventID.sleepSession(
+                                    startedAt: activeSessionStartedAt
+                                ).rawValue,
+                                unlockedAchievementIDsBefore: unlockedAchievementIDsBefore,
+                                unlockedAchievementIDsAfter: currentUnlockedAchievementIDs
+                            )
+                        }
+                        await wakeAlarmCoordinator.synchronize(wakeAlarms.alarms)
+                        await handleWakeActivation()
+                    }
+                }
+            } else if activeWakeMission != nil {
+                // Reassert playback during the active-to-background transition. With
+                // Koala's audio background mode this keeps the alarm audible after the
+                // user leaves the app, while the persisted quest remains unfinished.
+                wakeMissionAlarmPlayer.resumeRingingIfNeeded()
             }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: PendingWakeRouteSignalStore.didChangeNotification
+            )
+        ) { _ in
+            Task { await handleWakeActivation() }
         }
         .onChange(of: subscriptions.hasKoalaPlus) { _, hasKoalaPlus in
             if hasKoalaPlus {
                 paywalls.dismiss()
+                presentNextAchievementUnlock()
             }
         }
-        .onChange(of: unlockedAchievementToken) { _, _ in
-            queueNewAchievementUnlocks()
+        .onChange(of: showingSplash) { _, isShowingSplash in
+            if !isShowingSplash {
+                presentNextAchievementUnlock()
+            }
+        }
+        .onChange(of: wakeFlowRouter.completedNightAchievementRequest) { _, request in
+            guard let request else { return }
+            recordCompletedNightAchievements(
+                completionID: request.completionID,
+                unlockedAchievementIDsBefore: request.unlockedAchievementIDsBefore,
+                unlockedAchievementIDsAfter: request.unlockedAchievementIDsAfter
+            )
+            wakeFlowRouter.consumeCompletedNightAchievementRequest()
+            presentNextAchievementUnlock()
+        }
+        .onChange(of: wakeFlowRouter.sleepFlowDismissalCount) { _, _ in
+            presentNextAchievementUnlock()
         }
     }
 
-    private func seedAchievementUnlockBaselineIfNeeded() {
-        guard seenUnlockedAchievementIDs.isEmpty,
-              pendingAchievementUnlocks.isEmpty,
-              activeAchievementUnlock == nil
-        else {
+    private var shouldRequireSubscription: Bool {
+        // UI tests have explicit paywall launch flags and otherwise need deterministic
+        // access to the screens they verify. Production builds always enforce access.
+        !AppConfiguration.isUITest || AppConfiguration.subscriptionGateTest
+    }
+
+    private func prepareWakeAlarmsIfNeeded() async {
+        guard !didPrepareWakeAlarms else { return }
+        didPrepareWakeAlarms = true
+
+        // Remove any notification-era wake requests left by a previous build. Bedtime
+        // reminders remain separate and continue to use ReminderService.
+        reminders.cancelWakeAlarm()
+
+        do {
+            try wakeAlarms.migrateLegacyAlarmIfNeeded(from: store.alarmSettings)
+        } catch {
+            wakeFlowErrorMessage = error.localizedDescription
+        }
+
+        await wakeAlarmCoordinator.synchronize(wakeAlarms.alarms)
+        await handleWakeActivation()
+    }
+
+    private func handleWakeActivation() async {
+        guard !isHandlingWakeActivation, activeWakeMission == nil else { return }
+        isHandlingWakeActivation = true
+        defer { isHandlingWakeActivation = false }
+
+        if let pendingRun = wakeAlarms.activeWakeRun {
+            do {
+                try presentWakeMission(for: pendingRun)
+            } catch {
+                wakeFlowErrorMessage = error.localizedDescription
+            }
             return
         }
 
-        seenUnlockedAchievementIDs = unlockedAchievementIDs
+        do {
+            while let signal = try await PendingWakeRouteSignalStore.shared.peekNext() {
+                let alarmID = AlarmID(signal.alarmID)
+                guard wakeAlarms.alarm(withID: alarmID) != nil else {
+                    try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
+                    continue
+                }
+                if wakeAlarms.recentlyFinishedWakeRun(
+                    for: alarmID,
+                    near: signal.createdAt
+                ) != nil {
+                    await wakeAlarmCoordinator.stopAlertingOccurrence(id: alarmID)
+                    try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
+                    continue
+                }
+                let run = try wakeAlarms.beginMission(
+                    for: alarmID,
+                    scheduledFor: signal.createdAt,
+                    at: Date()
+                )
+                try presentWakeMission(for: run)
+                try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
+                return
+            }
+        } catch {
+            wakeFlowErrorMessage = error.localizedDescription
+            return
+        }
+
+        await wakeAlarmCoordinator.refreshAuthorizationStatus()
+        if let alertingAlarmID = await wakeAlarmCoordinator.alertingAlarmIDs().first,
+           wakeAlarms.alarm(withID: alertingAlarmID) != nil {
+            do {
+                let run = try wakeAlarms.beginMission(for: alertingAlarmID)
+                try presentWakeMission(for: run)
+                return
+            } catch WakeAlarmStoreError.duplicateTerminalHandoff {
+                // A crash can happen after mission completion is persisted but before
+                // AlarmKit receives stop. A terminal duplicate means the mission was
+                // already enforced, so finish stopping that same system occurrence.
+                await wakeAlarmCoordinator.stopAlertingOccurrence(id: alertingAlarmID)
+            } catch {
+                wakeFlowErrorMessage = error.localizedDescription
+            }
+        }
+
+        reconcileWakeRewardsAndPresentation()
+    }
+
+    private func resumeActiveWakeMissionAlarmIfNeeded() {
+        guard let run = activeWakeMission ?? wakeAlarms.activeWakeRun else { return }
+        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+        wakeMissionAlarmPlayer.start(sound: sound)
+    }
+
+    private func presentWakeMission(for pendingRun: WakeRun) throws {
+        let run: WakeRun
+        switch pendingRun.state {
+        case .scheduled, .ringing:
+            run = try wakeAlarms.beginMission(
+                for: pendingRun.alarmID,
+                scheduledFor: pendingRun.scheduledFor
+            )
+        case .mission:
+            run = pendingRun
+        case .complete, .emergency:
+            return
+        }
+
+        selectedTab = .home
+        activeAchievementUnlock = nil
+        wakeCompletionPrompt = nil
+        paywalls.dismiss()
+        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+        wakeMissionAlarmPlayer.start(sound: sound)
+        saferObjectHuntHandoff = nil
+        activeWakeMission = run
+    }
+
+    @ViewBuilder
+    private func wakeMissionView(for wakeRun: WakeRun) -> some View {
+        switch wakeRun.wakeMission {
+        case .objectHunt, .makeBed:
+            ObjectHuntMissionView(
+                wakeRun: wakeRun,
+                onMissionCompleted: { verificationOutcome in
+                    finishWakeMission(
+                        runID: wakeRun.id,
+                        verificationOutcome: verificationOutcome
+                    )
+                },
+                onEmergencyExit: {
+                    endWakeMissionWithEmergency(runID: wakeRun.id)
+                }
+            )
+
+        case let .handstand(configuration):
+            if let handoff = saferObjectHuntHandoff,
+               handoff.runID == wakeRun.id {
+                ObjectHuntMissionView(
+                    saferFallbackFor: wakeRun.id,
+                    target: handoff.target,
+                    onMissionCompleted: { verificationOutcome in
+                        finishWakeMission(
+                            runID: wakeRun.id,
+                            verificationOutcome: verificationOutcome
+                        )
+                    },
+                    onEmergencyExit: {
+                        endWakeMissionWithEmergency(runID: wakeRun.id)
+                    }
+                )
+            } else {
+                HandstandMissionView(
+                    configuration: configuration,
+                    onCompleted: { completion in
+                        finishWakeMission(
+                            runID: wakeRun.id,
+                            verificationOutcome: WakeQuestVerificationOutcome(
+                                handstandCompletion: completion
+                            )
+                        )
+                    },
+                    onSaferMissionRequested: {
+                        requestSaferObjectHunt(for: wakeRun)
+                    },
+                    onEmergencyExit: {
+                        endWakeMissionWithEmergency(runID: wakeRun.id)
+                    }
+                )
+            }
+        }
+    }
+
+    private func requestSaferObjectHunt(for wakeRun: WakeRun) {
+        guard activeWakeMission?.id == wakeRun.id,
+              case .handstand = wakeRun.wakeMission else {
+            return
+        }
+
+        // Product has not added a persisted handstand fallback pool yet. Keep this
+        // provisional policy local: Book is stable and familiar, the original run
+        // remains in `.mission`, and its alarm continues until this fallback succeeds
+        // or the user deliberately takes the emergency exit.
+        let sound = AlarmSound.option(for: wakeRun.sound.soundID.rawValue)
+        wakeMissionAlarmPlayer.start(sound: sound)
+        saferObjectHuntHandoff = SaferObjectHuntHandoff(
+            runID: wakeRun.id,
+            target: .book
+        )
+    }
+
+    private func finishWakeMission(
+        runID: WakeRunID,
+        verificationOutcome: WakeQuestVerificationOutcome
+    ) {
+        do {
+            let run = try wakeAlarms.completeMission(
+                runID: runID,
+                verificationOutcome: verificationOutcome
+            )
+            wakeMissionAlarmPlayer.stop()
+            saferObjectHuntHandoff = nil
+
+            let sourceEventID = XPSourceEventID.wakeMission(runID: runID)
+            let previouslyAwardedXP = progression.awardedXP(sourceEventID: sourceEventID)
+            let missionAwardedXP: Int
+            if verificationOutcome.awardsQuestXP {
+                let award = progression.award(
+                    .wakeMission,
+                    sourceEventID: sourceEventID,
+                    at: run.finishedAt ?? Date()
+                )
+                missionAwardedXP = previouslyAwardedXP ?? award.awardedXP
+            } else {
+                missionAwardedXP = previouslyAwardedXP ?? 0
+            }
+            wakeCompletions.recordCompletion(
+                runID: run.id,
+                missionAwardedXP: missionAwardedXP,
+                shouldOpenSleepSummary: run.isSleepTrackingEnabled && store.activeSession != nil,
+                at: run.finishedAt ?? Date()
+            )
+
+            Task { @MainActor in
+                await wakeAlarmCoordinator.stopAlertingOccurrence(id: run.alarmID)
+                activeWakeMission = nil
+                try? await Task.sleep(for: .milliseconds(300))
+                // Alarm missions always outrank the optional morning prompt. Drain a
+                // second simultaneous alarm immediately; reconciliation will restore
+                // this persisted prompt after all required missions are complete.
+                await handleWakeActivation()
+            }
+        } catch {
+            wakeFlowErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func endWakeMissionWithEmergency(runID: WakeRunID) {
+        do {
+            let run = try wakeAlarms.endWithEmergency(runID: runID)
+            wakeMissionAlarmPlayer.stop()
+            saferObjectHuntHandoff = nil
+            activeWakeMission = nil
+            selectedTab = .home
+
+            Task { @MainActor in
+                await wakeAlarmCoordinator.stopAlertingOccurrence(id: run.alarmID)
+                await handleWakeActivation()
+                try? await Task.sleep(for: .milliseconds(300))
+                wakeFlowErrorMessage = "The alarm ended through the camera emergency exit. No quest XP was awarded."
+            }
+        } catch {
+            wakeFlowErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func completeMorningCheckIn(
+        prompt: WakeCompletionPrompt,
+        energy: Int
+    ) {
+        guard (1...5).contains(energy) else { return }
+        wakeCompletions.answerCheckIn(runID: prompt.run.id, energy: energy)
+        progression.award(
+            .morningCheckIn,
+            sourceEventID: .morningCheckIn(runID: prompt.run.id)
+        )
+        finishWakeCompletionPrompt(prompt)
+    }
+
+    private func skipMorningCheckIn(_ prompt: WakeCompletionPrompt) {
+        wakeCompletions.skipCheckIn(runID: prompt.run.id)
+        finishWakeCompletionPrompt(prompt)
+    }
+
+    private func finishWakeCompletionPrompt(_ prompt: WakeCompletionPrompt) {
+        wakeCompletionPrompt = nil
+        selectedTab = .home
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            await handleWakeActivation()
+            guard activeWakeMission == nil else { return }
+            if prompt.shouldOpenSleepSummary {
+                wakeFlowRouter.requestSleepSummary(for: prompt.run.id)
+            } else {
+                reconcileWakeRewardsAndPresentation()
+            }
+        }
+    }
+
+    private func reconcileWakeRewardsAndPresentation() {
+        let now = Date()
+        let recentCutoff = now.addingTimeInterval(-24 * 60 * 60)
+
+        for run in wakeAlarms.state.wakeRuns where run.state == .complete {
+            let existingRecord = wakeCompletions.record(for: run.id)
+            guard let finishedAt = run.finishedAt,
+                  finishedAt >= recentCutoff || existingRecord != nil
+            else {
+                continue
+            }
+
+            let missionSource = XPSourceEventID.wakeMission(runID: run.id)
+            let priorMissionXP = progression.awardedXP(sourceEventID: missionSource)
+            let missionAwardedXP: Int
+            if run.awardsQuestXP {
+                let missionResult = progression.award(
+                    .wakeMission,
+                    sourceEventID: missionSource,
+                    at: finishedAt
+                )
+                missionAwardedXP = priorMissionXP ?? missionResult.awardedXP
+            } else {
+                missionAwardedXP = priorMissionXP ?? 0
+            }
+
+            let record: WakeCompletionRecord?
+            if finishedAt >= recentCutoff {
+                record = wakeCompletions.recordCompletion(
+                    runID: run.id,
+                    missionAwardedXP: missionAwardedXP,
+                    shouldOpenSleepSummary: run.isSleepTrackingEnabled && store.activeSession != nil,
+                    at: finishedAt
+                )
+            } else {
+                record = existingRecord
+            }
+
+            let didAnswerCheckIn: Bool
+            if let record, case .answered = record.checkInState {
+                didAnswerCheckIn = true
+            } else {
+                didAnswerCheckIn = false
+            }
+
+            if didAnswerCheckIn {
+                progression.award(
+                    .morningCheckIn,
+                    sourceEventID: .morningCheckIn(runID: run.id)
+                )
+            }
+
+            guard run.isSleepTrackingEnabled,
+                  let night = matchingTrackedNight(for: run)
+            else {
+                continue
+            }
+
+            progression.award(
+                .sleepTracking,
+                sourceEventID: .sleepSession(startedAt: night.bedtime),
+                at: night.wakeTime
+            )
+            if didAnswerCheckIn {
+                progression.award(
+                    .completeNightBonus,
+                    sourceEventID: .completeNight(runID: run.id),
+                    at: night.wakeTime
+                )
+            }
+        }
+
+        guard activeWakeMission == nil, wakeCompletionPrompt == nil else { return }
+
+        if let record = wakeCompletions.pendingCheckIn(since: recentCutoff),
+           let run = wakeAlarms.wakeRun(withID: record.runID) {
+            paywalls.dismiss()
+            wakeCompletionPrompt = makeWakeCompletionPrompt(record: record, run: run)
+            return
+        }
+
+        if let record = wakeCompletions.pendingSleepSummary(since: recentCutoff) {
+            selectedTab = .home
+            wakeFlowRouter.requestSleepSummary(for: record.runID)
+            return
+        }
+
+        presentNextAchievementUnlock()
+    }
+
+    private func makeWakeCompletionPrompt(
+        record: WakeCompletionRecord,
+        run: WakeRun
+    ) -> WakeCompletionPrompt {
+        let availableCheckInXP = min(
+            XPRewardKind.morningCheckIn.xpValue,
+            max(0, XPProgressionRules.maximumXPPerDay - progression.xp(on: Date()))
+        )
+        return WakeCompletionPrompt(
+            run: run,
+            missionAwardedXP: record.missionAwardedXP,
+            checkInAvailableXP: availableCheckInXP,
+            shouldOpenSleepSummary: record.sleepSummaryState == .pending
+        )
+    }
+
+    private func matchingTrackedNight(for run: WakeRun) -> SleepNight? {
+        guard let finishedAt = run.finishedAt else { return nil }
+        return store.nights
+            .filter { night in
+                night.bedtime <= finishedAt
+                    && abs(night.wakeTime.timeIntervalSince(finishedAt)) <= 6 * 60 * 60
+            }
+            .min {
+                abs($0.wakeTime.timeIntervalSince(finishedAt))
+                    < abs($1.wakeTime.timeIntervalSince(finishedAt))
+            }
+    }
+
+    private var currentUnlockedAchievementIDs: [String] {
+        Achievement.all(for: store)
+            .filter(\.isUnlocked)
+            .map(\.id)
     }
 
     private func presentPaywallSnapshotIfNeeded() {
@@ -139,23 +656,49 @@ struct ContentView: View {
         }
     }
 
-    private func queueNewAchievementUnlocks() {
-        let newUnlocks = unlockedAchievements.filter { !seenUnlockedAchievementIDs.contains($0.id) }
-        guard !newUnlocks.isEmpty else { return }
-
-        seenUnlockedAchievementIDs.formUnion(newUnlocks.map(\.id))
-        pendingAchievementUnlocks.append(contentsOf: newUnlocks)
-        presentNextAchievementUnlock()
+    private func recordCompletedNightAchievements(
+        completionID: String,
+        unlockedAchievementIDsBefore: [String],
+        unlockedAchievementIDsAfter: [String]
+    ) {
+        achievementPresentations.recordCompletedNight(
+            completionID: completionID,
+            unlockedAchievementIDsBefore: unlockedAchievementIDsBefore,
+            unlockedAchievementIDsAfter: unlockedAchievementIDsAfter
+        )
     }
 
     private func presentNextAchievementUnlock() {
-        guard activeAchievementUnlock == nil, !pendingAchievementUnlocks.isEmpty else { return }
-        activeAchievementUnlock = pendingAchievementUnlocks.removeFirst()
+        guard activeAchievementUnlock == nil,
+              activeWakeMission == nil,
+              wakeCompletionPrompt == nil,
+              wakeFlowRouter.sleepSummaryRequest == nil,
+              paywalls.activePaywall == nil,
+              !shouldShowOnboarding,
+              !showingSplash,
+              !shouldRequireSubscription
+                || (subscriptions.isAccessStatusReady && subscriptions.hasKoalaPlus)
+        else {
+            return
+        }
+
+        let achievementsByID = Dictionary(
+            uniqueKeysWithValues: Achievement.all(for: store)
+                .filter(\.isUnlocked)
+                .map { ($0.id, $0) }
+        )
+        while let achievementID = achievementPresentations.takeNextAchievementID() {
+            if let achievement = achievementsByID[achievementID] {
+                activeAchievementUnlock = achievement
+                return
+            }
+        }
     }
 
     private func finishAchievementUnlock(openChallenges: Bool) {
         if openChallenges {
             selectedTab = .profile
+            shouldOpenChallengesBoard = true
         }
         activeAchievementUnlock = nil
     }
@@ -184,23 +727,50 @@ struct ContentView: View {
         switch selectedTab {
         case .stats:
             StatisticsView()
+        case .alarm:
+            WakeAlarmManagementHost(showsDismissButton: false)
         case .home:
-            DashboardView()
+            DashboardView {
+                selectedTab = .leaderboard
+            }
+        case .leaderboard:
+            KoalaLeagueView(showsBackButton: false)
         case .profile:
-            AccountView()
+            AccountView(shouldOpenChallengesBoard: $shouldOpenChallengesBoard)
         }
+    }
+}
+
+private struct SubscriptionAccessLoadingView: View {
+    var body: some View {
+        ZStack {
+            KoalaTheme.appCanvas.ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                ProgressView()
+                    .tint(KoalaTheme.iris)
+                Text("Checking your Koala Plus access")
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
 private enum MainTab: Hashable, CaseIterable {
     case stats
+    case alarm
     case home
+    case leaderboard
     case profile
 
     var title: String {
         switch self {
         case .home: "Home"
         case .stats: "Stats"
+        case .alarm: "Alarm"
+        case .leaderboard: "Leaderboard"
         case .profile: "Profile"
         }
     }
@@ -209,6 +779,8 @@ private enum MainTab: Hashable, CaseIterable {
         switch self {
         case .home: "bed.double.fill"
         case .stats: "chart.bar.fill"
+        case .alarm: "alarm.fill"
+        case .leaderboard: "trophy.fill"
         case .profile: "person.crop.circle.fill"
         }
     }
@@ -239,7 +811,7 @@ private struct MainPillTabBar: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(maxWidth: 272)
+        .frame(maxWidth: 356)
         .frame(height: 58)
         .background {
             Capsule(style: .continuous)
@@ -254,49 +826,15 @@ private struct MainPillTabBar: View {
 }
 
 private struct SplashView: View {
-    @State private var isVisible = false
-
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    KoalaTheme.nightDeep,
-                    KoalaTheme.nightMid,
-                    KoalaTheme.background
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 18) {
-                Image("KoalaCharacter")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 180, height: 180)
-                    .shadow(color: KoalaTheme.lavender.opacity(0.34), radius: 26, y: 14)
-                    .scaleEffect(isVisible ? 1 : 0.94)
-
-                VStack(spacing: 6) {
-                    Text("Koala Sleep")
-                        .font(.system(size: 38, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-
-                    Text("Rest starts here")
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(KoalaTheme.secondaryText)
-                }
-            }
-            .opacity(isVisible ? 1 : 0)
-            .offset(y: isVisible ? 0 : 10)
+        GeometryReader { proxy in
+            Image("SplashArtwork")
+                .resizable()
+                .scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+                .accessibilityLabel("Koala Sleep")
         }
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.45)) {
-                isVisible = true
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Koala Sleep")
+        .ignoresSafeArea()
     }
 }

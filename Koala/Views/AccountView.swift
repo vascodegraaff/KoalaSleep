@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile screen — adopts the Home/Stats design language (navy background, white
+/// Profile screen — adopts the Home/Stats design language (lavender background, white
 /// rounded cards, heavy rounded typography, ring motifs). Shows the koala identity, a
 /// quick stats strip, a 3-up Challenges preview that opens the full green Challenges
 /// board, and a settings list.
@@ -9,22 +9,39 @@ struct AccountView: View {
     @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @EnvironmentObject private var subscriptions: SubscriptionStore
     @EnvironmentObject private var paywalls: PaywallCoordinator
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
+    @EnvironmentObject private var accountSession: AccountSessionController
     @Environment(\.openURL) private var openURL
 
+    @Binding private var shouldOpenChallengesBoard: Bool
     @State private var bob = false
     @State private var activeSheet: ProfileSheet?
+    @State private var navigationPath: [ProfileRoute] = []
 
     private var nights: [SleepNight] { store.nights }
 
+    private var rhythmProgress: RhythmProgress {
+        RhythmProgressEvaluator.progress(
+            nights: store.nightsNewestFirst,
+            wakeRuns: wakeAlarms.state.wakeRuns,
+            settings: store.alarmSettings
+        )
+    }
+
+    init(shouldOpenChallengesBoard: Binding<Bool> = .constant(false)) {
+        _shouldOpenChallengesBoard = shouldOpenChallengesBoard
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ZStack(alignment: .top) {
-                KoalaTheme.night.ignoresSafeArea()
+                KoalaTheme.appCanvas.ignoresSafeArea()
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
                         header
                         overviewRow
+                        accountCard
                         subscriptionCard
                         challengesPreviewCard
                         sleepSettingsCard
@@ -37,16 +54,28 @@ struct AccountView: View {
                 .safeAreaPadding(.top, 8)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: ProfileRoute.self) { route in
+                switch route {
+                case .challenges:
+                    ChallengesBoardView()
+                }
+            }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .alarm:
-                    AlarmEditSheet().environmentObject(store)
+                    WakeAlarmManagementHost()
                 case .sound:
                     SleepSoundPickerSheet()
                         .environmentObject(store)
                         .environmentObject(sleepSoundPlayer)
                 case .rename:
                     KoalaNameSheet().environmentObject(store)
+                case .account:
+                    if accountSession.isSignedIn {
+                        AccountManagementSheet()
+                    } else {
+                        AccountSignInSheet()
+                    }
                 }
             }
         }
@@ -54,6 +83,10 @@ struct AccountView: View {
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
                 bob = true
             }
+            openChallengesBoardIfRequested()
+        }
+        .onChange(of: shouldOpenChallengesBoard) { _, _ in
+            openChallengesBoardIfRequested()
         }
     }
 
@@ -66,10 +99,10 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Profile")
                     .font(.system(size: 32, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(KoalaTheme.ink)
                 Text("\(store.alarmSettings.mascotName)'s sleep journey")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(KoalaTheme.secondaryText)
+                    .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -99,12 +132,19 @@ struct AccountView: View {
     private var overviewRow: some View {
         HStack(spacing: 8) {
             overviewStat(symbol: "moon.fill", tint: KoalaTheme.lavender, value: "\(nights.count)", label: nights.count == 1 ? "Night" : "Nights")
-            overviewStat(symbol: "flame.fill", tint: KoalaTheme.coral, value: "\(store.nightStreak)", label: "Day streak")
+            overviewStat(symbol: "flame.fill", tint: KoalaTheme.coral, value: "\(rhythmProgress.weekStreak)", label: "Week streak")
             overviewStat(symbol: "star.fill", tint: KoalaTheme.gold, value: bestScore > 0 ? "\(bestScore)" : "--", label: "Best score")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
-        .koalaGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(
+            Color.white.opacity(0.74),
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .stroke(Color.white.opacity(0.72), lineWidth: 1)
+        }
     }
 
     private func overviewStat(symbol: String, tint: Color, value: String, label: String) -> some View {
@@ -115,18 +155,52 @@ struct AccountView: View {
                     .foregroundStyle(tint)
                 Text(value)
                     .font(.system(size: 26, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(KoalaTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             Text(label)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(KoalaTheme.secondaryText)
+                .foregroundStyle(KoalaTheme.inkSub)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Challenges preview (taps through to the full green board)
+
+    private var accountCard: some View {
+        HomeCard(padding: 20) {
+            HStack(alignment: .center, spacing: 14) {
+                SettingIconBox(
+                    icon: accountSession.isSignedIn ? "person.crop.circle.fill.badge.checkmark" : "person.crop.circle.badge.plus",
+                    tint: KoalaTheme.goodGreen
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(accountSession.isSignedIn ? "Koala account" : "Create your account")
+                        .font(.system(size: 19, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.ink)
+                    Text(
+                        accountSession.user?.email
+                            ?? accountSession.user?.displayName
+                            ?? "Sign in securely with Apple or Google."
+                    )
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .lineLimit(2)
+                }
+
+                Spacer(minLength: 8)
+
+                Button(accountSession.isSignedIn ? "Manage" : "Sign In") {
+                    activeSheet = .account
+                }
+                .font(.system(size: 14, weight: .heavy))
+                .buttonStyle(.borderedProminent)
+                .tint(KoalaTheme.goodGreen)
+            }
+        }
+    }
 
     private var subscriptionCard: some View {
         HomeCard(padding: 20) {
@@ -172,7 +246,7 @@ struct AccountView: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        Task { await subscriptions.restorePurchases() }
+                        Task { await subscriptions.restorePurchases(source: .profile) }
                     } label: {
                         if subscriptions.isRestoring {
                             ProgressView()
@@ -212,9 +286,7 @@ struct AccountView: View {
         let items = Achievement.all(for: store)
         let unlocked = items.filter(\.isUnlocked).count
 
-        return NavigationLink {
-            ChallengesBoardView()
-        } label: {
+        return NavigationLink(value: ProfileRoute.challenges) {
             HomeCard {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
@@ -251,6 +323,12 @@ struct AccountView: View {
         .buttonStyle(.plain)
     }
 
+    private func openChallengesBoardIfRequested() {
+        guard shouldOpenChallengesBoard else { return }
+        shouldOpenChallengesBoard = false
+        navigationPath = [.challenges]
+    }
+
     /// One recent win + the next two closest to unlocking (falls back to fill three).
     private var featuredChallenges: [Achievement] {
         let items = Achievement.all(for: store)
@@ -271,8 +349,12 @@ struct AccountView: View {
 
     private var sleepSettingsCard: some View {
         ProfileSettingsCard(title: "Sleep & alarm") {
-            ProfileSettingRow(icon: store.alarmSettings.alarmSound.symbol, tint: store.alarmSettings.alarmSound.tint, title: "Alarm sound",
-                              value: store.alarmSettings.alarmSound.title) { activeSheet = .alarm }
+            ProfileSettingRow(
+                icon: "alarm.fill",
+                tint: KoalaTheme.amber,
+                title: "Wake-up alarms",
+                value: wakeAlarmProfileValue
+            ) { activeSheet = .alarm }
             settingsDivider
             ProfileSettingRow(icon: store.selectedSound.symbol, tint: KoalaTheme.sky, title: "Sleep sound",
                               value: store.selectedSound.title) { activeSheet = .sound }
@@ -293,12 +375,26 @@ struct AccountView: View {
     // MARK: - Derived values
 
     private var bestScore: Int { nights.map(\.quality).max() ?? 0 }
+
+    private var wakeAlarmProfileValue: String {
+        let enabledCount = wakeAlarms.alarms.filter(\.isEnabled).count
+        return switch enabledCount {
+        case 0: "Off"
+        case 1: "1 active"
+        default: "\(enabledCount) active"
+        }
+    }
+}
+
+private enum ProfileRoute: Hashable {
+    case challenges
 }
 
 private enum ProfileSheet: String, Identifiable {
     case alarm
     case sound
     case rename
+    case account
     var id: String { rawValue }
 }
 
@@ -342,6 +438,7 @@ struct ChallengesBoardView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .tint(.white)
+        .accessibilityIdentifier("challenges.board")
     }
 
     private func header(unlocked: Int, total: Int) -> some View {
@@ -439,6 +536,7 @@ struct Achievement: Identifiable {
     let title: String
     let detail: String
     let symbol: String
+    let assetName: String
     let tint: Color
     /// Raw progress toward the goal (may exceed 1 — clamp before drawing).
     let progress: Double
@@ -466,6 +564,16 @@ extension Achievement {
         let longestSleep = nights.map(\.duration).max() ?? 0
         let bestHabitStreak = store.habits.map { $0.longestCheckInStreak() }.max() ?? 0
         let restful = nights.contains { $0.disturbances == 0 }
+        let quietNights = nights.filter { $0.disturbances <= 1 }.count
+        let calendar = Calendar.current
+        let targetBedtimeMinute = nighttimeMinute(
+            for: store.alarmSettings.nextBedtimeDate,
+            calendar: calendar
+        )
+        let earlyBedtimes = nights.filter {
+            nighttimeMinute(for: $0.bedtime, calendar: calendar) <= targetBedtimeMinute
+        }.count
+        let wakeTimeCluster = bestWakeTimeCluster(nights, toleranceMinutes: 30, calendar: calendar)
 
         return [
             Achievement(
@@ -473,6 +581,7 @@ extension Achievement {
                 title: "First night",
                 detail: "Track your first sleep session",
                 symbol: "moon.stars.fill",
+                assetName: "Achievement-first-night",
                 tint: KoalaTheme.lightBar,
                 progress: Double(min(count, 1)),
                 valueLabel: count >= 1 ? "Unlocked" : "0 / 1",
@@ -480,22 +589,25 @@ extension Achievement {
                 targetValue: 1
             ),
             Achievement(
-                id: "score-90",
-                title: "Top marks",
-                detail: "Score 90 or higher on a night",
-                symbol: "star.fill",
-                tint: KoalaTheme.gold,
-                progress: Double(bestScore) / 90,
-                valueLabel: bestScore >= 90 ? "Unlocked" : "\(bestScore) / 90",
-                currentValue: bestScore,
-                targetValue: 90
+                id: "streak-3",
+                title: "First spark",
+                detail: "Track 3 nights in a row",
+                symbol: "flame.fill",
+                assetName: "Achievement-first-spark",
+                tint: KoalaTheme.coral,
+                progress: Double(bestStreak) / 3,
+                valueLabel: bestStreak >= 3 ? "Unlocked" : "\(min(bestStreak, 3)) / 3",
+                kind: .sleepStreak,
+                currentValue: bestStreak,
+                targetValue: 3
             ),
             Achievement(
                 id: "streak-7",
                 title: "Week streak",
                 detail: "Track 7 nights in a row",
-                symbol: "flame.fill",
-                tint: KoalaTheme.coral,
+                symbol: "sparkles",
+                assetName: "Achievement-week-streak",
+                tint: KoalaTheme.teal,
                 progress: Double(bestStreak) / 7,
                 valueLabel: bestStreak >= 7 ? "Unlocked" : "\(min(bestStreak, 7)) / 7",
                 kind: .sleepStreak,
@@ -503,10 +615,49 @@ extension Achievement {
                 targetValue: 7
             ),
             Achievement(
+                id: "streak-14",
+                title: "Rhythm keeper",
+                detail: "Track 14 nights in a row",
+                symbol: "flame.fill",
+                assetName: "Achievement-rhythm-keeper",
+                tint: KoalaTheme.coral,
+                progress: Double(bestStreak) / 14,
+                valueLabel: bestStreak >= 14 ? "Unlocked" : "\(min(bestStreak, 14)) / 14",
+                kind: .sleepStreak,
+                currentValue: bestStreak,
+                targetValue: 14
+            ),
+            Achievement(
+                id: "streak-30",
+                title: "Moon keeper",
+                detail: "Track 30 nights in a row",
+                symbol: "moon.stars.fill",
+                assetName: "Achievement-moon-keeper",
+                tint: KoalaTheme.gold,
+                progress: Double(bestStreak) / 30,
+                valueLabel: bestStreak >= 30 ? "Unlocked" : "\(min(bestStreak, 30)) / 30",
+                kind: .sleepStreak,
+                currentValue: bestStreak,
+                targetValue: 30
+            ),
+            Achievement(
+                id: "score-90",
+                title: "Top marks",
+                detail: "Score 90 or higher on a night",
+                symbol: "star.fill",
+                assetName: "Achievement-top-marks",
+                tint: KoalaTheme.gold,
+                progress: Double(bestScore) / 90,
+                valueLabel: bestScore >= 90 ? "Unlocked" : "\(bestScore) / 90",
+                currentValue: bestScore,
+                targetValue: 90
+            ),
+            Achievement(
                 id: "deep-1h",
                 title: "Deep diver",
                 detail: "Bank an hour of deep sleep in a night",
                 symbol: "moon.zzz.fill",
+                assetName: "Achievement-deep-diver",
                 tint: KoalaTheme.deepBar,
                 progress: bestDeep / 3_600,
                 valueLabel: bestDeep >= 3_600 ? "Unlocked" : "\(bestDeep.koalaDurationLabel) / 1h",
@@ -518,6 +669,7 @@ extension Achievement {
                 title: "Goal getter",
                 detail: "Hit your sleep goal on 5 nights",
                 symbol: "target",
+                assetName: "Achievement-goal-getter",
                 tint: KoalaTheme.goodGreen,
                 progress: Double(goalHits) / 5,
                 valueLabel: goalHits >= 5 ? "Unlocked" : "\(min(goalHits, 5)) / 5",
@@ -529,6 +681,7 @@ extension Achievement {
                 title: "Well rested",
                 detail: "Sleep a night with zero wake-ups",
                 symbol: "heart.fill",
+                assetName: "Achievement-well-rested",
                 tint: KoalaTheme.heart,
                 progress: restful ? 1 : 0,
                 valueLabel: restful ? "Unlocked" : "0 / 1",
@@ -540,6 +693,7 @@ extension Achievement {
                 title: "Marathon",
                 detail: "Sleep nine hours in one night",
                 symbol: "bed.double.fill",
+                assetName: "Achievement-marathon",
                 tint: KoalaTheme.iris,
                 progress: longestSleep / (9 * 3_600),
                 valueLabel: longestSleep >= 9 * 3_600 ? "Unlocked" : "\(longestSleep.koalaDurationLabel) / 9h",
@@ -551,6 +705,7 @@ extension Achievement {
                 title: "Routine pro",
                 detail: "Keep a 7-day habit streak",
                 symbol: "checklist",
+                assetName: "Achievement-routine-pro",
                 tint: KoalaTheme.lavender,
                 progress: Double(bestHabitStreak) / 7,
                 valueLabel: bestHabitStreak >= 7 ? "Unlocked" : "\(min(bestHabitStreak, 7)) / 7",
@@ -563,11 +718,48 @@ extension Achievement {
                 title: "Dedicated",
                 detail: "Track 30 nights with Koala",
                 symbol: "calendar",
+                assetName: "Achievement-dedicated",
                 tint: KoalaTheme.sky,
                 progress: Double(count) / 30,
                 valueLabel: count >= 30 ? "Unlocked" : "\(min(count, 30)) / 30",
                 currentValue: count,
                 targetValue: 30
+            ),
+            Achievement(
+                id: "early-bedtime-3",
+                title: "Early bedtime",
+                detail: "Reach your target bedtime on 3 nights",
+                symbol: "sunset.fill",
+                assetName: "Achievement-early-bedtime",
+                tint: KoalaTheme.awakeBar,
+                progress: Double(earlyBedtimes) / 3,
+                valueLabel: earlyBedtimes >= 3 ? "Unlocked" : "\(min(earlyBedtimes, 3)) / 3",
+                currentValue: earlyBedtimes,
+                targetValue: 3
+            ),
+            Achievement(
+                id: "wake-rhythm-5",
+                title: "Morning rhythm",
+                detail: "Wake within the same 30-minute window 5 times",
+                symbol: "alarm.fill",
+                assetName: "Achievement-consistent-wake-time",
+                tint: KoalaTheme.gold,
+                progress: Double(wakeTimeCluster) / 5,
+                valueLabel: wakeTimeCluster >= 5 ? "Unlocked" : "\(min(wakeTimeCluster, 5)) / 5",
+                currentValue: wakeTimeCluster,
+                targetValue: 5
+            ),
+            Achievement(
+                id: "quiet-3",
+                title: "Quiet night",
+                detail: "Log 3 nights with one or fewer wake-ups",
+                symbol: "eye.slash.fill",
+                assetName: "Achievement-quiet-night",
+                tint: KoalaTheme.night,
+                progress: Double(quietNights) / 3,
+                valueLabel: quietNights >= 3 ? "Unlocked" : "\(min(quietNights, 3)) / 3",
+                currentValue: quietNights,
+                targetValue: 3
             )
         ]
     }
@@ -591,12 +783,40 @@ extension Achievement {
         }
         return best
     }
+
+    /// Maps evening and after-midnight bedtimes onto one increasing night timeline.
+    private static func nighttimeMinute(for date: Date, calendar: Calendar) -> Int {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        var minute = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+        if minute < 12 * 60 {
+            minute += 24 * 60
+        }
+        return minute
+    }
+
+    /// Largest group of wake times that falls within the same circular time-of-day window.
+    private static func bestWakeTimeCluster(
+        _ nights: [SleepNight],
+        toleranceMinutes: Int,
+        calendar: Calendar
+    ) -> Int {
+        let wakeMinutes = nights.map { night in
+            let components = calendar.dateComponents([.hour, .minute], from: night.wakeTime)
+            return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+        }
+
+        return wakeMinutes.map { anchor in
+            wakeMinutes.filter { minute in
+                let difference = abs(minute - anchor)
+                return min(difference, 24 * 60 - difference) <= toleranceMinutes
+            }.count
+        }.max() ?? 0
+    }
 }
 
 // MARK: - Achievement views
 
-/// Shared ring medallion: SF Symbol inside a progress ring (the app's signature motif),
-/// with a check seal once earned.
+/// Shared generated patch artwork with a muted locked treatment and earned seal.
 private struct AchievementMedallion: View {
     let achievement: Achievement
     var size: CGFloat = 72
@@ -607,18 +827,13 @@ private struct AchievementMedallion: View {
         let tint = achievement.tint
 
         ZStack {
-            Circle()
-                .stroke(KoalaTheme.cardTrack, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: achievement.ringProgress)
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Circle()
-                .fill(tint.opacity(unlocked ? 0.20 : 0.10))
-                .padding(lineWidth + 5)
-            Image(systemName: achievement.symbol)
-                .font(.system(size: size * 0.31, weight: .heavy))
-                .foregroundStyle(unlocked ? tint : KoalaTheme.inkMuted)
+            Image(achievement.assetName)
+                .resizable()
+                .scaledToFit()
+                .saturation(unlocked ? 1 : 0.06)
+                .opacity(unlocked ? 1 : 0.42)
+                .scaleEffect(unlocked ? 1 : 0.94)
+                .shadow(color: unlocked ? tint.opacity(0.18) : .clear, radius: size * 0.08, y: size * 0.05)
         }
         .frame(width: size, height: size)
         .overlay(alignment: .bottomTrailing) {
@@ -794,7 +1009,7 @@ private struct SleepSoundPickerSheet: View {
             .padding(.bottom, 28)
         }
         .presentationDetents([.large])
-        .presentationBackground(KoalaTheme.nightSheetGradient)
+        .presentationBackground(KoalaTheme.appCanvas)
         .presentationDragIndicator(.visible)
         .onDisappear { sleepSoundPlayer.stop() }
     }
@@ -804,16 +1019,16 @@ private struct SleepSoundPickerSheet: View {
             HStack {
                 Button("Cancel") { dismiss() }
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.secondaryText)
+                    .foregroundStyle(KoalaTheme.inkSub)
                 Spacer()
                 KoalaSheetDoneButton { dismiss() }
             }
             Text("Sleep sound")
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(KoalaTheme.ink)
             Text("Played while you drift off. Tap to preview.")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(KoalaTheme.secondaryText)
+                .foregroundStyle(KoalaTheme.inkSub)
         }
         .padding(.top, 8)
     }
@@ -878,13 +1093,13 @@ private struct KoalaNameSheet: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            KoalaTheme.night.ignoresSafeArea()
+            KoalaTheme.appCanvas.ignoresSafeArea()
 
             VStack(spacing: 20) {
                 HStack {
                     Button("Cancel") { dismiss() }
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .foregroundStyle(KoalaTheme.inkSub)
                     Spacer()
                     KoalaSheetDoneButton(title: "Save", action: save)
                 }
@@ -901,10 +1116,10 @@ private struct KoalaNameSheet: View {
                 VStack(spacing: 6) {
                     Text("Name your koala")
                         .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(KoalaTheme.ink)
                     Text("This is what we'll call your sleepy companion.")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .foregroundStyle(KoalaTheme.inkSub)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -925,7 +1140,7 @@ private struct KoalaNameSheet: View {
             .padding(.horizontal, 16)
         }
         .presentationDetents([.medium])
-        .presentationBackground(KoalaTheme.night)
+        .presentationBackground(KoalaTheme.appCanvas)
         .presentationDragIndicator(.visible)
         .onAppear {
             name = store.alarmSettings.mascotName

@@ -9,22 +9,50 @@ import Foundation
 /// notification back it up if audio is unavailable.
 @MainActor
 final class AlarmPlayer: ObservableObject {
+    static let safeTestPreviewVolume: Float = 0.42
+    static let safeTestPreviewMaximumDuration: TimeInterval = 12
+
     @Published private(set) var isRinging = false
 
     private var player: AVAudioPlayer?
     private var currentSoundID: String?
+    private var ringingSound: AlarmSound?
+    private var sessionObserverTokens: [NSObjectProtocol] = []
 
     func start(sound: AlarmSound = AlarmSound.defaultSound) {
-        if isRinging, currentSoundID == sound.id { return }
+        ringingSound = sound
+        registerSessionObserversIfNeeded()
+
+        if player?.isPlaying == true, currentSoundID == sound.id {
+            isRinging = true
+            return
+        }
         play(sound: sound, loops: -1, volume: 1)
     }
 
     func preview(sound: AlarmSound) {
-        play(sound: sound, loops: 0, volume: 0.78)
+        play(sound: sound, loops: 0, volume: 0.92)
+    }
+
+    /// Runs a bounded-volume, in-process simulation of the selected alarm.
+    ///
+    /// This never registers interruption observers, persists alarm state, schedules a
+    /// system alarm, or marks the player as a resumable live wake alarm. The caller owns
+    /// the lifetime and must stop it no later than `safeTestPreviewMaximumDuration`.
+    func startSafeTestPreview(sound: AlarmSound) {
+        ringingSound = nil
+        removeSessionObservers()
+        play(
+            sound: sound,
+            loops: -1,
+            volume: Self.safeTestPreviewVolume
+        )
     }
 
     private func play(sound: AlarmSound, loops: Int, volume: Float) {
         player?.stop()
+        player = nil
+        isRinging = false
         currentSoundID = sound.id
 
         do {
@@ -40,19 +68,95 @@ final class AlarmPlayer: ObservableObject {
             player.numberOfLoops = loops
             player.volume = volume
             player.prepareToPlay()
-            player.play()
-            self.player = player
-            isRinging = true
+            if player.play() {
+                self.player = player
+                isRinging = true
+            }
         }
     }
 
     func stop() {
-        guard isRinging else { return }
+        ringingSound = nil
         isRinging = false
         currentSoundID = nil
         player?.stop()
         player = nil
+        removeSessionObservers()
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
+    /// Reasserts a required alarm after the app or audio session becomes active again.
+    /// `isRinging` alone is not sufficient because AVAudioPlayer can be interrupted while
+    /// the process and the persisted wake mission both remain alive.
+    func resumeRingingIfNeeded() {
+        guard let ringingSound else { return }
+        start(sound: ringingSound)
+    }
+
+    private func registerSessionObserversIfNeeded() {
+        guard sessionObserverTokens.isEmpty else { return }
+
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        sessionObserverTokens.append(
+            center.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] notification in
+                let typeRaw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                Task { @MainActor [weak self] in
+                    self?.handleInterruption(typeRaw: typeRaw)
+                }
+            }
+        )
+        sessionObserverTokens.append(
+            center.addObserver(
+                forName: AVAudioSession.routeChangeNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.resumeRingingIfNeeded()
+                }
+            }
+        )
+        sessionObserverTokens.append(
+            center.addObserver(
+                forName: AVAudioSession.mediaServicesWereResetNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.resumeRingingIfNeeded()
+                }
+            }
+        )
+    }
+
+    private func removeSessionObservers() {
+        let center = NotificationCenter.default
+        sessionObserverTokens.forEach(center.removeObserver)
+        sessionObserverTokens.removeAll()
+    }
+
+    private func handleInterruption(typeRaw: UInt?) {
+        guard let typeRaw,
+              let type = AVAudioSession.InterruptionType(rawValue: typeRaw)
+        else {
+            return
+        }
+
+        switch type {
+        case .began:
+            isRinging = false
+        case .ended:
+            // An alarm mission is still mandatory even when iOS doesn't include the
+            // media-oriented `.shouldResume` hint in the interruption notification.
+            resumeRingingIfNeeded()
+        @unknown default:
+            break
+        }
     }
 }
 
@@ -76,6 +180,7 @@ enum AlarmToneGenerator {
         else {
             return nil
         }
+
         return sound.fileName
     }
 
