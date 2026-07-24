@@ -1,0 +1,104 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "koala-quest-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "APPLE_CLIENT_ID": "com.vascodegraaff.koala.sleeptracker",
+    "AUTH_ISSUER": "https://koala-quest-api.vascoo.workers.dev"
+  },
+  "secrets": {
+    "required": [
+      "GEMINI_API_KEY",
+      "GOOGLE_CLIENT_ID",
+      "AUTH_JWT_SECRET",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "ACCOUNTS_DATABASE_ID",
+      "D1_REST_API_TOKEN"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS_DB",
+      "database_name": "koala-accounts",
+      "database_id": "aa6d4253-2677-469b-9976-78aec8f8ce1d",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LEAGUE_ROOMS",
+        "class_name": "LeagueRoom"
+      }
+    ]
+  },
+  "exports": {
+    "LeagueRoom": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "ACCOUNTS_BACKUP_BUCKET",
+      "bucket_name": "koala-accounts-backups"
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "ACCOUNTS_BACKUP_WORKFLOW",
+      "name": "koala-accounts-d1-backup",
+      "class_name": "AccountsBackupWorkflow"
+    }
+  ],
+  "triggers": {
+    "crons": ["17 2 * * *"]
+  },
+  "ratelimits": [
+    {
+      "name": "INSTALLATION_RATE_LIMITER",
+      "namespace_id": "2026072101",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    },
+    {
+      "name": "SERVICE_RATE_LIMITER",
+      "namespace_id": "2026072102",
+      "simple": {
+        "limit": 240,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "2026072301",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "LEADERBOARD_RATE_LIMITER",
+      "namespace_id": "2026072401",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}
