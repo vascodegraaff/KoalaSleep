@@ -24,6 +24,9 @@ build/
 .build/
 .swiftpm/
 
+# JavaScript dependencies
+node_modules/
+
 # Local environment overrides
 .env
 .env.*
