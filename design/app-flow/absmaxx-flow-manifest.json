@@ -1,0 +1,78 @@
+{
+  "app": "AbsMaxx",
+  "frameAspect": [886, 1920],
+  "layout": { "frameWidth": 270, "frameGap": 80, "rowGap": 150, "topPad": 170, "leftPad": 120 },
+
+  "groups": [
+    { "id": "intro",     "title": "Intro" },
+    { "id": "quiz",      "title": "Profile quiz" },
+    { "id": "reveal",    "title": "Reveal & personalize" },
+    { "id": "scan",      "title": "Abs scan & analysis" },
+    { "id": "social",    "title": "Social proof" },
+    { "id": "paywall",   "title": "Results & paywall" }
+  ],
+
+  "nodes": {
+    "intro/unlock":        { "title": "Unlock Your Abs",       "type": "screen", "group": "intro", "primary": true, "file": "screens/screen_01.png", "note": "Opening cover. CTA: 'Start My Transformation'." },
+    "intro/unlock-mockup": { "title": "Unlock (phone proof)",  "type": "screen", "group": "intro", "file": "screens/screen_02.png" },
+
+    "quiz/gender":     { "title": "Gender",            "type": "screen", "group": "quiz", "file": "screens/screen_03.png" },
+    "quiz/goal":       { "title": "Main goal",         "type": "screen", "group": "quiz", "file": "screens/screen_04.png" },
+    "quiz/notif":      { "title": "Notifications ask", "type": "alert",  "group": "quiz", "file": "screens/screen_05.png", "note": "Soft-ask before the iOS notification prompt: 'Get visible abs twice as fast'." },
+    "quiz/age":        { "title": "Age picker",        "type": "screen", "group": "quiz", "file": "screens/screen_06.png" },
+    "quiz/body":       { "title": "Current body",      "type": "screen", "group": "quiz", "file": "screens/screen_07.png" },
+    "quiz/motivation": { "title": "Training driver",   "type": "screen", "group": "quiz", "file": "screens/screen_09.png" },
+    "quiz/blockers":   { "title": "Blockers",          "type": "screen", "group": "quiz", "file": "screens/screen_10.png" },
+
+    "reveal/teaser":   { "title": "Reveal Your Abs",   "type": "screen", "group": "reveal", "file": "screens/screen_11.png", "note": "Plan teaser — cards blurred until the quiz completes." },
+    "reveal/plan":     { "title": "Plan breakdown",    "type": "screen", "group": "reveal", "file": "screens/screen_12.png" },
+    "reveal/summary":  { "title": "Plan summary",      "type": "screen", "group": "reveal", "file": "screens/screen_13.png" },
+    "reveal/name":     { "title": "Name entry",        "type": "sheet",  "group": "reveal", "file": "screens/screen_14.png", "note": "'Let's make this yours' — keyboard slides up for the user's name." },
+
+    "scan/instructions": { "title": "Scan setup",      "type": "screen", "group": "scan", "file": "screens/screen_15.png", "note": "'Let's Analyze Your Abs' — remove shirt / good lighting instructions." },
+    "scan/start":        { "title": "Scan My Abs",     "type": "screen", "group": "scan", "file": "screens/screen_16.png" },
+    "scan/radar":        { "title": "Holding back (radar)", "type": "screen", "group": "scan", "file": "screens/screen_08.png", "note": "'Find Out Exactly What's Holding Back Your Abs' radar chart." },
+    "scan/progress-3":   { "title": "Analyzing 3%",    "type": "screen", "group": "scan", "file": "screens/screen_21.png", "note": "Determinate progress while 'setting everything up'." },
+    "scan/progress-8":   { "title": "Analyzing 8%",    "type": "screen", "group": "scan", "file": "screens/screen_22.png" },
+
+    "social/reviews":   { "title": "Reviews wall",     "type": "screen", "group": "social", "file": "screens/screen_17.png", "note": "'Join thousands transforming their abs' — 4.8★ social proof." },
+    "social/testim":    { "title": "Testimonials",     "type": "screen", "group": "social", "file": "screens/screen_18.png" },
+    "social/rate":      { "title": "Rate app prompt",  "type": "alert",  "group": "social", "file": "screens/screen_19.png", "note": "Native App Store SKStoreReview prompt mid-funnel." },
+    "social/testim-2":  { "title": "Testimonials (more)", "type": "screen", "group": "social", "file": "screens/screen_20.png" },
+
+    "paywall/growth":   { "title": "Abs Growth chart", "type": "screen", "group": "paywall", "file": "screens/screen_23.png", "note": "Projected progress curve." },
+    "paywall/confident":{ "title": "Confidence pitch", "type": "screen", "group": "paywall", "file": "screens/screen_24.png" },
+    "paywall/features": { "title": "All In One Place",  "type": "screen", "group": "paywall", "file": "screens/screen_25.png" },
+    "paywall/plan":     { "title": "6-pack plan",       "type": "screen", "group": "paywall", "primary": true, "file": "screens/screen_26.png", "note": "'Your 6-pack starts today' — plan + pricing." },
+    "paywall/offer":    { "title": "90% OFF offer",     "type": "cover",  "group": "paywall", "file": "screens/screen_27.png", "note": "Discounted offer with countdown timer + 'Claim Your Offer'." }
+  },
+
+  "edges": [
+    { "from": "intro/unlock", "to": "intro/unlock-mockup", "type": "state", "label": "scroll proof" },
+    { "from": "intro/unlock", "to": "quiz/gender", "type": "replace", "label": "Start" },
+    { "from": "quiz/gender", "to": "quiz/goal", "type": "replace", "label": "Continue" },
+    { "from": "quiz/goal", "to": "quiz/notif", "type": "alert", "label": "Continue" },
+    { "from": "quiz/notif", "to": "quiz/age", "type": "replace", "label": "Allow" },
+    { "from": "quiz/age", "to": "quiz/body", "type": "replace", "label": "Continue" },
+    { "from": "quiz/body", "to": "quiz/motivation", "type": "replace", "label": "Continue" },
+    { "from": "quiz/motivation", "to": "quiz/blockers", "type": "replace", "label": "Continue" },
+    { "from": "quiz/blockers", "to": "reveal/teaser", "type": "replace", "label": "Continue" },
+    { "from": "reveal/teaser", "to": "reveal/plan", "type": "replace", "label": "Let's Go" },
+    { "from": "reveal/plan", "to": "reveal/summary", "type": "state", "label": "expand" },
+    { "from": "reveal/summary", "to": "reveal/name", "type": "sheet", "label": "Continue" },
+    { "from": "reveal/name", "to": "scan/instructions", "type": "replace", "label": "Continue" },
+    { "from": "scan/instructions", "to": "scan/start", "type": "replace", "label": "next" },
+    { "from": "scan/start", "to": "scan/radar", "type": "replace", "label": "Scan My Abs" },
+    { "from": "scan/radar", "to": "social/reviews", "type": "replace", "label": "Continue" },
+    { "from": "social/reviews", "to": "social/testim", "type": "state", "label": "scroll" },
+    { "from": "social/testim", "to": "social/rate", "type": "alert", "label": "Continue" },
+    { "from": "social/rate", "to": "social/testim-2", "type": "dismiss", "label": "rate / dismiss" },
+    { "from": "social/testim-2", "to": "scan/progress-3", "type": "replace", "label": "Continue" },
+    { "from": "scan/progress-3", "to": "scan/progress-8", "type": "state", "label": "progress" },
+    { "from": "scan/progress-8", "to": "paywall/growth", "type": "replace", "label": "done" },
+    { "from": "paywall/growth", "to": "paywall/confident", "type": "replace", "label": "Continue" },
+    { "from": "paywall/confident", "to": "paywall/features", "type": "replace", "label": "Continue" },
+    { "from": "paywall/features", "to": "paywall/plan", "type": "replace", "label": "Continue" },
+    { "from": "paywall/plan", "to": "paywall/offer", "type": "cover", "label": "special offer" }
+  ]
+}

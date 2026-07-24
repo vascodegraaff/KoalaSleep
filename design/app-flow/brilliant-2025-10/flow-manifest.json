@@ -1,0 +1,795 @@
+{
+  "app": "Brilliant",
+  "capture": "iOS \u2014 October 2025",
+  "source": "/Users/vascodegraaff/Downloads/Brilliant ios Oct 2025",
+  "screenCount": 116,
+  "groups": [
+    {
+      "id": "onboarding",
+      "title": "Onboarding & Personalization",
+      "summary": "Promise, goal selection, skill baseline, learning time, permissions, and confidence-building proof.",
+      "screens": [
+        {
+          "number": 0,
+          "key": "screen/000",
+          "title": "Splash",
+          "image": "screens/brilliant_000.jpg"
+        },
+        {
+          "number": 1,
+          "key": "screen/001",
+          "title": "Learn by Doing",
+          "image": "screens/brilliant_001.jpg"
+        },
+        {
+          "number": 2,
+          "key": "screen/002",
+          "title": "Personalization Intro",
+          "image": "screens/brilliant_002.jpg"
+        },
+        {
+          "number": 3,
+          "key": "screen/003",
+          "title": "Choose a Goal",
+          "image": "screens/brilliant_003.jpg"
+        },
+        {
+          "number": 4,
+          "key": "screen/004",
+          "title": "Goal Selected",
+          "image": "screens/brilliant_004.jpg"
+        },
+        {
+          "number": 5,
+          "key": "screen/005",
+          "title": "Social Proof",
+          "image": "screens/brilliant_005.jpg"
+        },
+        {
+          "number": 6,
+          "key": "screen/006",
+          "title": "Programming Comfort",
+          "image": "screens/brilliant_006.jpg"
+        },
+        {
+          "number": 7,
+          "key": "screen/007",
+          "title": "Comfort Level Selected",
+          "image": "screens/brilliant_007.jpg"
+        },
+        {
+          "number": 8,
+          "key": "screen/008",
+          "title": "Learning Effectiveness",
+          "image": "screens/brilliant_008.jpg"
+        },
+        {
+          "number": 9,
+          "key": "screen/009",
+          "title": "Choose Learning Time",
+          "image": "screens/brilliant_009.jpg"
+        },
+        {
+          "number": 10,
+          "key": "screen/010",
+          "title": "Learning Time Selected",
+          "image": "screens/brilliant_010.jpg"
+        },
+        {
+          "number": 11,
+          "key": "screen/011",
+          "title": "Notification Permission",
+          "image": "screens/brilliant_011.jpg"
+        },
+        {
+          "number": 12,
+          "key": "screen/012",
+          "title": "You're on Your Way",
+          "image": "screens/brilliant_012.jpg"
+        }
+      ]
+    },
+    {
+      "id": "registration-premium",
+      "title": "Registration & Premium Trial",
+      "summary": "Account creation flows directly into benefit framing, trial mechanics, purchase feedback, and the premium unlock.",
+      "screens": [
+        {
+          "number": 13,
+          "key": "screen/013",
+          "title": "Choose Sign-up Method",
+          "image": "screens/brilliant_013.jpg"
+        },
+        {
+          "number": 14,
+          "key": "screen/014",
+          "title": "Email Sign-up",
+          "image": "screens/brilliant_014.jpg"
+        },
+        {
+          "number": 15,
+          "key": "screen/015",
+          "title": "Sign-up Details Complete",
+          "image": "screens/brilliant_015.jpg"
+        },
+        {
+          "number": 16,
+          "key": "screen/016",
+          "title": "Premium Benefits",
+          "image": "screens/brilliant_016.jpg"
+        },
+        {
+          "number": 17,
+          "key": "screen/017",
+          "title": "Trial Timeline",
+          "image": "screens/brilliant_017.jpg"
+        },
+        {
+          "number": 18,
+          "key": "screen/018",
+          "title": "Premium Trial Offer",
+          "image": "screens/brilliant_018.jpg"
+        },
+        {
+          "number": 19,
+          "key": "screen/019",
+          "title": "Completing Purchase",
+          "image": "screens/brilliant_019.jpg"
+        },
+        {
+          "number": 20,
+          "key": "screen/020",
+          "title": "Purchase Successful",
+          "image": "screens/brilliant_020.jpg"
+        },
+        {
+          "number": 21,
+          "key": "screen/021",
+          "title": "Unlocking All Levels",
+          "image": "screens/brilliant_021.jpg"
+        },
+        {
+          "number": 22,
+          "key": "screen/022",
+          "title": "Premium Unlocked",
+          "image": "screens/brilliant_022.jpg"
+        }
+      ]
+    },
+    {
+      "id": "path-recommendation",
+      "title": "Personalized Learning Path",
+      "summary": "A loading moment turns onboarding answers into recommendations, then hands the learner into a structured path.",
+      "screens": [
+        {
+          "number": 23,
+          "key": "screen/023",
+          "title": "Building Recommendations",
+          "image": "screens/brilliant_023.jpg"
+        },
+        {
+          "number": 24,
+          "key": "screen/024",
+          "title": "Learning Path Recommendations",
+          "image": "screens/brilliant_024.jpg"
+        },
+        {
+          "number": 25,
+          "key": "screen/025",
+          "title": "Recommendation Selected",
+          "image": "screens/brilliant_025.jpg"
+        },
+        {
+          "number": 26,
+          "key": "screen/026",
+          "title": "Programming Path Overview",
+          "image": "screens/brilliant_026.jpg"
+        },
+        {
+          "number": 27,
+          "key": "screen/027",
+          "title": "Opening First Lesson",
+          "image": "screens/brilliant_027.jpg"
+        }
+      ]
+    },
+    {
+      "id": "lesson-writing-programs",
+      "title": "Lesson Loop \u2014 Writing Programs",
+      "summary": "Instruction, interactive attempt, error coaching, answer reveal, success XP, recap, practice, and completion.",
+      "screens": [
+        {
+          "number": 28,
+          "key": "screen/028",
+          "title": "Writing Programs Intro",
+          "image": "screens/brilliant_028.jpg"
+        },
+        {
+          "number": 29,
+          "key": "screen/029",
+          "title": "Mission Puzzle \u2014 Empty",
+          "image": "screens/brilliant_029.jpg"
+        },
+        {
+          "number": 30,
+          "key": "screen/030",
+          "title": "Mission Puzzle \u2014 Answered",
+          "image": "screens/brilliant_030.jpg"
+        },
+        {
+          "number": 31,
+          "key": "screen/031",
+          "title": "Incorrect Answer Coaching",
+          "image": "screens/brilliant_031.jpg"
+        },
+        {
+          "number": 32,
+          "key": "screen/032",
+          "title": "Reveal the Answer",
+          "image": "screens/brilliant_032.jpg"
+        },
+        {
+          "number": 33,
+          "key": "screen/033",
+          "title": "Correct Answer + XP",
+          "image": "screens/brilliant_033.jpg"
+        },
+        {
+          "number": 34,
+          "key": "screen/034",
+          "title": "Concept Summary",
+          "image": "screens/brilliant_034.jpg"
+        },
+        {
+          "number": 35,
+          "key": "screen/035",
+          "title": "Understanding Check",
+          "image": "screens/brilliant_035.jpg"
+        },
+        {
+          "number": 36,
+          "key": "screen/036",
+          "title": "Practice Challenge Intro",
+          "image": "screens/brilliant_036.jpg"
+        },
+        {
+          "number": 37,
+          "key": "screen/037",
+          "title": "Reorder Commands \u2014 Start",
+          "image": "screens/brilliant_037.jpg"
+        },
+        {
+          "number": 38,
+          "key": "screen/038",
+          "title": "Reorder Commands \u2014 Progress",
+          "image": "screens/brilliant_038.jpg"
+        },
+        {
+          "number": 39,
+          "key": "screen/039",
+          "title": "Reorder Commands \u2014 Ready",
+          "image": "screens/brilliant_039.jpg"
+        },
+        {
+          "number": 40,
+          "key": "screen/040",
+          "title": "Program Running",
+          "image": "screens/brilliant_040.jpg"
+        },
+        {
+          "number": 41,
+          "key": "screen/041",
+          "title": "Incorrect Program",
+          "image": "screens/brilliant_041.jpg"
+        },
+        {
+          "number": 42,
+          "key": "screen/042",
+          "title": "Lesson Complete \u2014 110 XP",
+          "image": "screens/brilliant_042.jpg"
+        },
+        {
+          "number": 43,
+          "key": "screen/043",
+          "title": "Explanation \u2014 Overview",
+          "image": "screens/brilliant_043.jpg"
+        },
+        {
+          "number": 44,
+          "key": "screen/044",
+          "title": "Explanation \u2014 Turn",
+          "image": "screens/brilliant_044.jpg"
+        },
+        {
+          "number": 45,
+          "key": "screen/045",
+          "title": "Explanation \u2014 Drive",
+          "image": "screens/brilliant_045.jpg"
+        }
+      ]
+    },
+    {
+      "id": "progression-home",
+      "title": "Streak Setup & Course Progression",
+      "summary": "The first win becomes a streak commitment, then opens course maps with level gates and next-action sheets.",
+      "screens": [
+        {
+          "number": 46,
+          "key": "screen/046",
+          "title": "First Streak Earned",
+          "image": "screens/brilliant_046.jpg"
+        },
+        {
+          "number": 47,
+          "key": "screen/047",
+          "title": "Choose a Streak Goal",
+          "image": "screens/brilliant_047.jpg"
+        },
+        {
+          "number": 48,
+          "key": "screen/048",
+          "title": "Streak Extended",
+          "image": "screens/brilliant_048.jpg"
+        },
+        {
+          "number": 49,
+          "key": "screen/049",
+          "title": "Next Lesson on Path",
+          "image": "screens/brilliant_049.jpg"
+        },
+        {
+          "number": 50,
+          "key": "screen/050",
+          "title": "Thinking in Code Overview",
+          "image": "screens/brilliant_050.jpg"
+        },
+        {
+          "number": 51,
+          "key": "screen/051",
+          "title": "Thinking in Code Path",
+          "image": "screens/brilliant_051.jpg"
+        },
+        {
+          "number": 52,
+          "key": "screen/052",
+          "title": "Probability Path",
+          "image": "screens/brilliant_052.jpg"
+        },
+        {
+          "number": 53,
+          "key": "screen/053",
+          "title": "Functions Path",
+          "image": "screens/brilliant_053.jpg"
+        },
+        {
+          "number": 54,
+          "key": "screen/054",
+          "title": "Variables Path",
+          "image": "screens/brilliant_054.jpg"
+        },
+        {
+          "number": 55,
+          "key": "screen/055",
+          "title": "Functions Course Overview",
+          "image": "screens/brilliant_055.jpg"
+        },
+        {
+          "number": 56,
+          "key": "screen/056",
+          "title": "Functions Course Map",
+          "image": "screens/brilliant_056.jpg"
+        },
+        {
+          "number": 57,
+          "key": "screen/057",
+          "title": "Practice from Course Map",
+          "image": "screens/brilliant_057.jpg"
+        },
+        {
+          "number": 58,
+          "key": "screen/058",
+          "title": "Data Visualization Map",
+          "image": "screens/brilliant_058.jpg"
+        }
+      ]
+    },
+    {
+      "id": "lesson-seeing-solutions",
+      "title": "Lesson Loop \u2014 Seeing Solutions",
+      "summary": "Worked examples progressively increase interaction complexity before a larger XP reward and streak charge.",
+      "screens": [
+        {
+          "number": 59,
+          "key": "screen/059",
+          "title": "Seeing Solutions Intro",
+          "image": "screens/brilliant_059.jpg"
+        },
+        {
+          "number": 60,
+          "key": "screen/060",
+          "title": "Worked Example \u2014 First Solution",
+          "image": "screens/brilliant_060.jpg"
+        },
+        {
+          "number": 61,
+          "key": "screen/061",
+          "title": "Worked Example \u2014 Next Solution",
+          "image": "screens/brilliant_061.jpg"
+        },
+        {
+          "number": 62,
+          "key": "screen/062",
+          "title": "Table Question \u2014 Empty",
+          "image": "screens/brilliant_062.jpg"
+        },
+        {
+          "number": 63,
+          "key": "screen/063",
+          "title": "Table Answer Selected",
+          "image": "screens/brilliant_063.jpg"
+        },
+        {
+          "number": 64,
+          "key": "screen/064",
+          "title": "Table Answer Correct",
+          "image": "screens/brilliant_064.jpg"
+        },
+        {
+          "number": 65,
+          "key": "screen/065",
+          "title": "Find Another Solution",
+          "image": "screens/brilliant_065.jpg"
+        },
+        {
+          "number": 66,
+          "key": "screen/066",
+          "title": "Numeric Answer Entry",
+          "image": "screens/brilliant_066.jpg"
+        },
+        {
+          "number": 67,
+          "key": "screen/067",
+          "title": "Answer Ready",
+          "image": "screens/brilliant_067.jpg"
+        },
+        {
+          "number": 68,
+          "key": "screen/068",
+          "title": "Answer Correct + XP",
+          "image": "screens/brilliant_068.jpg"
+        },
+        {
+          "number": 69,
+          "key": "screen/069",
+          "title": "How Many Solutions?",
+          "image": "screens/brilliant_069.jpg"
+        },
+        {
+          "number": 70,
+          "key": "screen/070",
+          "title": "Infinite Solutions Explained",
+          "image": "screens/brilliant_070.jpg"
+        },
+        {
+          "number": 71,
+          "key": "screen/071",
+          "title": "Large Table Example",
+          "image": "screens/brilliant_071.jpg"
+        },
+        {
+          "number": 72,
+          "key": "screen/072",
+          "title": "Slider Question \u2014 Empty",
+          "image": "screens/brilliant_072.jpg"
+        },
+        {
+          "number": 73,
+          "key": "screen/073",
+          "title": "Slider Question \u2014 Adjusted",
+          "image": "screens/brilliant_073.jpg"
+        },
+        {
+          "number": 74,
+          "key": "screen/074",
+          "title": "Slider Answer Correct",
+          "image": "screens/brilliant_074.jpg"
+        },
+        {
+          "number": 75,
+          "key": "screen/075",
+          "title": "Lesson Complete \u2014 175 XP",
+          "image": "screens/brilliant_075.jpg"
+        },
+        {
+          "number": 76,
+          "key": "screen/076",
+          "title": "Streak Charge Earned",
+          "image": "screens/brilliant_076.jpg"
+        }
+      ]
+    },
+    {
+      "id": "leagues",
+      "title": "Leagues & Competitive Progression",
+      "summary": "A post-lesson invitation explains leagues; the home destination shows unlock requirements and weekly rankings.",
+      "screens": [
+        {
+          "number": 77,
+          "key": "screen/077",
+          "title": "League Introduction",
+          "image": "screens/brilliant_077.jpg"
+        },
+        {
+          "number": 99,
+          "key": "screen/099",
+          "title": "Leagues Locked",
+          "image": "screens/brilliant_099.jpg"
+        },
+        {
+          "number": 100,
+          "key": "screen/100",
+          "title": "Hydrogen League Standings",
+          "image": "screens/brilliant_100.jpg"
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "title": "In-Lesson Feedback & Bug Reporting",
+      "summary": "Learners can capture context, attach a screenshot, and submit a structured ticket without leaving the learning loop.",
+      "screens": [
+        {
+          "number": 78,
+          "key": "screen/078",
+          "title": "Bug Report \u2014 Empty",
+          "image": "screens/brilliant_078.jpg"
+        },
+        {
+          "number": 79,
+          "key": "screen/079",
+          "title": "Improvement Ticket \u2014 Filled",
+          "image": "screens/brilliant_079.jpg"
+        },
+        {
+          "number": 80,
+          "key": "screen/080",
+          "title": "Add Attachment",
+          "image": "screens/brilliant_080.jpg"
+        },
+        {
+          "number": 81,
+          "key": "screen/081",
+          "title": "Capture Issue in Lesson",
+          "image": "screens/brilliant_081.jpg"
+        },
+        {
+          "number": 82,
+          "key": "screen/082",
+          "title": "Ticket with Attachment",
+          "image": "screens/brilliant_082.jpg"
+        },
+        {
+          "number": 83,
+          "key": "screen/083",
+          "title": "Ticket Sent",
+          "image": "screens/brilliant_083.jpg"
+        }
+      ]
+    },
+    {
+      "id": "lesson-bar-charts",
+      "title": "Lesson Loop \u2014 Reading Bar Charts",
+      "summary": "A shorter visual lesson moves from explanation to selection, correction, completion XP, and path progress.",
+      "screens": [
+        {
+          "number": 84,
+          "key": "screen/084",
+          "title": "Reading Bar Charts Intro",
+          "image": "screens/brilliant_084.jpg"
+        },
+        {
+          "number": 85,
+          "key": "screen/085",
+          "title": "State Chart Question",
+          "image": "screens/brilliant_085.jpg"
+        },
+        {
+          "number": 86,
+          "key": "screen/086",
+          "title": "State Selected",
+          "image": "screens/brilliant_086.jpg"
+        },
+        {
+          "number": 87,
+          "key": "screen/087",
+          "title": "State Answer Correct",
+          "image": "screens/brilliant_087.jpg"
+        },
+        {
+          "number": 88,
+          "key": "screen/088",
+          "title": "Drinks Chart Question",
+          "image": "screens/brilliant_088.jpg"
+        },
+        {
+          "number": 89,
+          "key": "screen/089",
+          "title": "Bars Selected",
+          "image": "screens/brilliant_089.jpg"
+        },
+        {
+          "number": 90,
+          "key": "screen/090",
+          "title": "Incorrect Chart Answer",
+          "image": "screens/brilliant_090.jpg"
+        },
+        {
+          "number": 91,
+          "key": "screen/091",
+          "title": "Lesson Complete \u2014 165 XP",
+          "image": "screens/brilliant_091.jpg"
+        },
+        {
+          "number": 92,
+          "key": "screen/092",
+          "title": "Data Visualization Progress",
+          "image": "screens/brilliant_092.jpg"
+        }
+      ]
+    },
+    {
+      "id": "streak-sharing",
+      "title": "Streak Sharing",
+      "summary": "The streak becomes a shareable artifact with a branded card, native share sheet, and save confirmation.",
+      "screens": [
+        {
+          "number": 93,
+          "key": "screen/093",
+          "title": "Streak Share Card",
+          "image": "screens/brilliant_093.jpg"
+        },
+        {
+          "number": 94,
+          "key": "screen/094",
+          "title": "System Share Sheet",
+          "image": "screens/brilliant_094.jpg"
+        },
+        {
+          "number": 95,
+          "key": "screen/095",
+          "title": "Streak Image Saved",
+          "image": "screens/brilliant_095.jpg"
+        }
+      ]
+    },
+    {
+      "id": "course-catalog",
+      "title": "Course Catalog",
+      "summary": "Subject tabs expose multiple structured learning paths while preserving consistent progress cards and navigation.",
+      "screens": [
+        {
+          "number": 96,
+          "key": "screen/096",
+          "title": "Foundational Math Catalog",
+          "image": "screens/brilliant_096.jpg"
+        },
+        {
+          "number": 97,
+          "key": "screen/097",
+          "title": "Programming Catalog",
+          "image": "screens/brilliant_097.jpg"
+        },
+        {
+          "number": 98,
+          "key": "screen/098",
+          "title": "Science Catalog",
+          "image": "screens/brilliant_098.jpg"
+        }
+      ]
+    },
+    {
+      "id": "settings-account",
+      "title": "Settings, Account & Notifications",
+      "summary": "Subscription, help, account security, deletion safeguards, and granular mobile/email notification controls.",
+      "screens": [
+        {
+          "number": 101,
+          "key": "screen/101",
+          "title": "Settings",
+          "image": "screens/brilliant_101.jpg"
+        },
+        {
+          "number": 102,
+          "key": "screen/102",
+          "title": "Account",
+          "image": "screens/brilliant_102.jpg"
+        },
+        {
+          "number": 103,
+          "key": "screen/103",
+          "title": "Change Password \u2014 Empty",
+          "image": "screens/brilliant_103.jpg"
+        },
+        {
+          "number": 104,
+          "key": "screen/104",
+          "title": "Change Password \u2014 Ready",
+          "image": "screens/brilliant_104.jpg"
+        },
+        {
+          "number": 105,
+          "key": "screen/105",
+          "title": "Password Changed",
+          "image": "screens/brilliant_105.jpg"
+        },
+        {
+          "number": 106,
+          "key": "screen/106",
+          "title": "Deactivate Account \u2014 Reasons",
+          "image": "screens/brilliant_106.jpg"
+        },
+        {
+          "number": 107,
+          "key": "screen/107",
+          "title": "Deactivate Account \u2014 Selected",
+          "image": "screens/brilliant_107.jpg"
+        },
+        {
+          "number": 108,
+          "key": "screen/108",
+          "title": "Permanent Deletion Selected",
+          "image": "screens/brilliant_108.jpg"
+        },
+        {
+          "number": 109,
+          "key": "screen/109",
+          "title": "Confirm Account Deletion",
+          "image": "screens/brilliant_109.jpg"
+        },
+        {
+          "number": 110,
+          "key": "screen/110",
+          "title": "Premium & Help",
+          "image": "screens/brilliant_110.jpg"
+        },
+        {
+          "number": 111,
+          "key": "screen/111",
+          "title": "Notifications \u2014 Enabled",
+          "image": "screens/brilliant_111.jpg"
+        },
+        {
+          "number": 112,
+          "key": "screen/112",
+          "title": "Notifications \u2014 Disabled",
+          "image": "screens/brilliant_112.jpg"
+        },
+        {
+          "number": 113,
+          "key": "screen/113",
+          "title": "Notifications \u2014 Mixed",
+          "image": "screens/brilliant_113.jpg"
+        }
+      ]
+    },
+    {
+      "id": "sign-in",
+      "title": "Returning User Sign In",
+      "summary": "Social sign-in and email credentials with clear disabled and ready states.",
+      "screens": [
+        {
+          "number": 114,
+          "key": "screen/114",
+          "title": "Sign In \u2014 Empty",
+          "image": "screens/brilliant_114.jpg"
+        },
+        {
+          "number": 115,
+          "key": "screen/115",
+          "title": "Sign In \u2014 Ready",
+          "image": "screens/brilliant_115.jpg"
+        }
+      ]
+    }
+  ]
+}

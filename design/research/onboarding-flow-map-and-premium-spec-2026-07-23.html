@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KoalaSleep — Onboarding Flow Map</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #090b10;
+      --panel: #11151d;
+      --panel-2: #171c26;
+      --ink: #f4f2ed;
+      --muted: #a5adba;
+      --line: #2b3240;
+      --accent: #a9e5c2;
+      --accent-2: #efc879;
+      --max: 1540px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(74, 117, 99, .25), transparent 35rem),
+        radial-gradient(circle at 95% 15%, rgba(97, 80, 45, .2), transparent 30rem),
+        var(--page);
+      color: var(--ink);
+      font: 16px/1.62 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: .8rem 1.25rem;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      background: rgba(9, 11, 16, .88);
+      backdrop-filter: blur(18px);
+    }
+
+    header strong {
+      font-size: .92rem;
+      letter-spacing: .01em;
+    }
+
+    header span {
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    main {
+      width: min(calc(100% - 2rem), var(--max));
+      margin: 0 auto;
+      padding: 4rem 0 8rem;
+    }
+
+    article {
+      padding: clamp(1rem, 3vw, 3rem);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 28px;
+      background: rgba(15, 18, 25, .82);
+      box-shadow: 0 35px 90px rgba(0,0,0,.35);
+    }
+
+    h1, h2, h3 {
+      font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+      line-height: 1.08;
+      text-wrap: balance;
+    }
+
+    h1 {
+      max-width: 980px;
+      margin: 0 0 2.2rem;
+      font-size: clamp(2.5rem, 6vw, 6.5rem);
+      letter-spacing: -.055em;
+    }
+
+    h2 {
+      margin: 5rem 0 1.2rem;
+      padding-top: 1rem;
+      font-size: clamp(1.7rem, 3.2vw, 3.2rem);
+      letter-spacing: -.035em;
+    }
+
+    h3 {
+      margin: 3rem 0 1rem;
+      color: var(--accent);
+      font-size: clamp(1.25rem, 2vw, 1.8rem);
+    }
+
+    p, ul, ol, blockquote { max-width: 920px; }
+
+    a { color: var(--accent); }
+
+    code {
+      padding: .15rem .35rem;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel-2);
+      font-size: .9em;
+    }
+
+    pre {
+      overflow: auto;
+      padding: 1.2rem;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #080a0f;
+      color: #d5eadf;
+    }
+
+    pre code { padding: 0; border: 0; background: none; }
+
+    blockquote {
+      margin: 1.6rem 0;
+      padding: 1.2rem 1.4rem;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+      background: rgba(169, 229, 194, .07);
+      font-size: 1.08rem;
+    }
+
+    hr {
+      margin: 4rem 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.5rem 0 3rem;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+    }
+
+    table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: .9rem 1rem;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 49px;
+      z-index: 10;
+      background: #1b222d;
+      color: var(--accent);
+      font-size: .75rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+    th:last-child, td:last-child { border-right: 0; }
+    tbody tr:hover { background: rgba(255,255,255,.025); }
+
+    td img {
+      display: block;
+      width: min(140px, 24vw);
+      max-height: 280px;
+      margin: 0 0 .65rem;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 18px;
+      background: #050608;
+      box-shadow: 0 12px 32px rgba(0,0,0,.3);
+      cursor: zoom-in;
+      object-fit: contain;
+    }
+
+    article > table img,
+    article > p img {
+      max-width: min(100%, 320px);
+      height: auto;
+      border-radius: 18px;
+    }
+
+    .image-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    #viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      place-items: center;
+      padding: 2rem;
+      border: 0;
+      background: rgba(0,0,0,.88);
+      cursor: zoom-out;
+    }
+
+    #viewer.open { display: grid; }
+
+    #viewer img {
+      max-width: min(95vw, 760px);
+      max-height: 92vh;
+      border-radius: 26px;
+      box-shadow: 0 30px 90px #000;
+    }
+
+    .loading { color: var(--muted); }
+
+    @media (max-width: 720px) {
+      main { width: min(calc(100% - 1rem), var(--max)); padding-top: 1rem; }
+      article { padding: 1rem; border-radius: 18px; }
+      header span { display: none; }
+      h2 { margin-top: 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>KoalaSleep · Onboarding research</strong>
+    <span id="context-label">55-surface full setup · BitePal + Wayk reference board</span>
+  </header>
+  <main>
+    <article id="document"><p class="loading">Rendering onboarding specification…</p></article>
+  </main>
+  <button id="viewer" type="button" aria-label="Close image preview"><img alt=""></button>
+
+  <script>
+    const allowedSources = new Set([
+      "onboarding-flow-map-and-premium-spec-2026-07-23.md",
+      "onboarding-implementation-plan-2026-07-23.md"
+    ]);
+    const requestedSource = new URLSearchParams(window.location.search).get("source");
+    const source = allowedSources.has(requestedSource)
+      ? requestedSource
+      : "onboarding-flow-map-and-premium-spec-2026-07-23.md";
+
+    if (source === "onboarding-implementation-plan-2026-07-23.md") {
+      document.title = "KoalaSleep — Onboarding Implementation Plan";
+      document.getElementById("context-label").textContent = "Build-first screens · animation and graphics reference board";
+    }
+
+    function inline(text) {
+      return text
+        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    }
+
+    function isTableDivider(line) {
+      return /^\s*\|?\s*:?-{3,}/.test(line) && line.includes("|");
+    }
+
+    function cells(line) {
+      return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+    }
+
+    function renderMarkdown(markdown) {
+      const lines = markdown.replace(/\r/g, "").split("\n");
+      const out = [];
+      let i = 0;
+      let inCode = false;
+      let code = [];
+
+      while (i < lines.length) {
+        const line = lines[i];
+
+        if (line.startsWith("```")) {
+          if (inCode) {
+            out.push("<pre><code>" + code.join("\n").replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</code></pre>");
+            code = [];
+            inCode = false;
+          } else {
+            inCode = true;
+          }
+          i++;
+          continue;
+        }
+
+        if (inCode) {
+          code.push(line);
+          i++;
+          continue;
+        }
+
+        if (/^\|/.test(line) && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+          const header = cells(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && /^\|/.test(lines[i])) {
+            rows.push(cells(lines[i]));
+            i++;
+          }
+          out.push(
+            '<div class="table-wrap"><table><thead><tr>' +
+            header.map(cell => "<th>" + inline(cell) + "</th>").join("") +
+            "</tr></thead><tbody>" +
+            rows.map(row => "<tr>" + row.map(cell => "<td>" + inline(cell) + "</td>").join("") + "</tr>").join("") +
+            "</tbody></table></div>"
+          );
+          continue;
+        }
+
+        const heading = line.match(/^(#{1,3})\s+(.+)$/);
+        if (heading) {
+          const level = heading[1].length;
+          const label = heading[2];
+          const id = label.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          out.push(`<h${level} id="${id}">${inline(label)}</h${level}>`);
+          i++;
+          continue;
+        }
+
+        if (/^\s*---+\s*$/.test(line)) {
+          out.push("<hr>");
+          i++;
+          continue;
+        }
+
+        if (/^>\s?/.test(line)) {
+          const quote = [];
+          while (i < lines.length && /^>\s?/.test(lines[i])) {
+            quote.push(lines[i].replace(/^>\s?/, ""));
+            i++;
+          }
+          out.push("<blockquote>" + inline(quote.join(" ")) + "</blockquote>");
+          continue;
+        }
+
+        if (/^\s*[-*]\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+            items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+            i++;
+          }
+          out.push("<ul>" + items.map(item => "<li>" + inline(item) + "</li>").join("") + "</ul>");
+          continue;
+        }
+
+        if (/^\s*\d+\.\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+            i++;
+          }
+          out.push("<ol>" + items.map(item => "<li>" + inline(item) + "</li>").join("") + "</ol>");
+          continue;
+        }
+
+        if (!line.trim()) {
+          i++;
+          continue;
+        }
+
+        if (/^\s*</.test(line)) {
+          const html = [];
+          while (i < lines.length && lines[i].trim()) {
+            html.push(lines[i]);
+            i++;
+          }
+          out.push(html.join("\n"));
+          continue;
+        }
+
+        const paragraph = [line.trim()];
+        i++;
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !/^(#{1,3})\s+/.test(lines[i]) &&
+          !/^```/.test(lines[i]) &&
+          !/^\|/.test(lines[i]) &&
+          !/^>\s?/.test(lines[i]) &&
+          !/^\s*[-*]\s+/.test(lines[i]) &&
+          !/^\s*\d+\.\s+/.test(lines[i]) &&
+          !/^\s*</.test(lines[i])
+        ) {
+          paragraph.push(lines[i].trim());
+          i++;
+        }
+        out.push("<p>" + inline(paragraph.join(" ")) + "</p>");
+      }
+
+      return out.join("\n");
+    }
+
+    fetch(source)
+      .then(response => {
+        if (!response.ok) throw new Error("Could not load the Markdown source.");
+        return response.text();
+      })
+      .then(markdown => {
+        const documentElement = document.getElementById("document");
+        documentElement.innerHTML = renderMarkdown(markdown);
+
+        const viewer = document.getElementById("viewer");
+        const viewerImage = viewer.querySelector("img");
+        documentElement.addEventListener("click", event => {
+          if (event.target.tagName !== "IMG") return;
+          viewerImage.src = event.target.src;
+          viewerImage.alt = event.target.alt;
+          viewer.classList.add("open");
+        });
+        viewer.addEventListener("click", () => viewer.classList.remove("open"));
+      })
+      .catch(error => {
+        document.getElementById("document").innerHTML = `<h1>Preview unavailable</h1><p>${error.message}</p>`;
+      });
+  </script>
+</body>
+</html>

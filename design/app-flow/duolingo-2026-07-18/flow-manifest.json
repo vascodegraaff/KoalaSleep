@@ -1,0 +1,195 @@
+{
+  "app": "Duolingo",
+  "frameAspect": [1206, 2622],
+  "layout": {
+    "frameWidth": 270,
+    "frameGap": 80,
+    "rowGap": 150,
+    "topPad": 170,
+    "leftPad": 120
+  },
+  "groups": [
+    { "id": "core", "title": "Home & Streak" },
+    { "id": "shop", "title": "Shop & Rewards" },
+    { "id": "widget", "title": "Widget Setup" },
+    { "id": "activity", "title": "Activity Tabs" },
+    { "id": "subscription", "title": "Subscription" },
+    { "id": "profile", "title": "Profile & Avatar" }
+  ],
+  "nodes": {
+    "core/home": {
+      "title": "Learn — Home",
+      "type": "screen",
+      "group": "core",
+      "primary": true,
+      "file": "screens/screen_01.png"
+    },
+    "core/streak-friends": {
+      "title": "Streak — Friends",
+      "type": "cover",
+      "group": "core",
+      "file": "screens/screen_02.png"
+    },
+    "core/streak-personal": {
+      "title": "Streak — Personal",
+      "type": "state",
+      "group": "core",
+      "file": "screens/screen_03.png"
+    },
+    "core/streak-calendar": {
+      "title": "Streak — Calendar",
+      "type": "state",
+      "group": "core",
+      "file": "screens/screen_04.png"
+    },
+
+    "shop/overview": {
+      "title": "Shop — Overview",
+      "type": "cover",
+      "group": "shop",
+      "primary": true,
+      "file": "screens/screen_05.png"
+    },
+    "shop/offers": {
+      "title": "Shop — Special Offers",
+      "type": "state",
+      "group": "shop",
+      "file": "screens/screen_06.png"
+    },
+    "shop/friends-chest": {
+      "title": "Friends Chest",
+      "type": "cover",
+      "group": "shop",
+      "file": "screens/screen_07.png"
+    },
+
+    "widget/intro": {
+      "title": "Widget Reward",
+      "type": "cover",
+      "group": "widget",
+      "file": "screens/screen_08.png"
+    },
+    "widget/hold-home": {
+      "title": "Widget Setup — Hold Home Screen",
+      "type": "replace",
+      "group": "widget",
+      "file": "screens/screen_09.png"
+    },
+    "widget/add-widget": {
+      "title": "Widget Setup — Add Widget",
+      "type": "replace",
+      "group": "widget",
+      "file": "screens/screen_10.png"
+    },
+    "widget/ios-home": {
+      "title": "iOS Home Screen — Edit Mode",
+      "type": "replace",
+      "group": "widget",
+      "file": "screens/screen_11.png",
+      "note": "External iOS step intentionally retained because it is part of the widget setup flow."
+    },
+    "widget/return": {
+      "title": "Widget Setup — Return",
+      "type": "replace",
+      "group": "widget",
+      "file": "screens/screen_12.png"
+    },
+
+    "activity/quests": {
+      "title": "Quests",
+      "type": "tab",
+      "group": "activity",
+      "file": "screens/screen_13.png"
+    },
+    "activity/league": {
+      "title": "Sapphire League",
+      "type": "tab",
+      "group": "activity",
+      "file": "screens/screen_14.png"
+    },
+    "activity/feed-top": {
+      "title": "Feed — Top",
+      "type": "tab",
+      "group": "activity",
+      "file": "screens/screen_15.png"
+    },
+    "activity/feed-lower": {
+      "title": "Feed — Streak Posts",
+      "type": "state",
+      "group": "activity",
+      "file": "screens/screen_16.png"
+    },
+
+    "subscription/hero": {
+      "title": "Subscription — Compare Plans",
+      "type": "tab",
+      "group": "subscription",
+      "primary": true,
+      "file": "screens/screen_17.png"
+    },
+    "subscription/overview": {
+      "title": "Subscription — Individual & Family",
+      "type": "state",
+      "group": "subscription",
+      "file": "screens/screen_18.png"
+    },
+    "subscription/plans": {
+      "title": "Subscription — Plans",
+      "type": "state",
+      "group": "subscription",
+      "file": "screens/screen_19.png"
+    },
+
+    "profile/overview": {
+      "title": "Profile — Overview",
+      "type": "tab",
+      "group": "profile",
+      "primary": true,
+      "file": "screens/screen_20.png"
+    },
+    "profile/details": {
+      "title": "Profile — Details",
+      "type": "state",
+      "group": "profile",
+      "file": "screens/screen_21.png"
+    },
+    "profile/avatar": {
+      "title": "Edit Avatar — Skin Tone",
+      "type": "cover",
+      "group": "profile",
+      "file": "screens/screen_22.png",
+      "note": "The recording changes avatar options within this screen; duplicate visual states were collapsed by extraction."
+    }
+  },
+  "edges": [
+    { "from": "core/home", "to": "core/streak-friends", "type": "cover", "label": "Streak counter" },
+    { "from": "core/streak-friends", "to": "core/streak-personal", "type": "state", "label": "Personal" },
+    { "from": "core/streak-personal", "to": "core/streak-calendar", "type": "state", "label": "Scroll" },
+
+    { "from": "core/home", "to": "shop/overview", "type": "cover", "label": "Gems / Shop" },
+    { "from": "shop/overview", "to": "shop/offers", "type": "state", "label": "Scroll" },
+    { "from": "shop/offers", "to": "shop/friends-chest", "type": "cover", "label": "Claim Friends Chest" },
+
+    { "from": "shop/offers", "to": "widget/intro", "type": "cover", "label": "Start Widget Reward" },
+    { "from": "widget/intro", "to": "widget/hold-home", "type": "replace", "label": "Add widget" },
+    { "from": "widget/hold-home", "to": "widget/add-widget", "type": "replace", "label": "Next" },
+    { "from": "widget/add-widget", "to": "widget/ios-home", "type": "replace", "label": "Go to Home Screen" },
+    { "from": "widget/ios-home", "to": "widget/return", "type": "replace", "label": "Return to Duolingo" },
+    { "from": "widget/return", "to": "shop/offers", "type": "dismiss", "label": "Exit" },
+
+    { "from": "core/home", "to": "activity/quests", "type": "tab", "label": "Quests tab" },
+    { "from": "core/home", "to": "activity/league", "type": "tab", "label": "League tab" },
+    { "from": "core/home", "to": "activity/feed-top", "type": "tab", "label": "Feed tab" },
+    { "from": "activity/feed-top", "to": "activity/feed-lower", "type": "state", "label": "Scroll" },
+
+    { "from": "activity/feed-lower", "to": "subscription/hero", "type": "tab", "label": "Super tab" },
+    { "from": "subscription/hero", "to": "subscription/overview", "type": "state", "label": "Scroll" },
+    { "from": "subscription/overview", "to": "subscription/plans", "type": "state", "label": "Scroll" },
+
+    { "from": "subscription/plans", "to": "profile/overview", "type": "tab", "label": "More → Profile" },
+    { "from": "profile/overview", "to": "profile/details", "type": "state", "label": "Scroll" },
+    { "from": "profile/details", "to": "profile/avatar", "type": "cover", "label": "Avatar" },
+    { "from": "profile/avatar", "to": "profile/overview", "type": "dismiss", "label": "Done" },
+    { "from": "profile/overview", "to": "core/home", "type": "tab", "label": "Learn tab" }
+  ]
+}
