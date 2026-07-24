@@ -7,11 +7,14 @@ xcuserdata/
 *.xccheckout
 *.moved-aside
 *.xcconfig
+!Config/Koala.xcconfig
+Config/KoalaSecrets.xcconfig
 
 # Build output
 DerivedData/
 .derivedData/
 .derivedData-device/
+.derivedData-*/
 build/
 *.ipa
 *.dSYM.zip
@@ -25,6 +28,11 @@ build/
 .env
 .env.*
 !.env.example
+.codex/
 
 # figma-app-flow: transient capture artifacts (keep screens/ + figma.json)
 design/figma-export/.result.xcresult/
+
+# Python caches
+__pycache__/
+*.py[cod]
