@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "source_asset": "project_koala-master-current.riv",
+  "source_sha256": "f4a90595b4eaff57ac6ada49279a37c6fc6aa16eb61b6216950fa61478aaa53d",
+  "native_head_asset": "project_koala-native-head-current.riv",
+  "native_head_sha256": "109ffa9c40abe303b8dd0bf13f87c1b2582035fd973d0343c836e6f40b279e69",
+  "artboard": "Koala_Master",
+  "state_machine": "State Machine 1",
+  "initial_state": "Timeline 2",
+  "actions": [
+    {"input": "Trigger 1", "action": "Talking", "state": "Timeline 1", "marketing_use": "mascot monologue and explainer"},
+    {"input": "Trigger 2", "action": "Idle", "state": "Timeline 2", "marketing_use": "logo hold and calm intro"},
+    {"input": "Trigger 3", "action": "Sleepy", "state": "Timeline 3", "marketing_use": "bedtime hook and wind-down"},
+    {"input": "Trigger 4", "action": "Tired", "state": "Timeline 4", "marketing_use": "pain point and relatable rough night"},
+    {"input": "Trigger 5", "action": "Victory", "state": "Timeline 5", "marketing_use": "streak and challenge payoff"},
+    {"input": "Trigger 6", "action": "Crying", "state": "Timeline 6", "marketing_use": "emotional cost only; never use for shame"},
+    {"input": "Trigger 7", "action": "Wake up", "state": "Timeline 7", "marketing_use": "smart wake and morning review"},
+    {"input": "Trigger 8", "action": "Proud", "state": "Timeline 8", "marketing_use": "habit completion and reassurance"},
+    {"input": "Trigger 9", "action": "Sleeping", "state": "Timeline 9", "marketing_use": "sleep mode and end-card loop"},
+    {"input": "Trigger 10", "action": "Master reference", "state": "Timeline 10", "marketing_use": "identity and pose authority"}
+  ],
+  "gallery_only": {
+    "input": "Trigger 11",
+    "action": "Talking head",
+    "note": "Gallery presentation state using Koala_Talking / Talking State with a head-only viewport; intentionally not stored as an eleventh native master trigger in the .riv binary."
+  },
+  "fallback_references": {
+    "demo_video": "rive-gallery-demo.mp4",
+    "contact_sheet": "../../assets/rive-states-contact-sheet.jpg",
+    "individual_frames": "../../assets/rive-*.jpg"
+  }
+}

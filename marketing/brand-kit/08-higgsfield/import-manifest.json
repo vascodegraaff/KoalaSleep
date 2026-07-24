@@ -1,0 +1,78 @@
+{
+  "brand": "Koala Sleep",
+  "version": "1.0",
+  "recommended_import_order": [
+    {
+      "step": 1,
+      "group": "primary mascot",
+      "assets": [
+        "../assets/kappy-master-square.png",
+        "../assets/kappy-standing.png",
+        "../assets/kappy-sitting.png",
+        "../assets/kappy-hero-vertical.png"
+      ]
+    },
+    {
+      "step": 2,
+      "group": "native Rive character",
+      "assets": [
+        "10-rive-characters/project_koala-master-current.riv",
+        "10-rive-characters/project_koala-native-head-current.riv",
+        "10-rive-characters/rive-gallery-demo.mp4",
+        "10-rive-characters/rive-manifest.json",
+        "../assets/rive-states-contact-sheet.jpg"
+      ]
+    },
+    {
+      "step": 3,
+      "group": "human identity references",
+      "assets": [
+        "../assets/maya-ugc-reference.png",
+        "../assets/leo-ugc-reference.png"
+      ]
+    },
+    {
+      "step": 4,
+      "group": "product proof",
+      "assets": [
+        "05-product-screens/01-home-day.png",
+        "05-product-screens/02-sleep-mode-active.png",
+        "05-product-screens/03-stats-overview.png",
+        "05-product-screens/04-sleep-stages.png",
+        "05-product-screens/05-sleep-audio.png",
+        "05-product-screens/06-challenges.png",
+        "05-product-screens/07-onboarding-meet.png",
+        "05-product-screens/08-paywall.png"
+      ]
+    },
+    {
+      "step": 5,
+      "group": "brand knowledge",
+      "assets": [
+        "08-higgsfield/brand-profile.json",
+        "08-higgsfield/knowledge-base.txt",
+        "09-prompts/master-brand-prompt.md",
+        "09-prompts/negative-prompt.txt"
+      ]
+    },
+    {
+      "step": 6,
+      "group": "production templates",
+      "assets": [
+        "07-templates/end-card-9x16.png",
+        "07-templates/end-card-1x1.png",
+        "../assets/background-night-9x16.png",
+        "../assets/background-night-4x5.png",
+        "../assets/background-night-1x1.png",
+        "../assets/background-night-16x9.png",
+        "07-templates/safe-zone-overlay-1080x1920.png"
+      ]
+    }
+  ],
+  "automation_inputs": {
+    "recipes": "09-prompts/video-recipes.csv",
+    "hooks": "09-prompts/hook-bank.csv",
+    "characters": "../assets/character-locks.json",
+    "color_tokens": "03-colors/tokens.json"
+  }
+}

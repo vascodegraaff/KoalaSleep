@@ -20,6 +20,11 @@ Until attribution exists, use directional measurement:
 - Comment intent.
 - Manual "where did you hear about us?" survey if possible.
 
+Keep source-of-truth exports in App Store Connect, Apple Search Ads, Meta Ads,
+and any attribution tool until a measured internal acquisition workflow exists.
+Label any manual working rows as measured, blended, inferred, manual, or sample
+so paid/organic reads stay honest.
+
 ## Activation Definition
 
 A download is not enough.

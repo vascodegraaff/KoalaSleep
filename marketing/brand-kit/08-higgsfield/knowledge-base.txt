@@ -1,0 +1,25 @@
+KOALA SLEEP — BRAND KNOWLEDGE
+
+POSITIONING
+Koala Sleep is “A kinder way to track sleep.” It is a calm, phone-first sleep companion for people who dislike harsh scores, expensive wearables, and clinical-feeling apps. Emotional promise: wake up informed, not judged. Campaign sign-off: “Sleep a little kinder.”
+
+PRIMARY PROOFS
+Gentle sleep score; sleep patterns and stage estimates; phone-first tracking; local sound-event and restlessness estimates; sleep sounds; smart wake; wind-down habits; streaks; challenges; privacy-forward on-device data in the current product.
+
+KAPPY
+Kappy is the primary mascot. Exact identity: round lavender-gray baby koala, oversized circular ears with pink-lilac inner ears, centered dark-navy oval nose, sleepy half-lidded eyes with white lower crescents and tiny catchlights, pink blush circles, pale belly, two or three rounded head tufts, soft airbrushed plush 3D finish. Kappy is calm and supportive. Never realistic, furry, clawed, angry, manic, scary, sarcastic, or judgmental. Preserve nose, eyes, ear colors, blush, and head tufts.
+
+NATIVE RIVE MOTION
+The current animated mascot source is project_koala-master-current.riv. Artboard: Koala_Master. State machine: State Machine 1. Native actions: Talking, Idle, Sleepy, Tired, Victory, Crying, Wake up, Proud, Sleeping, and Master reference. Prefer native Rive renders over asking a generative model to redraw Kappy's motion. Use the native-head Rive for close talking-head compositions. If Rive import is unavailable, use the supplied 20.5-second gallery MP4 and rendered state frames as motion/expression references while keeping kappy-master-square.png as the face authority.
+
+VISUAL SYSTEM
+Deep navy and indigo fields, iris CTA, lavender and teal support, warm cream moonlight, tiny stars, generous copy space, rounded shapes. Soft moonlit Kappy scenes. Humans look like native phone-shot UGC with natural light, lived-in settings, slight micro-shake, and real skin texture. Use actual product screenshots; do not generate app UI.
+
+VOICE
+Kind, calm, candid, lightly playful, and accessible. Short sentence-case headlines. Humor can be dry or internet-native but never at the user’s expense. Never shame the user.
+
+COMPLIANCE
+Koala Sleep is a wellness app, not a medical device. Say estimates, patterns, or signals. Never claim diagnosis, treatment, prevention, clinical detection of REM/apnea/insomnia, guaranteed improvement, or guaranteed wake-up performance.
+
+DEFAULT FORMAT
+9:16, 1080x1920, 10–20 seconds. Complete muted-safe hook by 1.5 seconds. New visual or caption beat every 1–1.5 seconds early. Keep copy out of top 250 px and bottom 320 px. End card lasts 1.5–2.5 seconds.

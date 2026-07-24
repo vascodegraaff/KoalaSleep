@@ -1,0 +1,11 @@
+id,character,rive_action,duration,hook_id,scene,proof_screen,cta,shot_plan
+V01,maya_ugc,,14,H04,"parked-car morning confession",03-stats-overview.png,"Try Koala free","0-3s confession; 3-6s old-app frustration implied without UI; 6-11s real Koala Stats insert; 11-14s end card"
+V02,kappy,"Talking / Sleepy",15,H06,"moonlit branch with slow blink and yawn",03-stats-overview.png,"Meet Kappy","0-2s hook; 2-6s native Talking Rive; 6-10s native Sleepy Rive; 10-13s Stats insert; 13-15s end card"
+V03,hands_only,,12,H01,"bedside phone placement then morning pickup",05-sleep-audio.png,"Track tonight","0-2s hook; 2-5s bedside plate; 5-9s real sound-event screen; 9-12s end card"
+V04,leo_ugc,,12,H07,"late-night desk then phone on nightstand",02-sleep-mode-active.png,"Try Koala free","0-2s hook; 2-5s dismiss expensive wearable idea; 5-9s real Sleep Mode screen; 9-12s end card"
+V05,kappy,"Proud / Victory",12,H09,"Kappy protects a tiny glowing heart",06-challenges.png,"Meet Kappy","0-2s hook; 2-5s native Proud Rive; 5-9s challenge screen then native Victory; 9-12s end card"
+V06,maya_ugc,,13,H02,"warm messy bedroom morning reaction",05-sleep-audio.png,"Hear your nights","0-2s hook; 2-6s candid reaction; 6-10s real audio screen; 10-13s end card"
+V07,leo_ugc,,12,H12,"desk at 1:47 AM with dry look to camera",01-home-day.png,"Sleep a little kinder","0-2s hook; 2-6s doomscrolling confession; 6-9s bedtime plan screen; 9-12s end card"
+V08,hands_only,,10,H13,"rainy nightstand and phone placement",02-sleep-mode-active.png,"Track tonight","0-2s hook; 2-6s tactile bedside action with rain audio; 6-8s Sleep Mode; 8-10s end card"
+V09,maya_ugc,,15,H14,"bedside morning voice note",03-stats-overview.png,"Try Koala free","0-3s privacy hook; 3-7s natural explanation; 7-12s real product screen; 12-15s end card"
+V10,kappy,"Wake up / Idle",11,H15,"Kappy wakes gently with warm sunrise rim",02-sleep-mode-active.png,"Meet Kappy","0-2s hook; 2-6s native Wake up Rive; 6-9s Sleep Mode insert; 9-11s native Idle end card"

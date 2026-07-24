@@ -1,0 +1,24 @@
+{
+  "name": "koala-viral-loop-creatives",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:waited": "remotion render src/index.ts KoalaWaited ../exports/01-koala-waited.mp4 --codec=h264 --crf=18",
+    "render:receipt": "remotion render src/index.ts MorningReceipt ../exports/02-morning-receipt.mp4 --codec=h264 --crf=18",
+    "render:challenge": "remotion render src/index.ts SevenNightChallenge ../exports/03-seven-night-challenge.mp4 --codec=h264 --crf=18",
+    "render:current-ugc": "remotion render src/index.ts CurrentUGCVariation ../../2026-07-18-current-ugc-variation/exports/koala-current-ugc-variation.mp4 --codec=h264 --crf=18",
+    "render": "npm run render:waited && npm run render:receipt && npm run render:challenge"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.489",
+    "@remotion/gif": "4.0.489",
+    "@remotion/media": "4.0.489",
+    "remotion": "4.0.489"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.0"
+  }
+}

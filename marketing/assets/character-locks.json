@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "characters": [
+    {
+      "id": "kappy",
+      "role": "primary_mascot",
+      "reference": "kappy-master-square.png",
+      "native_animation_source": "../brand-kit/10-rive-characters/project_koala-master-current.riv",
+      "native_head_source": "../brand-kit/10-rive-characters/project_koala-native-head-current.riv",
+      "locked_traits": [
+        "round lavender-gray baby koala",
+        "oversized circular ears with pink-lilac inner ears",
+        "large centered dark-navy oval nose",
+        "sleepy half-lidded dark eyes with white lower crescents and tiny catchlights",
+        "small curved smile and pink blush circles",
+        "two or three rounded head tufts",
+        "pale lavender-white belly",
+        "soft airbrushed plush 3D texture"
+      ],
+      "allowed_motion": ["slow blink", "tiny wave", "gentle breathing", "small yawn", "supportive head tilt", "curl up", "small celebration pulse"],
+      "never": ["realistic wild koala", "fur or claws", "anger", "mania", "sarcasm", "scary expression", "changed nose", "changed eye construction", "harsh red shame UI"]
+    },
+    {
+      "id": "maya_ugc",
+      "role": "sleep_score_avoider",
+      "reference": "maya-ugc-reference.png",
+      "locked_traits": ["late-20s original fictional woman", "warm medium-brown shoulder-length wavy hair", "light-to-medium skin", "small gold hoops", "minimal makeup", "heather-gray tee", "oatmeal hoodie"],
+      "voice": "honest, tired, conversational, not influencer-polished",
+      "repeatable_settings": ["parked compact car", "warm messy bedroom", "bedside lamp"]
+    },
+    {
+      "id": "leo_ugc",
+      "role": "bedtime_chaos",
+      "reference": "leo-ugc-reference.png",
+      "locked_traits": ["late-20s original fictional man", "medium skin", "dark wavy slightly messy hair", "light stubble", "black tee", "navy hoodie"],
+      "voice": "dry, self-aware, slightly embarrassed",
+      "repeatable_settings": ["desk at 1:47 AM", "small apartment bedroom", "nightstand phone shot"]
+    }
+  ]
+}

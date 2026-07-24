@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "brand_name": "Koala Sleep",
+  "website_url": null,
+  "extracted_at": "2026-07-22T00:00:00+08:00",
+  "source": "current app, product screens, character bible, and marketing copy",
+  "positioning": "A kinder way to track sleep.",
+  "campaign_signoff": "Sleep a little kinder.",
+  "voice": {
+    "formal_casual": 8,
+    "rational_emotional": 7,
+    "playful_serious": 6,
+    "bold_subtle": 5,
+    "traditional_innovative": 7,
+    "expert_accessible": 8,
+    "descriptors": ["kind", "calm", "candid", "lightly playful", "reassuring"]
+  },
+  "colors": {
+    "primary": "#232856",
+    "secondary": ["#7C6CF0", "#948CE0", "#5EC7C2", "#FFF3C7"],
+    "forbidden": ["medical red as a dominant field", "neon cyberpunk purple"],
+    "background": "#0C1030",
+    "text": "#F2F5F2"
+  },
+  "typography": {
+    "heading_font": "SF Pro Rounded",
+    "body_font": "SF Pro Text",
+    "portable_fallback": "Avenir Next / Inter",
+    "pairing_descriptor": "heavy friendly rounded headlines with clean neutral body copy"
+  },
+  "imagery": {
+    "style": "mixed soft 3D mascot illustration and native phone-shot UGC",
+    "subjects": ["Kappy mascot", "tired but relatable adults", "phone on bedside table", "real Koala app screens"],
+    "composition": "clean negative space for copy; native handheld human shots; gentle centered mascot framing",
+    "forbidden": ["realistic wild koala", "cheesy stock sleep photography", "glossy SaaS commercial", "invented app UI", "clinical devices", "fear-based medical imagery"]
+  },
+  "aesthetic": {
+    "mood_keywords": ["moonlit", "cozy", "gentle", "sleepy", "safe"],
+    "texture": "soft tactile 3D plus natural phone-camera grain",
+    "negative_space": "generous"
+  },
+  "brand_values": ["kindness", "clarity", "privacy", "small progress", "accessibility"],
+  "target_audience": {
+    "age_range": "18-40",
+    "profession": "students, creators, and early-to-mid-career adults",
+    "pain_points": ["sleep-score shame", "bedtime inconsistency", "expensive wearables", "morning uncertainty", "overly clinical sleep apps"],
+    "aspirations": ["calmer mornings", "better bedtime rhythm", "understand sleep without anxiety", "small sustainable wins"]
+  },
+  "product_truths": [
+    "phone-first sleep tracking with no wearable required",
+    "gentle sleep score and trends",
+    "wind-down habits, streaks, sleep sounds, smart alarm, and challenges",
+    "phone microphone estimates sound patterns and restlessness",
+    "current product stores sleep data and recordings locally"
+  ],
+  "compliance": [
+    "wellness app, not a medical device",
+    "do not claim diagnosis, treatment, prevention, clinical sleep-stage accuracy, or guaranteed outcomes"
+  ]
+}

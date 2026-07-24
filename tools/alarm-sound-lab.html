@@ -1,0 +1,1696 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Koala Alarm Sound Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #09101f;
+      --panel: #101a2f;
+      --panel-2: #15213b;
+      --line: #2b395b;
+      --text: #eef4ff;
+      --muted: #9aa8ca;
+      --amber: #f2b84b;
+      --coral: #f06f72;
+      --teal: #5fd0c0;
+      --blue: #7ba7ff;
+      --green: #8bd17c;
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: minmax(210px, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(9, 16, 31, 0.94);
+      backdrop-filter: blur(16px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #243768, #111a31);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 24px var(--shadow);
+      flex: 0 0 auto;
+    }
+
+    .mark svg {
+      width: 25px;
+      height: 25px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .volume {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    .volume label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    input[type="range"] {
+      width: 130px;
+      accent-color: var(--amber);
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 760;
+      user-select: none;
+    }
+
+    .toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--amber);
+    }
+
+    .button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 38px;
+      padding: 8px 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .button:hover {
+      border-color: #5c6f9e;
+      background: #1a2846;
+    }
+
+    .button.primary {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #1b1609;
+    }
+
+    .button.danger {
+      background: #321b27;
+      border-color: #6d3342;
+      color: #ffdce1;
+    }
+
+    main {
+      width: min(1260px, 100%);
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0d172b;
+      margin-bottom: 16px;
+    }
+
+    .status strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .status span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 14px 32px var(--shadow);
+      overflow: hidden;
+    }
+
+    .card.selected {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 1px rgba(242, 184, 75, 0.35), 0 14px 32px var(--shadow);
+    }
+
+    .card.active {
+      border-color: var(--teal);
+    }
+
+    .wave {
+      display: block;
+      width: 100%;
+      height: 70px;
+      background: #0a1326;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .body {
+      padding: 13px;
+    }
+
+    .row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .name {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .group {
+      flex: 0 0 auto;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: #101521;
+      font-weight: 900;
+      background: var(--blue);
+    }
+
+    .group.gentle {
+      background: var(--green);
+    }
+
+    .group.medium {
+      background: var(--teal);
+    }
+
+    .group.strong {
+      background: var(--amber);
+    }
+
+    .group.emergency {
+      background: var(--coral);
+    }
+
+    .group.clock {
+      background: #d8d2c5;
+    }
+
+    .group.ringtone {
+      background: #b9d4ff;
+    }
+
+    .group.melody {
+      background: #d3b5ff;
+    }
+
+    .group.mechanical {
+      background: #c6cbd6;
+    }
+
+    .group.percussion {
+      background: #ffc48c;
+    }
+
+    .group.nature {
+      background: #a7e0a3;
+    }
+
+    .group.low {
+      background: #9ed7e6;
+    }
+
+    .group.voice {
+      background: #ffd3e0;
+    }
+
+    .meta {
+      margin: 8px 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      line-height: 1.35;
+      min-height: 36px;
+    }
+
+    .meters {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 13px;
+    }
+
+    .meter {
+      display: grid;
+      grid-template-columns: 54px 1fr 24px;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .bar {
+      height: 7px;
+      border-radius: 999px;
+      background: #263555;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      border-radius: inherit;
+      background: var(--teal);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .play {
+      background: #162843;
+      border-color: #34506e;
+    }
+
+    .pick {
+      background: #211d12;
+      border-color: #66542b;
+    }
+
+    .card.active .play {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #061817;
+    }
+
+    .card.selected .pick {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #171002;
+    }
+
+    @media (max-width: 1050px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 780px) {
+      .topbar,
+      .status {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        justify-content: flex-start;
+      }
+
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 540px) {
+      main,
+      .topbar {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      input[type="range"] {
+        width: 104px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img">
+            <circle cx="32" cy="32" r="27" fill="#151f3a"/>
+            <path d="M18 39c3 7 22 7 28 0 2-3 2-8-1-12-3-5-8-7-13-7s-10 2-13 7c-3 4-3 9-1 12z" fill="#b7c2ee"/>
+            <circle cx="20" cy="26" r="7" fill="#8d99cf"/>
+            <circle cx="44" cy="26" r="7" fill="#8d99cf"/>
+            <circle cx="25" cy="33" r="3" fill="#101521"/>
+            <circle cx="39" cy="33" r="3" fill="#101521"/>
+            <path d="M30 39c1 2 3 2 4 0" fill="none" stroke="#101521" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Koala Alarm Sound Lab</h1>
+          <div class="subtitle" id="subtitle">Generated candidates for the wake alarm</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="volume">
+          <label for="volume">Volume</label>
+          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.85">
+        </div>
+        <label class="toggle">
+          <input id="loopToggle" type="checkbox" checked>
+          Loop
+        </label>
+        <button id="stopAll" class="button danger" type="button">Stop</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="status">
+        <div>
+          <strong id="selectedName">No winner selected</strong>
+          <span id="selectedDetail">Pick the sound that feels effective enough without being unbearable.</span>
+        </div>
+        <button id="copyChoice" class="button primary" type="button">Copy Winner</button>
+      </section>
+
+      <section id="grid" class="grid" aria-label="Alarm sound candidates"></section>
+    </main>
+  </div>
+
+  <script>
+    const candidates = [
+      {
+        id: "warm-chimes",
+        name: "Warm Chimes",
+        group: "gentle",
+        loudness: 54,
+        edge: 22,
+        detail: "Rounded bell stack with a steady rise.",
+        color: "#f2b84b",
+        cycle: 3.4,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0, duration: 3.1, freq: 261.63, amp: 0.12, attack: 0.20, release: 0.34, partials: [[1, 1], [2, 0.18]] },
+          { kind: "bell", start: 0.10, freq: 523.25, amp: 0.30 },
+          { kind: "bell", start: 0.52, freq: 659.25, amp: 0.28 },
+          { kind: "bell", start: 0.94, freq: 783.99, amp: 0.25 },
+          { kind: "bell", start: 1.38, freq: 1046.5, amp: 0.22 }
+        ]
+      },
+      {
+        id: "glass-ladder",
+        name: "Glass Ladder",
+        group: "gentle",
+        loudness: 58,
+        edge: 34,
+        detail: "Higher chimes with a cleaner attack.",
+        color: "#7ba7ff",
+        cycle: 3.0,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0, duration: 2.8, freq: 349.23, amp: 0.12, attack: 0.18, release: 0.25, partials: [[1, 1], [2, 0.22]] },
+          { kind: "bell", start: 0.05, freq: 698.46, amp: 0.32 },
+          { kind: "bell", start: 0.37, freq: 880.0, amp: 0.30 },
+          { kind: "bell", start: 0.69, freq: 1046.5, amp: 0.30 },
+          { kind: "bell", start: 1.01, freq: 1396.91, amp: 0.24 }
+        ]
+      },
+      {
+        id: "marimba-tap",
+        name: "Marimba Tap",
+        group: "gentle",
+        loudness: 52,
+        edge: 28,
+        detail: "Plucked, musical, and less piercing.",
+        color: "#5fd0c0",
+        cycle: 2.9,
+        pattern: [
+          { kind: "pluck", start: 0.00, freq: 523.25, amp: 0.42 },
+          { kind: "pluck", start: 0.28, freq: 587.33, amp: 0.44 },
+          { kind: "pluck", start: 0.56, freq: 659.25, amp: 0.46 },
+          { kind: "pluck", start: 0.84, freq: 783.99, amp: 0.42 },
+          { kind: "tone", wave: "sine", start: 0, duration: 2.6, freq: 261.63, amp: 0.10, attack: 0.25, release: 0.30, partials: [[1, 1], [2, 0.20]] }
+        ]
+      },
+      {
+        id: "sunrise-pulse",
+        name: "Sunrise Pulse",
+        group: "gentle",
+        loudness: 60,
+        edge: 38,
+        detail: "Soft pulse with bright top notes.",
+        color: "#8bd17c",
+        cycle: 3.2,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0, duration: 3.0, freq: 196.0, amp: 0.18, attack: 0.28, release: 0.34, tremolo: 0.28, partials: [[1, 1], [2, 0.26]] },
+          { kind: "bell", start: 0.20, freq: 493.88, amp: 0.28 },
+          { kind: "bell", start: 0.62, freq: 739.99, amp: 0.28 },
+          { kind: "bell", start: 1.04, freq: 987.77, amp: 0.25 }
+        ]
+      },
+      {
+        id: "round-radar",
+        name: "Round Radar",
+        group: "medium",
+        loudness: 66,
+        edge: 45,
+        detail: "Alternating pings with moderate bite.",
+        color: "#5fd0c0",
+        cycle: 2.4,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.28, freq: 760.0, amp: 0.52, attack: 0.02, release: 0.06, partials: [[1, 1], [2, 0.18]] },
+          { kind: "tone", wave: "sine", start: 0.42, duration: 0.28, freq: 980.0, amp: 0.54, attack: 0.02, release: 0.06, partials: [[1, 1], [2, 0.18]] },
+          { kind: "tone", wave: "sine", start: 0.84, duration: 0.32, freq: 1180.0, amp: 0.50, attack: 0.02, release: 0.07, partials: [[1, 1], [2, 0.16]] },
+          { kind: "tone", wave: "triangle", start: 0, duration: 2.2, freq: 380.0, amp: 0.13, attack: 0.16, release: 0.18, tremolo: 0.32 }
+        ]
+      },
+      {
+        id: "clean-doublet",
+        name: "Clean Doublet",
+        group: "medium",
+        loudness: 70,
+        edge: 54,
+        detail: "Two-note wake cue with space.",
+        color: "#7ba7ff",
+        cycle: 2.1,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.22, freq: 880.0, amp: 0.36, attack: 0.015, release: 0.05, partials: [[1, 1], [2, 0.10]] },
+          { kind: "tone", wave: "square", start: 0.31, duration: 0.22, freq: 1174.66, amp: 0.36, attack: 0.015, release: 0.05, partials: [[1, 1], [2, 0.10]] },
+          { kind: "tone", wave: "sine", start: 0.88, duration: 0.45, freq: 1174.66, amp: 0.42, attack: 0.02, release: 0.07, partials: [[1, 1], [2, 0.16]] }
+        ]
+      },
+      {
+        id: "pager-pulse",
+        name: "Pager Pulse",
+        group: "medium",
+        loudness: 74,
+        edge: 62,
+        detail: "Repeating utility beep with urgency.",
+        color: "#f2b84b",
+        cycle: 2.2,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.20, freq: 1046.5, amp: 0.42, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "square", start: 0.28, duration: 0.20, freq: 1046.5, amp: 0.42, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "square", start: 0.56, duration: 0.20, freq: 1318.51, amp: 0.40, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "sine", start: 1.12, duration: 0.42, freq: 1567.98, amp: 0.42, attack: 0.015, release: 0.08 }
+        ]
+      },
+      {
+        id: "kitchen-timer",
+        name: "Kitchen Timer",
+        group: "medium",
+        loudness: 72,
+        edge: 58,
+        detail: "Familiar timer-style beeps.",
+        color: "#f06f72",
+        cycle: 2.6,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.34, freq: 1567.98, amp: 0.48, attack: 0.012, release: 0.06, partials: [[1, 1], [2, 0.18]] },
+          { kind: "tone", wave: "triangle", start: 0.48, duration: 0.34, freq: 1567.98, amp: 0.48, attack: 0.012, release: 0.06, partials: [[1, 1], [2, 0.18]] },
+          { kind: "tone", wave: "triangle", start: 0.96, duration: 0.34, freq: 1760.0, amp: 0.50, attack: 0.012, release: 0.06, partials: [[1, 1], [2, 0.16]] }
+        ]
+      },
+      {
+        id: "sonic-ladder",
+        name: "Sonic Ladder",
+        group: "strong",
+        loudness: 80,
+        edge: 68,
+        detail: "Fast ascending tones with bite.",
+        color: "#f2b84b",
+        cycle: 2.7,
+        pattern: [
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 0.18, freq: 880.0, amp: 0.30, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "sawtooth", start: 0.23, duration: 0.18, freq: 1046.5, amp: 0.30, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "sawtooth", start: 0.46, duration: 0.18, freq: 1318.51, amp: 0.32, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "sawtooth", start: 0.69, duration: 0.22, freq: 1760.0, amp: 0.34, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "triangle", start: 1.12, duration: 1.1, freq: 1174.66, amp: 0.28, attack: 0.03, release: 0.12, tremolo: 0.32 }
+        ]
+      },
+      {
+        id: "focus-chirp",
+        name: "Focus Chirp",
+        group: "strong",
+        loudness: 76,
+        edge: 74,
+        detail: "Short chirps that cut through rooms.",
+        color: "#7ba7ff",
+        cycle: 2.2,
+        pattern: [
+          { kind: "sweep", wave: "square", start: 0.00, duration: 0.22, freq: 980, endFreq: 1760, amp: 0.36, attack: 0.01, release: 0.05 },
+          { kind: "sweep", wave: "square", start: 0.34, duration: 0.22, freq: 980, endFreq: 1760, amp: 0.36, attack: 0.01, release: 0.05 },
+          { kind: "sweep", wave: "square", start: 0.68, duration: 0.26, freq: 1174, endFreq: 2217, amp: 0.34, attack: 0.01, release: 0.05 }
+        ]
+      },
+      {
+        id: "high-low",
+        name: "High Low",
+        group: "strong",
+        loudness: 78,
+        edge: 64,
+        detail: "Alternating high and low alarm tones.",
+        color: "#5fd0c0",
+        cycle: 2.8,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.42, freq: 880.0, amp: 0.35, attack: 0.015, release: 0.08 },
+          { kind: "tone", wave: "square", start: 0.56, duration: 0.42, freq: 440.0, amp: 0.42, attack: 0.015, release: 0.08 },
+          { kind: "tone", wave: "square", start: 1.12, duration: 0.42, freq: 1174.66, amp: 0.36, attack: 0.015, release: 0.08 },
+          { kind: "tone", wave: "square", start: 1.68, duration: 0.42, freq: 587.33, amp: 0.40, attack: 0.015, release: 0.08 }
+        ]
+      },
+      {
+        id: "train-crossing",
+        name: "Train Crossing",
+        group: "strong",
+        loudness: 82,
+        edge: 58,
+        detail: "Alternating horn-like intervals.",
+        color: "#f06f72",
+        cycle: 3.0,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.52, freq: 440.0, amp: 0.48, attack: 0.04, release: 0.10, partials: [[1, 1], [2, 0.28], [3, 0.12]] },
+          { kind: "tone", wave: "triangle", start: 0.66, duration: 0.52, freq: 554.37, amp: 0.46, attack: 0.04, release: 0.10, partials: [[1, 1], [2, 0.26], [3, 0.12]] },
+          { kind: "tone", wave: "triangle", start: 1.42, duration: 0.62, freq: 659.25, amp: 0.42, attack: 0.04, release: 0.12, partials: [[1, 1], [2, 0.22]] }
+        ]
+      },
+      {
+        id: "steady-alert",
+        name: "Steady Alert",
+        group: "strong",
+        loudness: 84,
+        edge: 70,
+        detail: "Continuous tone with pulsing edge.",
+        color: "#f2b84b",
+        cycle: 3.0,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0, duration: 2.9, freq: 1046.5, amp: 0.33, attack: 0.03, release: 0.08, tremolo: 0.58, partials: [[1, 1], [2, 0.25]] },
+          { kind: "tone", wave: "sine", start: 0.08, duration: 2.7, freq: 1567.98, amp: 0.24, attack: 0.02, release: 0.08, tremolo: 0.42 }
+        ]
+      },
+      {
+        id: "bell-beep-hybrid",
+        name: "Bell Beep Hybrid",
+        group: "strong",
+        loudness: 78,
+        edge: 52,
+        detail: "Musical start, firmer beep tail.",
+        color: "#8bd17c",
+        cycle: 3.1,
+        pattern: [
+          { kind: "bell", start: 0.00, freq: 659.25, amp: 0.34 },
+          { kind: "bell", start: 0.32, freq: 880.0, amp: 0.34 },
+          { kind: "tone", wave: "square", start: 1.10, duration: 0.22, freq: 1174.66, amp: 0.34, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "square", start: 1.42, duration: 0.22, freq: 1174.66, amp: 0.34, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "square", start: 1.74, duration: 0.28, freq: 1567.98, amp: 0.34, attack: 0.01, release: 0.06 }
+        ]
+      },
+      {
+        id: "gentle-siren",
+        name: "Gentle Siren",
+        group: "strong",
+        loudness: 80,
+        edge: 76,
+        detail: "Siren sweep without the worst harshness.",
+        color: "#7ba7ff",
+        cycle: 3.2,
+        pattern: [
+          { kind: "sweep", wave: "triangle", start: 0.0, duration: 1.35, freq: 620.0, endFreq: 1320.0, amp: 0.42, attack: 0.04, release: 0.08 },
+          { kind: "sweep", wave: "triangle", start: 1.45, duration: 1.35, freq: 1320.0, endFreq: 620.0, amp: 0.42, attack: 0.04, release: 0.08 },
+          { kind: "tone", wave: "sine", start: 0, duration: 3.0, freq: 220.0, amp: 0.12, attack: 0.10, release: 0.10, tremolo: 0.36 }
+        ]
+      },
+      {
+        id: "hard-siren",
+        name: "Hard Siren",
+        group: "emergency",
+        loudness: 92,
+        edge: 92,
+        detail: "Aggressive alternating siren.",
+        color: "#f06f72",
+        cycle: 2.8,
+        pattern: [
+          { kind: "sweep", wave: "sawtooth", start: 0.00, duration: 1.2, freq: 900.0, endFreq: 2200.0, amp: 0.30, attack: 0.01, release: 0.04 },
+          { kind: "sweep", wave: "sawtooth", start: 1.30, duration: 1.2, freq: 2200.0, endFreq: 900.0, amp: 0.30, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 0.10, duration: 2.45, freq: 1760.0, amp: 0.22, attack: 0.01, release: 0.04, tremolo: 0.68 }
+        ]
+      },
+      {
+        id: "urgent-pulse",
+        name: "Urgent Pulse",
+        group: "emergency",
+        loudness: 90,
+        edge: 82,
+        detail: "Fast pulses with high average energy.",
+        color: "#f2b84b",
+        cycle: 2.4,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.30, freq: 1174.66, amp: 0.38, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 0.36, duration: 0.30, freq: 1567.98, amp: 0.38, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 0.72, duration: 0.30, freq: 1174.66, amp: 0.38, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 1.08, duration: 0.30, freq: 1760.0, amp: 0.38, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "triangle", start: 0, duration: 2.2, freq: 587.33, amp: 0.18, attack: 0.04, release: 0.08, tremolo: 0.50 }
+        ]
+      },
+      {
+        id: "piercing-ping",
+        name: "Piercing Ping",
+        group: "emergency",
+        loudness: 88,
+        edge: 96,
+        detail: "Narrow high pings for cutting through.",
+        color: "#7ba7ff",
+        cycle: 2.2,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.24, freq: 2489.02, amp: 0.60, attack: 0.01, release: 0.04, partials: [[1, 1], [2, 0.12]] },
+          { kind: "tone", wave: "sine", start: 0.34, duration: 0.24, freq: 3135.96, amp: 0.54, attack: 0.01, release: 0.04, partials: [[1, 1], [2, 0.10]] },
+          { kind: "tone", wave: "sine", start: 0.68, duration: 0.24, freq: 2489.02, amp: 0.60, attack: 0.01, release: 0.04, partials: [[1, 1], [2, 0.12]] },
+          { kind: "tone", wave: "triangle", start: 1.10, duration: 0.45, freq: 1760.0, amp: 0.42, attack: 0.01, release: 0.06 }
+        ]
+      },
+      {
+        id: "low-command",
+        name: "Low Command",
+        group: "emergency",
+        loudness: 86,
+        edge: 46,
+        detail: "Loud lower tones, less sharp.",
+        color: "#5fd0c0",
+        cycle: 2.8,
+        pattern: [
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 0.58, freq: 220.0, amp: 0.42, attack: 0.03, release: 0.10, partials: [[1, 1], [2, 0.35], [3, 0.12]] },
+          { kind: "tone", wave: "sawtooth", start: 0.70, duration: 0.58, freq: 277.18, amp: 0.42, attack: 0.03, release: 0.10, partials: [[1, 1], [2, 0.32], [3, 0.12]] },
+          { kind: "tone", wave: "sawtooth", start: 1.40, duration: 0.70, freq: 329.63, amp: 0.40, attack: 0.03, release: 0.12, partials: [[1, 1], [2, 0.30]] }
+        ]
+      },
+      {
+        id: "noise-burst",
+        name: "Noise Burst",
+        group: "emergency",
+        loudness: 94,
+        edge: 88,
+        detail: "Band-limited bursts plus beep tone.",
+        color: "#f06f72",
+        cycle: 2.4,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 0.18, amp: 0.28, freq: 2200, q: 6 },
+          { kind: "noise", start: 0.32, duration: 0.18, amp: 0.28, freq: 2200, q: 6 },
+          { kind: "noise", start: 0.64, duration: 0.18, amp: 0.28, freq: 2600, q: 6 },
+          { kind: "tone", wave: "square", start: 0.96, duration: 0.50, freq: 1567.98, amp: 0.36, attack: 0.01, release: 0.05 },
+          { kind: "tone", wave: "sine", start: 0, duration: 2.1, freq: 784.0, amp: 0.18, attack: 0.04, release: 0.08, tremolo: 0.54 }
+        ]
+      },
+      {
+        id: "last-resort",
+        name: "Last Resort",
+        group: "emergency",
+        loudness: 98,
+        edge: 98,
+        detail: "Dense, harsh, and intentionally unpleasant.",
+        color: "#f06f72",
+        cycle: 2.6,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 2.45, freq: 1760.0, amp: 0.30, attack: 0.01, release: 0.04, tremolo: 0.72 },
+          { kind: "tone", wave: "sawtooth", start: 0.04, duration: 2.35, freq: 2489.02, amp: 0.24, attack: 0.01, release: 0.04, tremolo: 0.60 },
+          { kind: "tone", wave: "triangle", start: 0.08, duration: 2.30, freq: 440.0, amp: 0.24, attack: 0.02, release: 0.05, tremolo: 0.55 },
+          { kind: "noise", start: 0.20, duration: 0.20, amp: 0.24, freq: 2500, q: 7 },
+          { kind: "noise", start: 0.74, duration: 0.20, amp: 0.24, freq: 2800, q: 7 },
+          { kind: "noise", start: 1.28, duration: 0.20, amp: 0.24, freq: 3100, q: 7 }
+        ]
+      }
+    ];
+
+    candidates.push(
+      {
+        id: "twin-bell-clock",
+        name: "Twin Bell Clock",
+        group: "clock",
+        loudness: 84,
+        edge: 66,
+        detail: "Old alarm-clock metal bell pattern.",
+        color: "#d8d2c5",
+        cycle: 1.8,
+        pattern: [
+          { kind: "bell", start: 0.00, freq: 880.0, amp: 0.44 },
+          { kind: "bell", start: 0.18, freq: 1174.66, amp: 0.40 },
+          { kind: "bell", start: 0.48, freq: 880.0, amp: 0.44 },
+          { kind: "bell", start: 0.66, freq: 1174.66, amp: 0.40 },
+          { kind: "tone", wave: "triangle", start: 0, duration: 1.55, freq: 220.0, amp: 0.18, attack: 0.02, release: 0.12, tremolo: 0.70 }
+        ]
+      },
+      {
+        id: "desk-clock-buzz",
+        name: "Desk Clock Buzz",
+        group: "clock",
+        loudness: 88,
+        edge: 72,
+        detail: "Mechanical buzz with a clanging edge.",
+        color: "#c6cbd6",
+        cycle: 1.6,
+        pattern: [
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 1.42, freq: 118.0, amp: 0.30, attack: 0.01, release: 0.05, tremolo: 0.88 },
+          { kind: "tone", wave: "square", start: 0.02, duration: 1.38, freq: 880.0, amp: 0.20, attack: 0.01, release: 0.04, tremolo: 0.74 },
+          { kind: "noise", start: 0.10, duration: 0.12, amp: 0.24, freq: 1800, q: 8 },
+          { kind: "noise", start: 0.55, duration: 0.12, amp: 0.24, freq: 2100, q: 8 },
+          { kind: "noise", start: 1.00, duration: 0.12, amp: 0.24, freq: 2400, q: 8 }
+        ]
+      },
+      {
+        id: "school-bell",
+        name: "School Bell",
+        group: "clock",
+        loudness: 78,
+        edge: 46,
+        detail: "Longer metal ring with slower repeats.",
+        color: "#d8d2c5",
+        cycle: 3.4,
+        pattern: [
+          { kind: "bell", start: 0.00, freq: 659.25, amp: 0.50 },
+          { kind: "bell", start: 0.22, freq: 987.77, amp: 0.38 },
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 2.6, freq: 329.63, amp: 0.18, attack: 0.04, release: 0.50, partials: [[1, 1], [2, 0.36], [3, 0.12]] }
+        ]
+      },
+      {
+        id: "rotary-ring",
+        name: "Rotary Ring",
+        group: "ringtone",
+        loudness: 82,
+        edge: 64,
+        detail: "Vintage phone-style ring cadence.",
+        color: "#b9d4ff",
+        cycle: 3.2,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.72, freq: 440.0, amp: 0.40, attack: 0.02, release: 0.10, tremolo: 0.54, partials: [[1, 1], [2, 0.22]] },
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.72, freq: 480.0, amp: 0.36, attack: 0.02, release: 0.10, tremolo: 0.54, partials: [[1, 1], [2, 0.20]] },
+          { kind: "tone", wave: "sine", start: 1.05, duration: 0.72, freq: 440.0, amp: 0.40, attack: 0.02, release: 0.10, tremolo: 0.54, partials: [[1, 1], [2, 0.22]] },
+          { kind: "tone", wave: "sine", start: 1.05, duration: 0.72, freq: 480.0, amp: 0.36, attack: 0.02, release: 0.10, tremolo: 0.54, partials: [[1, 1], [2, 0.20]] }
+        ]
+      },
+      {
+        id: "digital-watch",
+        name: "Digital Watch",
+        group: "ringtone",
+        loudness: 74,
+        edge: 74,
+        detail: "Tiny sharp watch alarm sequence.",
+        color: "#b9d4ff",
+        cycle: 1.9,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.12, freq: 1975.53, amp: 0.28, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.18, duration: 0.12, freq: 1975.53, amp: 0.28, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.36, duration: 0.12, freq: 2637.02, amp: 0.24, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.70, duration: 0.12, freq: 1975.53, amp: 0.28, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.88, duration: 0.12, freq: 2637.02, amp: 0.24, attack: 0.005, release: 0.03 }
+        ]
+      },
+      {
+        id: "doorbell-urgent",
+        name: "Urgent Doorbell",
+        group: "ringtone",
+        loudness: 70,
+        edge: 38,
+        detail: "Doorbell interval, repeated faster.",
+        color: "#b9d4ff",
+        cycle: 2.5,
+        pattern: [
+          { kind: "bell", start: 0.00, freq: 554.37, amp: 0.38 },
+          { kind: "bell", start: 0.42, freq: 830.61, amp: 0.34 },
+          { kind: "bell", start: 1.20, freq: 554.37, amp: 0.38 },
+          { kind: "bell", start: 1.62, freq: 830.61, amp: 0.34 }
+        ]
+      },
+      {
+        id: "morse-wake",
+        name: "Morse Wake",
+        group: "ringtone",
+        loudness: 80,
+        edge: 70,
+        detail: "Rhythmic short/long alert beeps.",
+        color: "#b9d4ff",
+        cycle: 2.7,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.12, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.03 },
+          { kind: "tone", wave: "sine", start: 0.20, duration: 0.12, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.03 },
+          { kind: "tone", wave: "sine", start: 0.40, duration: 0.12, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.03 },
+          { kind: "tone", wave: "sine", start: 0.74, duration: 0.38, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "sine", start: 1.24, duration: 0.38, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "sine", start: 1.74, duration: 0.38, freq: 1320.0, amp: 0.52, attack: 0.01, release: 0.04 }
+        ]
+      },
+      {
+        id: "music-box",
+        name: "Music Box",
+        group: "melody",
+        loudness: 56,
+        edge: 24,
+        detail: "Soft melody, least aggressive.",
+        color: "#d3b5ff",
+        cycle: 4.4,
+        pattern: [
+          { kind: "pluck", start: 0.00, freq: 659.25, amp: 0.34 },
+          { kind: "pluck", start: 0.42, freq: 783.99, amp: 0.34 },
+          { kind: "pluck", start: 0.84, freq: 987.77, amp: 0.32 },
+          { kind: "pluck", start: 1.36, freq: 880.0, amp: 0.32 },
+          { kind: "pluck", start: 1.78, freq: 783.99, amp: 0.34 },
+          { kind: "pluck", start: 2.30, freq: 659.25, amp: 0.34 },
+          { kind: "tone", wave: "sine", start: 0.0, duration: 3.5, freq: 329.63, amp: 0.08, attack: 0.20, release: 0.60 }
+        ]
+      },
+      {
+        id: "major-fanfare",
+        name: "Major Fanfare",
+        group: "melody",
+        loudness: 68,
+        edge: 42,
+        detail: "Triumphant melodic wake cue.",
+        color: "#d3b5ff",
+        cycle: 3.8,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.30, freq: 523.25, amp: 0.34, attack: 0.02, release: 0.06 },
+          { kind: "tone", wave: "triangle", start: 0.36, duration: 0.30, freq: 659.25, amp: 0.34, attack: 0.02, release: 0.06 },
+          { kind: "tone", wave: "triangle", start: 0.72, duration: 0.30, freq: 783.99, amp: 0.34, attack: 0.02, release: 0.06 },
+          { kind: "tone", wave: "triangle", start: 1.20, duration: 0.60, freq: 1046.5, amp: 0.38, attack: 0.02, release: 0.10 },
+          { kind: "tone", wave: "sine", start: 0.0, duration: 3.0, freq: 261.63, amp: 0.10, attack: 0.14, release: 0.20 }
+        ]
+      },
+      {
+        id: "minor-alert",
+        name: "Minor Alert",
+        group: "melody",
+        loudness: 72,
+        edge: 50,
+        detail: "Darker melodic alarm motif.",
+        color: "#d3b5ff",
+        cycle: 3.2,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.24, freq: 587.33, amp: 0.36, attack: 0.015, release: 0.06 },
+          { kind: "tone", wave: "triangle", start: 0.30, duration: 0.24, freq: 698.46, amp: 0.36, attack: 0.015, release: 0.06 },
+          { kind: "tone", wave: "triangle", start: 0.60, duration: 0.24, freq: 880.0, amp: 0.36, attack: 0.015, release: 0.06 },
+          { kind: "tone", wave: "sawtooth", start: 1.02, duration: 0.52, freq: 987.77, amp: 0.25, attack: 0.02, release: 0.08 },
+          { kind: "tone", wave: "sine", start: 0, duration: 2.6, freq: 293.66, amp: 0.10, attack: 0.12, release: 0.20, tremolo: 0.24 }
+        ]
+      },
+      {
+        id: "arcade-rise",
+        name: "Arcade Rise",
+        group: "melody",
+        loudness: 76,
+        edge: 72,
+        detail: "Retro game-like rising arpeggio.",
+        color: "#d3b5ff",
+        cycle: 2.4,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.14, freq: 523.25, amp: 0.26, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.18, duration: 0.14, freq: 659.25, amp: 0.26, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.36, duration: 0.14, freq: 783.99, amp: 0.26, attack: 0.005, release: 0.03 },
+          { kind: "tone", wave: "square", start: 0.54, duration: 0.14, freq: 1046.5, amp: 0.26, attack: 0.005, release: 0.03 },
+          { kind: "sweep", wave: "square", start: 0.90, duration: 0.45, freq: 1046.5, endFreq: 2093.0, amp: 0.22, attack: 0.01, release: 0.05 }
+        ]
+      },
+      {
+        id: "motor-rattle",
+        name: "Motor Rattle",
+        group: "mechanical",
+        loudness: 86,
+        edge: 76,
+        detail: "Rough motor texture with tonal pulses.",
+        color: "#c6cbd6",
+        cycle: 2.2,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 1.60, amp: 0.22, freq: 900, q: 2 },
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 1.80, freq: 95.0, amp: 0.25, attack: 0.01, release: 0.05, tremolo: 0.90 },
+          { kind: "tone", wave: "square", start: 0.18, duration: 0.18, freq: 760.0, amp: 0.28, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 0.74, duration: 0.18, freq: 920.0, amp: 0.28, attack: 0.01, release: 0.04 },
+          { kind: "tone", wave: "square", start: 1.30, duration: 0.18, freq: 1080.0, amp: 0.28, attack: 0.01, release: 0.04 }
+        ]
+      },
+      {
+        id: "metronome-click",
+        name: "Metronome Click",
+        group: "mechanical",
+        loudness: 66,
+        edge: 60,
+        detail: "Click track that speeds perception up.",
+        color: "#c6cbd6",
+        cycle: 1.2,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 0.045, amp: 0.34, freq: 2200, q: 12 },
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.08, freq: 1760.0, amp: 0.24, attack: 0.003, release: 0.035 },
+          { kind: "noise", start: 0.60, duration: 0.045, amp: 0.26, freq: 1800, q: 12 },
+          { kind: "tone", wave: "triangle", start: 0.60, duration: 0.08, freq: 1320.0, amp: 0.20, attack: 0.003, release: 0.035 }
+        ]
+      },
+      {
+        id: "scanner-alert",
+        name: "Scanner Alert",
+        group: "mechanical",
+        loudness: 82,
+        edge: 84,
+        detail: "Fast technical sweep pattern.",
+        color: "#c6cbd6",
+        cycle: 2.0,
+        pattern: [
+          { kind: "sweep", wave: "sawtooth", start: 0.00, duration: 0.22, freq: 480, endFreq: 2400, amp: 0.28, attack: 0.006, release: 0.04 },
+          { kind: "sweep", wave: "sawtooth", start: 0.34, duration: 0.22, freq: 2400, endFreq: 480, amp: 0.28, attack: 0.006, release: 0.04 },
+          { kind: "sweep", wave: "sawtooth", start: 0.68, duration: 0.22, freq: 640, endFreq: 3200, amp: 0.26, attack: 0.006, release: 0.04 },
+          { kind: "tone", wave: "square", start: 1.12, duration: 0.32, freq: 1760, amp: 0.24, attack: 0.006, release: 0.05 }
+        ]
+      },
+      {
+        id: "wood-blocks",
+        name: "Wood Blocks",
+        group: "percussion",
+        loudness: 58,
+        edge: 34,
+        detail: "Dry percussive taps, low annoyance.",
+        color: "#ffc48c",
+        cycle: 2.4,
+        pattern: [
+          { kind: "pluck", start: 0.00, freq: 740.0, amp: 0.40 },
+          { kind: "pluck", start: 0.28, freq: 880.0, amp: 0.38 },
+          { kind: "pluck", start: 0.86, freq: 740.0, amp: 0.40 },
+          { kind: "pluck", start: 1.14, freq: 988.0, amp: 0.36 }
+        ]
+      },
+      {
+        id: "steel-drum",
+        name: "Steel Drum",
+        group: "percussion",
+        loudness: 64,
+        edge: 38,
+        detail: "Bright but rounded percussive melody.",
+        color: "#ffc48c",
+        cycle: 3.2,
+        pattern: [
+          { kind: "bell", start: 0.00, freq: 523.25, amp: 0.34 },
+          { kind: "bell", start: 0.34, freq: 659.25, amp: 0.34 },
+          { kind: "bell", start: 0.68, freq: 783.99, amp: 0.32 },
+          { kind: "bell", start: 1.18, freq: 1046.5, amp: 0.28 },
+          { kind: "bell", start: 1.68, freq: 880.0, amp: 0.30 }
+        ]
+      },
+      {
+        id: "drumline",
+        name: "Drumline",
+        group: "percussion",
+        loudness: 86,
+        edge: 70,
+        detail: "Percussive bursts instead of pure tone.",
+        color: "#ffc48c",
+        cycle: 2.0,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 0.08, amp: 0.32, freq: 420, q: 3 },
+          { kind: "noise", start: 0.24, duration: 0.06, amp: 0.24, freq: 1800, q: 8 },
+          { kind: "noise", start: 0.48, duration: 0.06, amp: 0.24, freq: 1800, q: 8 },
+          { kind: "noise", start: 0.78, duration: 0.10, amp: 0.34, freq: 520, q: 3 },
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 1.2, freq: 150.0, amp: 0.14, attack: 0.01, release: 0.08, tremolo: 0.70 }
+        ]
+      },
+      {
+        id: "rain-ping",
+        name: "Rain Ping",
+        group: "nature",
+        loudness: 50,
+        edge: 30,
+        detail: "Gentler random-like droplets plus chime.",
+        color: "#a7e0a3",
+        cycle: 3.6,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 0.10, amp: 0.10, freq: 3000, q: 10 },
+          { kind: "noise", start: 0.38, duration: 0.08, amp: 0.10, freq: 2800, q: 10 },
+          { kind: "noise", start: 0.92, duration: 0.10, amp: 0.11, freq: 3200, q: 10 },
+          { kind: "noise", start: 1.40, duration: 0.08, amp: 0.10, freq: 2600, q: 10 },
+          { kind: "bell", start: 1.86, freq: 1046.5, amp: 0.22 }
+        ]
+      },
+      {
+        id: "dawn-chirp",
+        name: "Dawn Chirp",
+        group: "nature",
+        loudness: 54,
+        edge: 58,
+        detail: "Organic chirps, bright but not beepy.",
+        color: "#a7e0a3",
+        cycle: 3.0,
+        pattern: [
+          { kind: "sweep", wave: "sine", start: 0.00, duration: 0.16, freq: 1600, endFreq: 2600, amp: 0.24, attack: 0.01, release: 0.04 },
+          { kind: "sweep", wave: "sine", start: 0.20, duration: 0.12, freq: 1900, endFreq: 3100, amp: 0.20, attack: 0.01, release: 0.04 },
+          { kind: "sweep", wave: "sine", start: 0.70, duration: 0.18, freq: 1400, endFreq: 2400, amp: 0.22, attack: 0.01, release: 0.05 },
+          { kind: "bell", start: 1.30, freq: 987.77, amp: 0.20 }
+        ]
+      },
+      {
+        id: "ocean-buoy",
+        name: "Ocean Buoy",
+        group: "nature",
+        loudness: 62,
+        edge: 26,
+        detail: "Low swell with distant bell hits.",
+        color: "#a7e0a3",
+        cycle: 4.2,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 3.8, freq: 164.81, amp: 0.20, attack: 0.50, release: 0.70, tremolo: 0.38 },
+          { kind: "bell", start: 0.36, freq: 440.0, amp: 0.30 },
+          { kind: "bell", start: 1.90, freq: 554.37, amp: 0.26 },
+          { kind: "noise", start: 0.00, duration: 3.6, amp: 0.05, freq: 700, q: 1.2 }
+        ]
+      },
+      {
+        id: "thunder-roll",
+        name: "Thunder Roll",
+        group: "nature",
+        loudness: 78,
+        edge: 36,
+        detail: "Low noisy roll with bright wake cue.",
+        color: "#a7e0a3",
+        cycle: 4.0,
+        pattern: [
+          { kind: "noise", start: 0.00, duration: 1.60, amp: 0.28, freq: 180, q: 1.4 },
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 1.40, freq: 72.0, amp: 0.22, attack: 0.08, release: 0.35, tremolo: 0.28 },
+          { kind: "bell", start: 1.82, freq: 880.0, amp: 0.34 },
+          { kind: "bell", start: 2.14, freq: 1174.66, amp: 0.30 }
+        ]
+      },
+      {
+        id: "sub-bass-knock",
+        name: "Sub Bass Knock",
+        group: "low",
+        loudness: 90,
+        edge: 28,
+        detail: "Low physical-feeling pulses.",
+        color: "#9ed7e6",
+        cycle: 2.6,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.42, freq: 82.41, amp: 0.68, attack: 0.015, release: 0.12 },
+          { kind: "tone", wave: "sine", start: 0.62, duration: 0.42, freq: 98.0, amp: 0.66, attack: 0.015, release: 0.12 },
+          { kind: "tone", wave: "sine", start: 1.24, duration: 0.50, freq: 110.0, amp: 0.62, attack: 0.015, release: 0.14 },
+          { kind: "noise", start: 0.00, duration: 0.08, amp: 0.14, freq: 500, q: 3 },
+          { kind: "noise", start: 0.62, duration: 0.08, amp: 0.14, freq: 500, q: 3 }
+        ]
+      },
+      {
+        id: "low-pulse-wide",
+        name: "Wide Low Pulse",
+        group: "low",
+        loudness: 84,
+        edge: 32,
+        detail: "Less piercing, more body.",
+        color: "#9ed7e6",
+        cycle: 3.0,
+        pattern: [
+          { kind: "tone", wave: "triangle", start: 0.00, duration: 0.70, freq: 220.0, amp: 0.48, attack: 0.04, release: 0.18, partials: [[1, 1], [2, 0.30]] },
+          { kind: "tone", wave: "triangle", start: 0.92, duration: 0.70, freq: 277.18, amp: 0.48, attack: 0.04, release: 0.18, partials: [[1, 1], [2, 0.28]] },
+          { kind: "tone", wave: "triangle", start: 1.84, duration: 0.70, freq: 329.63, amp: 0.44, attack: 0.04, release: 0.18, partials: [[1, 1], [2, 0.24]] }
+        ]
+      },
+      {
+        id: "formant-wake",
+        name: "Formant Wake",
+        group: "voice",
+        loudness: 76,
+        edge: 44,
+        detail: "Voice-like vowel pulses, no recorded speech.",
+        color: "#ffd3e0",
+        cycle: 2.8,
+        pattern: [
+          { kind: "tone", wave: "sawtooth", start: 0.00, duration: 0.70, freq: 180.0, amp: 0.24, attack: 0.04, release: 0.12, partials: [[1, 1], [4, 0.42], [8, 0.22], [13, 0.10]] },
+          { kind: "tone", wave: "sawtooth", start: 0.90, duration: 0.70, freq: 210.0, amp: 0.24, attack: 0.04, release: 0.12, partials: [[1, 1], [3.5, 0.42], [7.5, 0.22], [12, 0.10]] },
+          { kind: "tone", wave: "sine", start: 0.00, duration: 1.9, freq: 760.0, amp: 0.18, attack: 0.03, release: 0.16, tremolo: 0.40 }
+        ]
+      },
+      {
+        id: "robot-call",
+        name: "Robot Call",
+        group: "voice",
+        loudness: 82,
+        edge: 68,
+        detail: "Synthetic callout rhythm.",
+        color: "#ffd3e0",
+        cycle: 2.6,
+        pattern: [
+          { kind: "tone", wave: "square", start: 0.00, duration: 0.32, freq: 440.0, amp: 0.30, attack: 0.01, release: 0.06, partials: [[1, 1], [2, 0.24], [3, 0.10]] },
+          { kind: "tone", wave: "square", start: 0.42, duration: 0.32, freq: 660.0, amp: 0.30, attack: 0.01, release: 0.06, partials: [[1, 1], [2, 0.24], [3, 0.10]] },
+          { kind: "tone", wave: "square", start: 0.84, duration: 0.48, freq: 520.0, amp: 0.32, attack: 0.01, release: 0.08, tremolo: 0.48 },
+          { kind: "noise", start: 0.00, duration: 1.30, amp: 0.07, freq: 2400, q: 5 }
+        ]
+      },
+      {
+        id: "soft-voice-bell",
+        name: "Soft Voice Bell",
+        group: "voice",
+        loudness: 58,
+        edge: 30,
+        detail: "Voice-like pad plus gentle bell.",
+        color: "#ffd3e0",
+        cycle: 4.0,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 2.8, freq: 220.0, amp: 0.16, attack: 0.32, release: 0.42, partials: [[1, 1], [3, 0.34], [5, 0.20]] },
+          { kind: "tone", wave: "sine", start: 0.12, duration: 2.5, freq: 660.0, amp: 0.12, attack: 0.20, release: 0.36, tremolo: 0.22 },
+          { kind: "bell", start: 1.20, freq: 880.0, amp: 0.24 },
+          { kind: "bell", start: 1.70, freq: 1174.66, amp: 0.20 }
+        ]
+      },
+      {
+        id: "triple-escalator",
+        name: "Triple Escalator",
+        group: "strong",
+        loudness: 86,
+        edge: 86,
+        detail: "Three overlapping upward sweeps.",
+        color: "#f2b84b",
+        cycle: 2.7,
+        pattern: [
+          { kind: "sweep", wave: "triangle", start: 0.00, duration: 1.00, freq: 520, endFreq: 1600, amp: 0.32, attack: 0.01, release: 0.06 },
+          { kind: "sweep", wave: "sawtooth", start: 0.34, duration: 1.00, freq: 700, endFreq: 2200, amp: 0.24, attack: 0.01, release: 0.06 },
+          { kind: "sweep", wave: "square", start: 0.68, duration: 1.00, freq: 900, endFreq: 2600, amp: 0.18, attack: 0.01, release: 0.06 },
+          { kind: "tone", wave: "sine", start: 1.80, duration: 0.42, freq: 1760, amp: 0.36, attack: 0.01, release: 0.07 }
+        ]
+      },
+      {
+        id: "calm-but-loud",
+        name: "Calm But Loud",
+        group: "low",
+        loudness: 82,
+        edge: 22,
+        detail: "High energy without sharp top end.",
+        color: "#9ed7e6",
+        cycle: 3.4,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 3.0, freq: 174.61, amp: 0.34, attack: 0.24, release: 0.30, tremolo: 0.36, partials: [[1, 1], [2, 0.34], [3, 0.14]] },
+          { kind: "tone", wave: "sine", start: 0.15, duration: 2.8, freq: 261.63, amp: 0.24, attack: 0.18, release: 0.28, tremolo: 0.30, partials: [[1, 1], [2, 0.20]] },
+          { kind: "bell", start: 0.80, freq: 523.25, amp: 0.22 },
+          { kind: "bell", start: 1.50, freq: 659.25, amp: 0.20 }
+        ]
+      },
+      {
+        id: "hospital-monitor",
+        name: "Monitor Ping",
+        group: "ringtone",
+        loudness: 70,
+        edge: 80,
+        detail: "Sparse medical-monitor style pings.",
+        color: "#b9d4ff",
+        cycle: 2.4,
+        pattern: [
+          { kind: "tone", wave: "sine", start: 0.00, duration: 0.10, freq: 1567.98, amp: 0.56, attack: 0.004, release: 0.03 },
+          { kind: "tone", wave: "sine", start: 0.46, duration: 0.10, freq: 1567.98, amp: 0.56, attack: 0.004, release: 0.03 },
+          { kind: "tone", wave: "sine", start: 1.22, duration: 0.16, freq: 2093.0, amp: 0.48, attack: 0.004, release: 0.04 }
+        ]
+      }
+    );
+
+    const previewSeconds = 12;
+    const subtitle = document.getElementById("subtitle");
+    const grid = document.getElementById("grid");
+    const volume = document.getElementById("volume");
+    const loopToggle = document.getElementById("loopToggle");
+    const stopAll = document.getElementById("stopAll");
+    const copyChoice = document.getElementById("copyChoice");
+    const selectedName = document.getElementById("selectedName");
+    const selectedDetail = document.getElementById("selectedDetail");
+    const storageKey = "koala.alarmSoundLab.selected";
+
+    let audioContext;
+    let masterGain;
+    let compressor;
+    let active = null;
+    let selectedId = localStorage.getItem(storageKey) || "";
+    let noiseBuffer = null;
+
+    function ensureAudio() {
+      if (audioContext) return audioContext;
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioContext.createGain();
+      compressor = audioContext.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, audioContext.currentTime);
+      compressor.knee.setValueAtTime(10, audioContext.currentTime);
+      compressor.ratio.setValueAtTime(8, audioContext.currentTime);
+      compressor.attack.setValueAtTime(0.003, audioContext.currentTime);
+      compressor.release.setValueAtTime(0.16, audioContext.currentTime);
+      masterGain.gain.value = Number(volume.value);
+      masterGain.connect(compressor);
+      compressor.connect(audioContext.destination);
+      return audioContext;
+    }
+
+    function render() {
+      subtitle.textContent = `${candidates.length} generated candidates for the wake alarm`;
+      grid.innerHTML = "";
+      candidates.forEach((candidate) => {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.dataset.id = candidate.id;
+
+        const canvas = document.createElement("canvas");
+        canvas.className = "wave";
+        canvas.width = 360;
+        canvas.height = 88;
+        drawWave(canvas, candidate);
+
+        const body = document.createElement("div");
+        body.className = "body";
+
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const name = document.createElement("h2");
+        name.className = "name";
+        name.textContent = candidate.name;
+
+        const group = document.createElement("span");
+        group.className = `group ${candidate.group}`;
+        group.textContent = candidate.group;
+
+        row.append(name, group);
+
+        const meta = document.createElement("p");
+        meta.className = "meta";
+        meta.textContent = candidate.detail;
+
+        const meters = document.createElement("div");
+        meters.className = "meters";
+        meters.append(meter("Power", candidate.loudness), meter("Edge", candidate.edge));
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const play = document.createElement("button");
+        play.className = "button play";
+        play.type = "button";
+        play.textContent = "Play";
+        play.addEventListener("click", () => toggleCandidate(candidate));
+
+        const pick = document.createElement("button");
+        pick.className = "button pick";
+        pick.type = "button";
+        pick.textContent = "Pick";
+        pick.addEventListener("click", () => selectCandidate(candidate.id));
+
+        actions.append(play, pick);
+        body.append(row, meta, meters, actions);
+        card.append(canvas, body);
+        grid.append(card);
+      });
+      updateState();
+    }
+
+    function meter(label, value) {
+      const wrap = document.createElement("div");
+      wrap.className = "meter";
+
+      const title = document.createElement("span");
+      title.textContent = label;
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+
+      const fill = document.createElement("div");
+      fill.className = "fill";
+      fill.style.width = `${value}%`;
+      fill.style.background = value > 86 ? "var(--coral)" : value > 70 ? "var(--amber)" : "var(--teal)";
+
+      const number = document.createElement("span");
+      number.textContent = String(value);
+
+      bar.append(fill);
+      wrap.append(title, bar, number);
+      return wrap;
+    }
+
+    function drawWave(canvas, candidate) {
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#0a1326";
+      ctx.fillRect(0, 0, width, height);
+
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, candidate.color);
+      gradient.addColorStop(1, "#eef4ff");
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+      ctx.lineWidth = 1;
+      for (let y = 18; y < height; y += 18) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const mid = height / 2;
+      for (let x = 0; x < width; x++) {
+        const t = (x / width) * candidate.cycle;
+        const amp = sampleCandidate(candidate, t);
+        const y = mid - amp * (height * 0.36);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function sampleCandidate(candidate, time) {
+      let value = 0;
+      for (const event of candidate.pattern) {
+        const duration = event.duration
+          || (event.kind === "bell" ? 1.2 : event.kind === "pluck" ? 0.58 : event.kind === "noise" ? 0.18 : 0.4);
+        const local = time - event.start;
+        if (local < 0 || local > duration) continue;
+        const envelope = Math.min(1, local / Math.max(0.01, event.attack || 0.02))
+          * Math.min(1, (duration - local) / Math.max(0.01, event.release || 0.08));
+        const freq = event.endFreq
+          ? event.freq + (event.endFreq - event.freq) * (local / duration)
+          : event.freq || 900;
+        const phase = local * freq * Math.PI * 2;
+        const wave = event.wave === "square"
+          ? Math.sign(Math.sin(phase))
+          : event.wave === "sawtooth"
+            ? 2 * ((local * freq) % 1) - 1
+            : event.wave === "triangle"
+              ? 2 * Math.abs(2 * ((local * freq) % 1) - 1) - 1
+              : Math.sin(phase);
+        value += wave * (event.amp || 0.2) * envelope;
+      }
+      return Math.max(-1, Math.min(1, value * 1.6));
+    }
+
+    async function toggleCandidate(candidate) {
+      if (active && active.id === candidate.id) {
+        stopActive();
+        return;
+      }
+      await playCandidate(candidate);
+    }
+
+    async function playCandidate(candidate) {
+      const ctx = ensureAudio();
+      if (ctx.state !== "running") await ctx.resume();
+      stopActive();
+
+      const session = {
+        id: candidate.id,
+        nodes: [],
+        timers: [],
+        stopped: false
+      };
+      active = session;
+
+      const startTime = ctx.currentTime + 0.04;
+      scheduleCandidate(candidate, startTime, previewSeconds, session);
+
+      if (loopToggle.checked) {
+        const timer = window.setInterval(() => {
+          if (!active || active.id !== candidate.id) {
+            window.clearInterval(timer);
+            return;
+          }
+          scheduleCandidate(candidate, ctx.currentTime + 0.05, previewSeconds, session);
+        }, previewSeconds * 1000);
+        session.timers.push(timer);
+      } else {
+        const timer = window.setTimeout(stopActive, previewSeconds * 1000);
+        session.timers.push(timer);
+      }
+
+      updateState();
+    }
+
+    function scheduleCandidate(candidate, startTime, seconds, session) {
+      for (let offset = 0; offset < seconds; offset += candidate.cycle) {
+        for (const event of candidate.pattern) {
+          const when = startTime + offset + event.start;
+          if (when > startTime + seconds) continue;
+          scheduleEvent(event, when, session, candidate.loudness);
+        }
+      }
+    }
+
+    function scheduleEvent(event, when, session, loudness) {
+      if (event.kind === "bell") {
+        const base = { ...event, kind: "tone", wave: "sine", duration: 1.22, attack: 0.012, release: 0.30 };
+        scheduleTone({ ...base, freq: event.freq, amp: event.amp }, when, session, loudness);
+        scheduleTone({ ...base, freq: event.freq * 2.01, amp: event.amp * 0.36, duration: 0.95 }, when, session, loudness);
+        scheduleTone({ ...base, freq: event.freq * 3.02, amp: event.amp * 0.13, duration: 0.68 }, when, session, loudness);
+        return;
+      }
+
+      if (event.kind === "pluck") {
+        scheduleTone({
+          kind: "tone",
+          wave: "triangle",
+          start: event.start,
+          duration: 0.58,
+          freq: event.freq,
+          amp: event.amp,
+          attack: 0.01,
+          release: 0.18,
+          partials: [[1, 1], [2, 0.30], [3, 0.13]]
+        }, when, session, loudness);
+        return;
+      }
+
+      if (event.kind === "noise") {
+        scheduleNoise(event, when, session, loudness);
+        return;
+      }
+
+      scheduleTone(event, when, session, loudness);
+    }
+
+    function scheduleTone(event, when, session, loudness) {
+      const ctx = ensureAudio();
+      const partials = event.partials || [[1, 1]];
+      const duration = event.duration || 0.4;
+      const end = when + duration;
+      const attack = Math.min(event.attack || 0.02, duration * 0.5);
+      const release = Math.min(event.release || 0.08, duration * 0.5);
+      const amount = (event.amp || 0.2) * loudnessScale(loudness);
+
+      partials.forEach(([ratio, partialGain]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = event.wave || "sine";
+        osc.frequency.setValueAtTime((event.freq || 440) * ratio, when);
+        if (event.endFreq) {
+          osc.frequency.linearRampToValueAtTime(event.endFreq * ratio, end);
+        }
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.linearRampToValueAtTime(amount * partialGain, when + attack);
+
+        if (event.tremolo) {
+          const steps = Math.max(8, Math.floor(duration * 18));
+          for (let step = 0; step <= steps; step++) {
+            const t = when + attack + (duration - attack - release) * (step / steps);
+            const wobble = 1 - event.tremolo * 0.5 + Math.sin(step * 1.9) * event.tremolo * 0.5;
+            gain.gain.linearRampToValueAtTime(Math.max(0.0001, amount * partialGain * wobble), t);
+          }
+        } else {
+          gain.gain.setValueAtTime(amount * partialGain, Math.max(when + attack, end - release));
+        }
+
+        gain.gain.linearRampToValueAtTime(0.0001, end);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(when);
+        osc.stop(end + 0.02);
+        session.nodes.push(osc, gain);
+      });
+    }
+
+    function scheduleNoise(event, when, session, loudness) {
+      const ctx = ensureAudio();
+      if (!noiseBuffer) {
+        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+
+      const duration = event.duration || 0.18;
+      const end = when + duration;
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = noiseBuffer;
+      source.loop = true;
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(event.freq || 2200, when);
+      filter.Q.setValueAtTime(event.q || 6, when);
+      const amount = (event.amp || 0.2) * loudnessScale(loudness);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(amount, when + 0.01);
+      gain.gain.linearRampToValueAtTime(0.0001, end);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      source.start(when);
+      source.stop(end + 0.02);
+      session.nodes.push(source, filter, gain);
+    }
+
+    function loudnessScale(loudness) {
+      return 0.62 + loudness / 180;
+    }
+
+    function stopActive() {
+      if (!active) return;
+      active.stopped = true;
+      active.timers.forEach((timer) => {
+        window.clearTimeout(timer);
+        window.clearInterval(timer);
+      });
+      active.nodes.forEach((node) => {
+        try {
+          if (typeof node.stop === "function") node.stop(0);
+          if (typeof node.disconnect === "function") node.disconnect();
+        } catch (_) {}
+      });
+      active = null;
+      updateState();
+    }
+
+    function selectCandidate(id) {
+      selectedId = id;
+      localStorage.setItem(storageKey, id);
+      updateState();
+    }
+
+    function updateState() {
+      document.querySelectorAll(".card").forEach((card) => {
+        const isActive = active && active.id === card.dataset.id;
+        const isSelected = selectedId === card.dataset.id;
+        card.classList.toggle("active", Boolean(isActive));
+        card.classList.toggle("selected", isSelected);
+        const play = card.querySelector(".play");
+        const pick = card.querySelector(".pick");
+        if (play) play.textContent = isActive ? "Stop" : "Play";
+        if (pick) pick.textContent = isSelected ? "Picked" : "Pick";
+      });
+
+      const selected = candidates.find((candidate) => candidate.id === selectedId);
+      if (selected) {
+        selectedName.textContent = `${selected.name} selected`;
+        selectedDetail.textContent = `${selected.id} - ${selected.detail}`;
+      } else {
+        selectedName.textContent = "No winner selected";
+        selectedDetail.textContent = "Pick the sound that feels effective enough without being unbearable.";
+      }
+    }
+
+    volume.addEventListener("input", () => {
+      if (masterGain) masterGain.gain.value = Number(volume.value);
+    });
+
+    stopAll.addEventListener("click", stopActive);
+
+    copyChoice.addEventListener("click", async () => {
+      const selected = candidates.find((candidate) => candidate.id === selectedId);
+      if (!selected) return;
+      const payload = {
+        id: selected.id,
+        name: selected.name,
+        group: selected.group,
+        loudness: selected.loudness,
+        edge: selected.edge,
+        cycle: selected.cycle,
+        pattern: selected.pattern
+      };
+      const output = JSON.stringify(payload, null, 2);
+      try {
+        if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(output);
+      } catch (_) {
+        window.prompt("Winner JSON", output);
+      }
+      copyChoice.textContent = "Copied";
+      window.setTimeout(() => {
+        copyChoice.textContent = "Copy Winner";
+      }, 1000);
+    });
+
+    window.addEventListener("beforeunload", stopActive);
+    render();
+  </script>
+</body>
+</html>

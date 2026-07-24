@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">
+  <defs><mask id="crescent"><rect width="300" height="300" fill="white"/><circle cx="160" cy="126" r="82" fill="black"/></mask></defs>
+  <circle cx="126" cy="150" r="82" fill="#7C6CF0" mask="url(#crescent)"/>
+  <text x="245" y="155" font-family="SF Pro Rounded, Avenir Next, Arial Rounded MT Bold, sans-serif" font-size="114" font-weight="800" fill="#0C1030">Koala Sleep</text>
+  <text x="252" y="215" font-family="SF Pro Text, Inter, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="5" fill="#2E336E">SLEEP A LITTLE KINDER</text>
+</svg>
