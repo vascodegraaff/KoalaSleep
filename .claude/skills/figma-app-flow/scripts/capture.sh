@@ -5,7 +5,8 @@
 #
 # Usage:
 #   scripts/capture.sh [scenario]
-#     scenario = all (default) | main | onboarding | empty | splash | achievements
+#     scenario = all (default) | main | onboarding | onboarding-flow | paywall |
+#                empty | splash | achievements | quests
 #
 # Env overrides:
 #   KOALA_SIM_ID   explicit simulator UDID (otherwise: booted device, else "iPhone 16")
@@ -29,11 +30,14 @@ SKILL_DIR="$PROJECT_ROOT/.claude/skills/figma-app-flow"
 case "$SCENARIO" in
   all)        ONLY="-skip-testing:KoalaUITests/KoalaFlowSnapshotTests/testDumpTrees" ;;
   main)       ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureMainPopulated" ;;
-  onboarding) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboarding" ;;
+  onboarding) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboarding -only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboardingPaywall" ;;
+  onboarding-flow) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboarding" ;;
+  paywall)    ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureOnboardingPaywall" ;;
   empty)      ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureEmptyStates" ;;
   splash)     ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureSplash" ;;
   achievements) ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureAchievementUnlocks" ;;
-  *) echo "Unknown scenario: $SCENARIO (use all|main|onboarding|empty|splash|achievements)"; exit 2 ;;
+  quests)      ONLY="-only-testing:KoalaUITests/KoalaFlowSnapshotTests/testCaptureQuestScreens" ;;
+  *) echo "Unknown scenario: $SCENARIO (use all|main|onboarding|onboarding-flow|paywall|empty|splash|achievements|quests)"; exit 2 ;;
 esac
 
 echo "==> Project: $PROJECT_ROOT"
@@ -69,6 +73,7 @@ xcodebuild test \
   -project KoalaSleep.xcodeproj \
   -scheme "$SCHEME" \
   -destination "platform=iOS Simulator,id=$SIM_ID" \
+  -parallel-testing-enabled NO \
   -resultBundlePath "$RESULT_BUNDLE" \
   CODE_SIGNING_ALLOWED=NO \
   $ONLY 2>&1 | grep -E "Test Suite|Test Case .* (passed|failed)|error:|Executed|\*\*" | tail -40
