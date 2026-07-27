@@ -46,6 +46,51 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertFalse(app.buttons["Back to Profile"].exists)
     }
 
+    func testHomeCardsFoldIntoOneReplacingSummary() {
+        launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO"])
+
+        XCTAssertTrue(waitForTab("Home", 12))
+        let tonight = anyMatch("Tonight")
+        let lastNight = anyMatch("Last night")
+        XCTAssertTrue(tonight.waitForExistence(timeout: 5))
+        XCTAssertTrue(lastNight.waitForExistence(timeout: 5))
+
+        let initialTonightY = tonight.frame.minY
+        let initialLastNightY = lastNight.frame.minY
+        XCTAssertGreaterThan(initialLastNightY, initialTonightY)
+
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.84))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.26))
+        bottom.press(
+            forDuration: 0.12,
+            thenDragTo: top,
+            withVelocity: .slow,
+            thenHoldForDuration: 0
+        )
+        settle(0.5)
+
+        XCTAssertLessThan(tonight.frame.minY, initialTonightY)
+        XCTAssertLessThan(lastNight.frame.minY, initialLastNightY)
+        XCTAssertGreaterThanOrEqual(lastNight.frame.minY, tonight.frame.minY)
+        snap("screen/home-card-folding")
+
+        let foldingLastNightY = lastNight.frame.minY
+        bottom.press(
+            forDuration: 0.12,
+            thenDragTo: top,
+            withVelocity: .slow,
+            thenHoldForDuration: 0
+        )
+        settle(0.5)
+
+        XCTAssertLessThan(lastNight.frame.minY, foldingLastNightY)
+        XCTAssertTrue(
+            !tonight.isHittable || tonight.frame.maxY <= lastNight.frame.minY,
+            "The next compact summary should replace the previous pinned header."
+        )
+        snap("screen/home-card-replacement")
+    }
+
     /// Not part of the capture set — prints the accessibility trees of the screens whose
     /// controls were hard to address, so labels can be wired exactly. Run with:
     ///   -only-testing:KoalaUITests/KoalaFlowSnapshotTests/testDumpTrees

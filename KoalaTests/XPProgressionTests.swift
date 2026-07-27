@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import Koala
 
@@ -177,6 +178,106 @@ final class XPProgressionTests: XCTestCase {
         XCTAssertEqual(store.xp(inWeekContaining: thisWeek), 10)
         XCTAssertEqual(store.xp(inWeekContaining: previousWeek), 30)
         XCTAssertEqual(store.totalXP, 40)
+    }
+
+    @MainActor
+    func testProgressionStorePublishesAwardAndPersistsItAcrossRelaunch() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let suiteName = "koala.tests.live-progression.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let storageKey = "progression"
+        let awardDate = try XCTUnwrap(
+            calendar.date(
+                from: DateComponents(
+                    year: 2026,
+                    month: 7,
+                    day: 22,
+                    hour: 8
+                )
+            )
+        )
+        let store = ProgressionStore(
+            defaults: defaults,
+            calendar: calendar,
+            storageKey: storageKey
+        )
+        var publishedTotals: [Int] = []
+        let ledgerObservation = store.$ledger
+            .dropFirst()
+            .sink { publishedTotals.append($0.totalXP) }
+
+        let result = store.award(
+            .wakeMission,
+            sourceEventID: XPSourceEventID("live-wake-mission"),
+            at: awardDate
+        )
+        let restored = ProgressionStore(
+            defaults: defaults,
+            calendar: calendar,
+            storageKey: storageKey
+        )
+
+        XCTAssertEqual(result.status, .awarded)
+        XCTAssertEqual(store.totalXP, 30)
+        XCTAssertEqual(publishedTotals, [30])
+        XCTAssertEqual(restored.totalXP, 30)
+        XCTAssertEqual(restored.xp(on: awardDate), 30)
+        withExtendedLifetime(ledgerObservation) {}
+    }
+
+    func testRhythmProgressUsesLiveWakeDatesAndCarriesACompletedWeekStreak() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        calendar.firstWeekday = 2
+        let date: (Int, Int) throws -> Date = { day, hour in
+            try XCTUnwrap(
+                calendar.date(
+                    from: DateComponents(
+                        year: 2026,
+                        month: 7,
+                        day: day,
+                        hour: hour,
+                        minute: 15
+                    )
+                )
+            )
+        }
+        let makeNight: (Int) throws -> SleepNight = { wakeDay in
+            let wakeTime = try date(wakeDay, 7)
+            return SleepNight(
+                // Rhythm must use the actual wake day, not a stale persisted
+                // presentation date from a legacy or imported record.
+                date: .distantPast,
+                bedtime: wakeTime.addingTimeInterval(-8 * 60 * 60),
+                wakeTime: wakeTime,
+                quality: 80,
+                disturbances: 0,
+                factors: [],
+                note: "",
+                source: .phone
+            )
+        }
+        let priorCompletedWeek = try (13...17).map(makeNight)
+        let currentPartialWeek = try (20...21).map(makeNight)
+
+        let progress = RhythmProgressEvaluator.progress(
+            nights: priorCompletedWeek + currentPartialWeek,
+            wakeRuns: [],
+            settings: AlarmSettings(
+                wakeHour: 7,
+                wakeMinute: 15,
+                sleepGoalHours: 8
+            ),
+            now: try date(22, 12),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(progress.qualifyingDays.count, 7)
+        XCTAssertEqual(progress.currentWeekCount, 2)
+        XCTAssertEqual(progress.weekStreak, 1)
+        XCTAssertFalse(progress.isWeeklyGoalComplete)
     }
 
     @MainActor

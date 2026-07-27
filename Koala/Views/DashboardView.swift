@@ -11,6 +11,13 @@ private struct CompletedNightAchievementContext {
     let unlockedAchievementIDsBefore: [String]
 }
 
+private enum HomeProgressionSheet: String, Identifiable {
+    case streak
+    case xp
+
+    var id: String { rawValue }
+}
+
 struct DashboardView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
@@ -25,7 +32,7 @@ struct DashboardView: View {
     @State private var showingPlacementReminder = false
     @State private var showingMicrophonePermissionHelp = false
     @State private var showingAlarmEditor = false
-    @State private var showingStreakDetail = false
+    @State private var presentedProgressionSheet: HomeProgressionSheet?
     @State private var mascotReaction: HomeMascotReaction?
     @State private var completedNightAchievementContext: CompletedNightAchievementContext?
     @AppStorage("koala.home-mascot.last-presented-night-id") private var lastPresentedMascotNightID = ""
@@ -51,6 +58,17 @@ struct DashboardView: View {
         )
     }
 
+    private var nextAlarm: (alarm: WakeAlarm, fireDate: Date)? {
+        WakeAlarmPresentation.nextEnabledAlarm(
+            in: wakeAlarms.alarms,
+            after: .now
+        )
+    }
+
+    private var consistencySnapshot: HomeConsistencySnapshot? {
+        HomeConsistencySnapshot.make(from: nights)
+    }
+
     var body: some View {
         TimelineView(.periodic(from: Date(), by: 5 * 60)) { context in
             let displayDate = AppConfiguration.homeSnapshotDate(relativeTo: context.date)
@@ -68,13 +86,17 @@ struct DashboardView: View {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
                             homeHeroSpacer(
-                                phase: phase,
                                 topSafeArea: 0,
                                 // Let the first card sit closer to the mascot so the
                                 // complete daily-action stack reads above the tab bar.
                                 heightReduction: 18
                             )
-                            self.foldingCardSections
+                            self.foldingCardSections(
+                                // Fold against the ScrollView's real leading edge.
+                                // This lets cards travel over the fixed hero HUD
+                                // before they leave the viewport.
+                                clipTopY: geometry.frame(in: .global).minY
+                            )
                                 // A short feed must still have enough travel for its
                                 // leading card to cover the fixed hero, like BitePal.
                                 .frame(
@@ -97,11 +119,19 @@ struct DashboardView: View {
         .sheet(isPresented: $showingAlarmEditor) {
             WakeAlarmManagementHost()
         }
+        .sheet(item: $presentedProgressionSheet) { destination in
+            switch destination {
+            case .streak:
+                HomeStreakSheet(progress: rhythmProgress)
+            case .xp:
+                HomeXPSheet(
+                    progression: progression,
+                    onOpenLeaderboard: onXPSelected
+                )
+            }
+        }
         .fullScreenCover(isPresented: $showingMicrophonePermissionHelp) {
             MicrophonePermissionHelpView()
-        }
-        .fullScreenCover(isPresented: $showingStreakDetail) {
-            HomeStreakDetailView(progress: rhythmProgress)
         }
         .fullScreenCover(isPresented: $showingSleepMode, onDismiss: {
             showingMorningSummary = false
@@ -177,7 +207,7 @@ struct DashboardView: View {
 
         // This fixed layer is already laid out inside the top safe area.
         return HomeHeroLayout(topSafeArea: 0) {
-            heroHUD(phase: phase, exposesAccessibility: false)
+            heroHUD(phase: phase)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
@@ -205,7 +235,6 @@ struct DashboardView: View {
     }
 
     private func homeHeroSpacer(
-        phase: HomeBackgroundPhase,
         topSafeArea: CGFloat,
         heightReduction: CGFloat = 0
     ) -> some View {
@@ -213,10 +242,7 @@ struct DashboardView: View {
             topSafeArea: topSafeArea,
             heightReduction: heightReduction
         ) {
-            heroHUD(phase: phase, exposesAccessibility: true)
-                // Keep the controls in the scrolling hit-test/accessibility layer
-                // while their visible counterparts remain in the fixed scene.
-                .opacity(0.001)
+            heroHUDHitTargets()
 
             // The animated Koala lives in the scene layer behind the ScrollView.
             // Reserving its viewport here lets status and cards begin below it,
@@ -226,183 +252,287 @@ struct DashboardView: View {
         }
     }
 
-    private func heroHUD(
-        phase: HomeBackgroundPhase,
-        exposesAccessibility: Bool
-    ) -> some View {
+    private func heroHUDHitTargets() -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.alarmSettings.mascotName)
-                    .font(.custom("AvenirNext-Heavy", size: 34, relativeTo: .largeTitle))
-                    .foregroundStyle(phase.primaryText)
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-Heavy",
+                        size: 34,
+                        relativeTo: .largeTitle,
+                        weight: .heavy,
+                        role: .display
+                    ))
+                    .foregroundStyle(.clear)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                    .shadow(color: phase.textShadow, radius: 8, y: 3)
-                    .accessibilityHidden(!exposesAccessibility)
+                    .accessibilityHidden(true)
 
                 Button {
                     Haptics.impact(.light)
-                    showingStreakDetail = true
+                    presentedProgressionSheet = .streak
                 } label: {
-                    HeartRow(
-                        filled: rhythmProgress.currentWeekCount,
-                        phase: phase
-                    )
+                    Color.clear
+                        .frame(width: 124, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHidden(!exposesAccessibility)
-                .accessibilityHint("Opens your weekly rhythm")
+                .accessibilityLabel(
+                    "Weekly rhythm, \(min(rhythmProgress.currentWeekCount, RhythmProgress.weeklyGoal)) "
+                        + "of \(RhythmProgress.weeklyGoal) nights complete"
+                )
+                .accessibilityHint("Opens your sleep rhythm")
+                .accessibilityIdentifier("home.rhythm-details")
             }
 
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                streakButton(phase: phase)
-                xpButton(phase: phase)
+                transparentStreakButton
+                transparentXPButton
             }
             .padding(.top, 3)
             .fixedSize(horizontal: true, vertical: false)
             .layoutPriority(1)
-            .accessibilityHidden(!exposesAccessibility)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    private func streakButton(phase: HomeBackgroundPhase) -> some View {
+    private var transparentStreakButton: some View {
         Button {
             Haptics.impact(.light)
-            showingStreakDetail = true
+            presentedProgressionSheet = .streak
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 16, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.amber)
-                    .accessibilityHidden(true)
 
                 Text("\(rhythmProgress.weekStreak)")
-                    .font(.custom("AvenirNext-DemiBold", size: 18, relativeTo: .headline))
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-DemiBold",
+                        size: 18,
+                        relativeTo: .headline,
+                        weight: .semibold
+                    ))
                     .monospacedDigit()
-                    .foregroundStyle(phase.primaryText)
             }
+            .foregroundStyle(.clear)
             .padding(.horizontal, 11)
             .frame(minHeight: 44)
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .koalaGlass(
-            in: Capsule(style: .continuous),
-            tint: .white.opacity(0.18),
-            interactive: true
-        )
-        .overlay {
-            Capsule(style: .continuous)
-                .stroke(.white.opacity(0.34), lineWidth: 1)
-        }
-        .shadow(color: phase.bannerShadow.opacity(0.38), radius: 7, y: 3)
         .accessibilityLabel(
             "Rhythm streak, \(rhythmProgress.weekStreak) "
                 + "\(rhythmProgress.weekStreak == 1 ? "week" : "weeks")"
         )
-        .accessibilityHint("Opens your weekly rhythm")
+        .accessibilityHint("Opens your sleep rhythm")
+        .accessibilityIdentifier("home.streak-details")
     }
 
-    private func xpButton(phase: HomeBackgroundPhase) -> some View {
+    private var transparentXPButton: some View {
         Button {
             Haptics.impact(.light)
-            onXPSelected()
+            presentedProgressionSheet = .xp
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.iris)
-                    .accessibilityHidden(true)
 
                 Text("\(progression.levelProgress.totalXP) XP")
-                    .font(.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline))
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-DemiBold",
+                        size: 16,
+                        relativeTo: .headline,
+                        weight: .semibold
+                    ))
                     .monospacedDigit()
-                    .foregroundStyle(phase.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
+            .foregroundStyle(.clear)
             .padding(.horizontal, 11)
             .frame(minHeight: 44)
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(progression.levelProgress.totalXP) experience points")
+        .accessibilityHint("Opens your XP details")
+        .accessibilityIdentifier("home.xp-details")
+    }
+
+    private func heroHUD(
+        phase: HomeBackgroundPhase
+    ) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.alarmSettings.mascotName)
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-Heavy",
+                        size: 34,
+                        relativeTo: .largeTitle,
+                        weight: .heavy,
+                        role: .display
+                    ))
+                    .foregroundStyle(phase.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .shadow(color: phase.textShadow, radius: 8, y: 3)
+
+                HeartRow(
+                    filled: rhythmProgress.currentWeekCount,
+                    phase: phase
+                )
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 6) {
+                streakPill(phase: phase)
+                xpPill(phase: phase)
+            }
+            .padding(.top, 3)
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private func streakPill(phase: HomeBackgroundPhase) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(KoalaTheme.amber)
+
+                Text("\(rhythmProgress.weekStreak)")
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-DemiBold",
+                        size: 18,
+                        relativeTo: .headline,
+                        weight: .semibold
+                    ))
+                .monospacedDigit()
+                .foregroundStyle(phase.primaryText)
+        }
+        .padding(.horizontal, 11)
+        .frame(minHeight: 44)
         .koalaGlass(
             in: Capsule(style: .continuous),
             tint: .white.opacity(0.18),
-            interactive: true
+            interactive: false
         )
         .overlay {
             Capsule(style: .continuous)
                 .stroke(.white.opacity(0.34), lineWidth: 1)
         }
         .shadow(color: phase.bannerShadow.opacity(0.38), radius: 7, y: 3)
-        .accessibilityLabel("\(progression.levelProgress.totalXP) experience points")
-        .accessibilityHint("Opens the leaderboard")
-        .accessibilityIdentifier("home.xp-leaderboard")
+    }
+
+    private func xpPill(phase: HomeBackgroundPhase) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(KoalaTheme.iris)
+
+                Text("\(progression.levelProgress.totalXP) XP")
+                    .font(KoalaTypography.replacingCustom(
+                        "AvenirNext-DemiBold",
+                        size: 16,
+                        relativeTo: .headline,
+                        weight: .semibold
+                    ))
+                .monospacedDigit()
+                .foregroundStyle(phase.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 11)
+        .frame(minHeight: 44)
+        .koalaGlass(
+            in: Capsule(style: .continuous),
+            tint: .white.opacity(0.18),
+            interactive: false
+        )
+        .overlay {
+            Capsule(style: .continuous)
+                .stroke(.white.opacity(0.34), lineWidth: 1)
+        }
+        .shadow(color: phase.bannerShadow.opacity(0.38), radius: 7, y: 3)
     }
 
     // MARK: - Above-fold progression
 
-    private var foldingCardSections: some View {
+    private func foldingCardSections(clipTopY: CGFloat) -> some View {
         LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
             Section {
-                foldingSectionBody {
-                    progressionFoldBody
+                foldingSectionBody(clipTopY: clipTopY) {
+                    tonightFoldBody
                 }
                 .padding(.bottom, HomeFoldSection.interCardSpacing)
             } header: {
-                foldingSectionHeader(title: "Level \(progression.levelProgress.level)")
+                foldingSectionHeader(
+                    clipTopY: clipTopY,
+                    title: "Tonight",
+                    trailing: nextAlarm?.fireDate.formatted(
+                        date: .omitted,
+                        time: .shortened
+                    ) ?? "Set alarm"
+                )
             }
 
             Section {
-                foldingSectionBody {
-                    alarmFoldBody
-                }
-                .padding(.bottom, HomeFoldSection.interCardSpacing)
-            } header: {
-                foldingSectionHeader(title: "Wake-up alarm")
-            }
-
-            Section {
-                foldingSectionBody {
-                    trackingFoldBody
-                }
-                .padding(.bottom, HomeFoldSection.interCardSpacing)
-            } header: {
-                foldingSectionHeader(title: "Sleep tracking")
-            }
-
-            Section {
-                foldingSectionBody {
+                foldingSectionBody(clipTopY: clipTopY) {
                     sleepSummaryFoldBody
                 }
                 .padding(.bottom, HomeFoldSection.interCardSpacing)
             } header: {
                 foldingSectionHeader(
+                    clipTopY: clipTopY,
                     title: selectedNight == nil ? "Sleep summary" : "Last night",
                     trailing: selectedNight.map { KoalaSleepMood(score: $0.quality).label }
+                )
+            }
+
+            Section {
+                foldingSectionBody(clipTopY: clipTopY) {
+                    HomeConsistencyView(
+                        snapshot: consistencySnapshot,
+                        trackedNightCount: min(nights.count, 3)
+                    )
+                }
+                .padding(.bottom, HomeFoldSection.interCardSpacing)
+            } header: {
+                foldingSectionHeader(
+                    clipTopY: clipTopY,
+                    title: "Consistency",
+                    trailing: consistencySnapshot.map {
+                        "\($0.score) · \($0.status)"
+                    } ?? "Last 7 nights"
                 )
             }
         }
     }
 
     private func foldingSectionHeader(
+        clipTopY: CGFloat,
         title: String,
         trailing: String? = nil
     ) -> some View {
         HStack(spacing: 12) {
             Text(title)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(KoalaTypography.system(
+                    size: 16,
+                    weight: .bold,
+                    design: .rounded,
+                    role: .display
+                ))
                 .foregroundStyle(KoalaTheme.ink)
 
             Spacer(minLength: 8)
 
             if let trailing {
                 Text(trailing)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.iris)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -420,14 +550,54 @@ struct DashboardView: View {
         .padding(.horizontal, HomeFoldSection.horizontalScreenPadding)
         .frame(maxWidth: homeCardColumnMaxWidth)
         .frame(maxWidth: .infinity)
+        .compositingGroup()
+        // The outgoing pinned header is pushed above the viewport by the next
+        // section. Blur and fade the flattened header from the same eased,
+        // scroll-derived progress so its surface and labels leave together.
+        .visualEffect { content, proxy in
+            let exitProgress = min(
+                1,
+                max(
+                    0,
+                    (
+                        clipTopY
+                            - proxy.frame(in: .global).minY
+                            - HomeFoldSection.headerExitStartOffset
+                    )
+                        / (
+                            HomeFoldSection.headerExitDistance
+                                - HomeFoldSection.headerExitStartOffset
+                        )
+                )
+            )
+            let easedExitProgress = exitProgress
+                * exitProgress
+                * (3 - (2 * exitProgress))
+
+            return content
+                .blur(
+                    radius: HomeFoldSection.headerExitBlurRadius
+                        * easedExitProgress
+                )
+                .opacity(1 - easedExitProgress)
+        }
         .zIndex(2)
         .accessibilityAddTraits(.isHeader)
     }
 
     private func foldingSectionBody<Content: View>(
+        clipTopY: CGFloat,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(spacing: 0) {
+        let bodyShape = UnevenRoundedRectangle(
+            topLeadingRadius: 0,
+            bottomLeadingRadius: HomeFoldSection.cardCornerRadius,
+            bottomTrailingRadius: HomeFoldSection.cardCornerRadius,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+
+        return VStack(spacing: 0) {
             Rectangle()
                 .fill(KoalaTheme.cardTrack)
                 .frame(height: HomeFoldSection.dividerHeight)
@@ -440,147 +610,219 @@ struct DashboardView: View {
                 .padding(.bottom, HomeFoldSection.contentBottomSpacing)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-            .background(
-                KoalaTheme.cardSurface,
-                in: UnevenRoundedRectangle(
-                    topLeadingRadius: 0,
-                    bottomLeadingRadius: HomeFoldSection.cardCornerRadius,
-                    bottomTrailingRadius: HomeFoldSection.cardCornerRadius,
-                    topTrailingRadius: 0,
-                    style: .continuous
-                )
-            )
+            .background(KoalaTheme.cardSurface)
+            .clipShape(bodyShape)
             .padding(.horizontal, HomeFoldSection.horizontalScreenPadding)
             .frame(maxWidth: homeCardColumnMaxWidth)
             .frame(maxWidth: .infinity)
+            // BitePal's outgoing card folds behind the compact summary instead
+            // of continuing through the status area. Keep this driven by the
+            // body's real screen position so drag and deceleration stay in sync.
+            .mask {
+                GeometryReader { proxy in
+                    let foldedTop = max(
+                        0,
+                        clipTopY
+                            + HomeFoldSection.headerBodyOverlap
+                            - proxy.frame(in: .global).minY
+                    )
+
+                    HomeFoldBodyMask(
+                        foldedTop: foldedTop,
+                        cornerRadius: HomeFoldSection.cardCornerRadius
+                    )
+                }
+            }
             .padding(.top, -HomeFoldSection.headerBodyOverlap)
     }
 
-    private var progressionFoldBody: some View {
-        let progress = progression.levelProgress
-        let goal = max(1, progress.nextLevelXP - progress.levelStartXP)
+    private var tonightFoldBody: some View {
+        VStack(spacing: 18) {
+            alarmFoldBody
 
-        return VStack(spacing: 10) {
-            HomeProgressBar(
-                value: Double(progress.xpIntoLevel),
-                total: Double(goal),
-                tint: KoalaTheme.iris
-            )
+            Rectangle()
+                .fill(KoalaTheme.cardTrack)
+                .frame(height: 1)
 
-            HStack {
-                Text("\(progress.xpIntoLevel) / \(goal) XP")
-                Spacer()
-                Text("\(progress.xpNeededForNextLevel) XP to Level \(progress.level + 1)")
-            }
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(KoalaTheme.inkSub)
+            trackingFoldBody
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "Level \(progress.level), \(progress.xpIntoLevel) of \(goal) XP"
-        )
     }
 
     @ViewBuilder
     private var alarmFoldBody: some View {
-        if let nextAlarm = WakeAlarmPresentation.nextEnabledAlarm(
-            in: wakeAlarms.alarms,
-            after: .now
-        ) {
-            Button {
-                showingAlarmEditor = true
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "alarm.fill")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.amber)
-                        .frame(width: 42, height: 42)
-                        .background(KoalaTheme.amber.opacity(0.14), in: Circle())
+        if let nextAlarm {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("NEXT ALARM")
+                            .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(KoalaTheme.inkMuted)
 
-                    VStack(alignment: .leading, spacing: 3) {
                         Text(nextAlarm.fireDate.formatted(date: .omitted, time: .shortened))
-                            .font(.system(size: 28, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(
+                                size: 42,
+                                weight: .heavy,
+                                design: .rounded,
+                                role: .display
+                            ))
                             .foregroundStyle(KoalaTheme.ink)
-                        Text(WakeAlarmPresentation.scheduleSummary(for: nextAlarm.alarm))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(KoalaTheme.inkSub)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+
+                        Text(
+                            "\(WakeAlarmPresentation.scheduleSummary(for: nextAlarm.alarm))"
+                                + " · \(WakeAlarmPresentation.missionTitle(for: nextAlarm.alarm.wakeMission))"
+                        )
+                        .font(KoalaTypography.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                        .lineLimit(2)
                     }
 
                     Spacer(minLength: 8)
 
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.inkMuted)
+                    ZStack {
+                        Circle()
+                            .stroke(KoalaTheme.cardTrack, lineWidth: 7)
+                        Circle()
+                            .trim(from: 0, to: 0.86)
+                            .stroke(
+                                KoalaTheme.goodGreen,
+                                style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                        VStack(spacing: 1) {
+                            Image(systemName: "alarm.fill")
+                                .font(.system(size: 15, weight: .heavy))
+                            Text("READY")
+                                .font(KoalaTypography.system(size: 7, weight: .heavy, design: .rounded))
+                        }
+                        .foregroundStyle(KoalaTheme.goodGreen)
+                    }
+                    .frame(width: 72, height: 72)
+                    .accessibilityHidden(true)
                 }
+
+                Button {
+                    Haptics.impact(.light)
+                    showingAlarmEditor = true
+                } label: {
+                    Label("Change alarm", systemImage: "alarm.waves.left.and.right.fill")
+                        .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 50)
+                        .background(
+                            KoalaTheme.ink,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens alarm management.")
             }
-            .buttonStyle(.plain)
+            .accessibilityElement(children: .contain)
         } else {
-            Button {
-                showingAlarmEditor = true
-            } label: {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     Image(systemName: "alarm")
-                        .font(.system(size: 18, weight: .heavy))
+                        .font(.system(size: 20, weight: .heavy))
                         .foregroundStyle(KoalaTheme.iris)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 46, height: 46)
                         .background(KoalaTheme.iris.opacity(0.13), in: Circle())
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Set your wake-up")
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .font(KoalaTypography.system(
+                                size: 20,
+                                weight: .heavy,
+                                design: .rounded,
+                                role: .display
+                            ))
                             .foregroundStyle(KoalaTheme.ink)
-                        Text("Choose a sound and wake-up quest")
-                            .font(.system(size: 13, weight: .semibold))
+                        Text("Choose a sound and wake-up quest.")
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkSub)
-                            .lineLimit(2)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(KoalaTheme.iris, in: Circle())
                 }
+
+                Button {
+                    Haptics.impact(.light)
+                    showingAlarmEditor = true
+                } label: {
+                    Label("Set alarm", systemImage: "plus")
+                        .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 50)
+                        .background(
+                            KoalaTheme.iris,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens alarm setup.")
             }
-            .buttonStyle(.plain)
         }
     }
 
     private var trackingFoldBody: some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Bedtime")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .textCase(.uppercase)
-                    .tracking(0.6)
+        Button {
+            Haptics.impact(.light)
+            startOrOpenSleepFromToday()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: store.activeSession == nil ? "moon.zzz.fill" : "waveform.path.ecg")
+                    .font(.system(size: 16, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.iris)
+                    .frame(width: 38, height: 38)
+                    .background(KoalaTheme.iris.opacity(0.12), in: Circle())
+                    .accessibilityHidden(true)
 
-                Text(store.alarmSettings.formattedNextBedtime)
-                    .font(.system(size: 24, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.activeSession == nil ? "Track tonight’s sleep" : "Sleep tracking is active")
+                        .font(KoalaTypography.system(
+                            size: 15,
+                            weight: .bold,
+                            design: .rounded,
+                            role: .display
+                        ))
+                        .foregroundStyle(KoalaTheme.ink)
+
+                    Text(
+                        store.activeSession == nil
+                            ? "Bedtime \(store.alarmSettings.formattedNextBedtime)"
+                            : "Open your live sleep session"
+                    )
+                    .font(KoalaTypography.system(size: 12, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-            }
+                }
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
-            Button {
-                startOrOpenSleepFromToday()
-            } label: {
-                Text(store.activeSession == nil ? "Start sleep" : "Open sleep")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 46)
+                Text(store.activeSession == nil ? "Start" : "Open")
+                    .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.goodGreen)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
                     .background(
-                        KoalaTheme.iris,
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        KoalaTheme.goodGreen.opacity(0.12),
+                        in: Capsule(style: .continuous)
                     )
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("sleep-journey.start-open")
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            store.activeSession == nil ? "Track tonight’s sleep" : "Open sleep tracking"
+        )
+        .accessibilityValue(
+            store.activeSession == nil
+                ? "Bedtime \(store.alarmSettings.formattedNextBedtime)"
+                : "Tracking is active"
+        )
+        .accessibilityIdentifier("sleep-journey.start-open")
     }
 
     @ViewBuilder
@@ -592,14 +834,14 @@ struct DashboardView: View {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Time asleep")
-                            .font(.subheadline.weight(.bold))
+                            .font(KoalaTypography.style(.subheadline, weight: .bold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                         Text(night.duration.koalaDurationLabel)
-                            .font(.largeTitle.weight(.heavy))
+                            .font(KoalaTypography.style(.largeTitle, weight: .heavy, role: .display))
                             .fontDesign(.rounded)
                             .foregroundStyle(KoalaTheme.ink)
                         Text(goalDeltaText(night))
-                            .font(.subheadline.weight(.heavy))
+                            .font(KoalaTypography.style(.subheadline, weight: .heavy))
                             .foregroundStyle(goalDeltaColor(night))
                     }
 
@@ -629,8 +871,16 @@ struct DashboardView: View {
                     )
                     .padding(.leading, 20)
                 }
+
+                if !night.phaseSegments.isEmpty {
+                    Rectangle()
+                        .fill(KoalaTheme.cardTrack)
+                        .frame(height: 1)
+
+                    HomeSleepStageSummary(night: night)
+                }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(
                 "Last night. Sleep score \(night.quality), \(mood.label). "
                     + "Time asleep \(night.duration.koalaDurationLabel)."
@@ -641,7 +891,7 @@ struct DashboardView: View {
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                 Text("Start sleep tonight to see your summary here tomorrow.")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
             }
@@ -968,268 +1218,6 @@ struct DashboardView: View {
             return lastNight.quality
         }
         return Int(store.insights.averageQuality.rounded())
-    }
-}
-
-private struct HomeStreakDetailView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let progress: RhythmProgress
-
-    @State private var visibleMonth: Date
-
-    private let columns = Array(
-        repeating: GridItem(.flexible(), spacing: 4),
-        count: 7
-    )
-
-    init(progress: RhythmProgress) {
-        self.progress = progress
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.year, .month], from: .now)
-        _visibleMonth = State(initialValue: calendar.date(from: components) ?? .now)
-    }
-
-    var body: some View {
-        ZStack {
-            Color(hex: 0xf2f2f7)
-                .ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    streakHero
-                    calendarCard
-                    keepGoingCard
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 32)
-            }
-        }
-        .preferredColorScheme(.light)
-    }
-
-    private var streakHero: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(KoalaTheme.ink)
-                        .frame(width: 46, height: 46)
-                        .koalaGlass(in: Circle(), tint: .white.opacity(0.42), interactive: true)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close streak calendar")
-
-                Spacer()
-            }
-
-            HStack(alignment: .center, spacing: 18) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(progress.weekStreak)")
-                        .font(.custom("AvenirNext-Heavy", size: 68, relativeTo: .largeTitle))
-                        .foregroundStyle(KoalaTheme.ink)
-                        .monospacedDigit()
-
-                    Text("week streak!")
-                        .font(.custom("AvenirNext-Heavy", size: 30, relativeTo: .title))
-                        .foregroundStyle(KoalaTheme.ink)
-
-                    Text("Five rhythm nights complete each week.")
-                        .font(.custom("AvenirNext-Medium", size: 15, relativeTo: .body))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 92, weight: .black))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color(hex: 0xff9f24), Color(hex: 0xff5a3d)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .shadow(color: Color(hex: 0xff8b2c).opacity(0.22), radius: 14, y: 8)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 4)
-        }
-    }
-
-    private var calendarCard: some View {
-        VStack(spacing: 20) {
-            HStack {
-                Text(visibleMonth.formatted(.dateTime.month(.wide).year()))
-                    .font(.custom("AvenirNext-Heavy", size: 24, relativeTo: .title2))
-                    .foregroundStyle(KoalaTheme.ink)
-
-                Spacer()
-
-                monthButton(symbol: "chevron.left", delta: -1)
-                monthButton(symbol: "chevron.right", delta: 1)
-            }
-
-            LazyVGrid(columns: columns, spacing: 9) {
-                ForEach(weekdayHeaders, id: \.self) { symbol in
-                    Text(symbol)
-                        .font(.custom("AvenirNext-DemiBold", size: 12, relativeTo: .caption))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                        .frame(maxWidth: .infinity)
-                }
-
-                ForEach(Array(monthDays.enumerated()), id: \.offset) { _, day in
-                    if let day {
-                        dayCell(day)
-                    } else {
-                        Color.clear
-                            .frame(height: 38)
-                    }
-                }
-            }
-        }
-        .padding(22)
-        .background(.white, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .shadow(color: .black.opacity(0.07), radius: 18, y: 8)
-    }
-
-    private var keepGoingCard: some View {
-        HStack(spacing: 14) {
-            Image(
-                systemName: progress.isWeeklyGoalComplete
-                    ? "checkmark.seal.fill"
-                    : "heart.fill"
-            )
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(
-                    progress.isWeeklyGoalComplete
-                        ? KoalaTheme.goodGreen
-                        : KoalaTheme.heart
-                )
-                .frame(width: 48, height: 48)
-                .background(
-                    (
-                        progress.isWeeklyGoalComplete
-                            ? KoalaTheme.goodGreen
-                            : KoalaTheme.heart
-                    ).opacity(0.12),
-                    in: Circle()
-                )
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(
-                    progress.isWeeklyGoalComplete
-                        ? "Week complete"
-                        : "\(progress.currentWeekCount) of 5 this week"
-                )
-                    .font(.custom("AvenirNext-DemiBold", size: 18, relativeTo: .headline))
-                    .foregroundStyle(KoalaTheme.ink)
-                Text(
-                    progress.isWeeklyGoalComplete
-                        ? "Your rhythm streak is set. A fresh set of hearts starts next week."
-                        : "Track sleep close to your plan or complete your wake-up alarm."
-                )
-                    .font(.custom("AvenirNext-Medium", size: 14, relativeTo: .subheadline))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(18)
-        .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 14, y: 7)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func monthButton(symbol: String, delta: Int) -> some View {
-        Button {
-            guard let next = calendar.date(byAdding: .month, value: delta, to: visibleMonth) else {
-                return
-            }
-            Haptics.impact(.light)
-            withAnimation(.snappy(duration: 0.25)) {
-                visibleMonth = next
-            }
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(KoalaTheme.ink)
-                .frame(width: 42, height: 42)
-                .background(Color(hex: 0xf5f5f7), in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(delta < 0 ? "Previous month" : "Next month")
-    }
-
-    private func dayCell(_ day: Date) -> some View {
-        let isRhythmNight = rhythmDays.contains(calendar.startOfDay(for: day))
-        let isToday = calendar.isDateInToday(day)
-
-        return Text(day.formatted(.dateTime.day()))
-            .font(.custom("AvenirNext-DemiBold", size: 14, relativeTo: .body))
-            .foregroundStyle(isRhythmNight ? .white : KoalaTheme.inkSub)
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background {
-                if isRhythmNight {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: 0xffb13b), Color(hex: 0xff7a32)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                } else if isToday {
-                    Circle()
-                        .stroke(KoalaTheme.iris.opacity(0.55), lineWidth: 2)
-                }
-            }
-            .accessibilityLabel(
-                "\(day.formatted(date: .long, time: .omitted))"
-                    + "\(isRhythmNight ? ", rhythm night complete" : "")"
-            )
-    }
-
-    private var calendar: Calendar {
-        var value = Calendar.current
-        value.firstWeekday = 2
-        return value
-    }
-
-    private var rhythmDays: Set<Date> {
-        Set(progress.qualifyingDays.map { calendar.startOfDay(for: $0) })
-    }
-
-    private var weekdayHeaders: [String] {
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        return (0..<7).map { symbols[(calendar.firstWeekday - 1 + $0) % 7] }
-    }
-
-    private var monthDays: [Date?] {
-        let components = calendar.dateComponents([.year, .month], from: visibleMonth)
-        guard let first = calendar.date(from: components),
-              let range = calendar.range(of: .day, in: .month, for: first)
-        else {
-            return []
-        }
-
-        let weekday = calendar.component(.weekday, from: first)
-        let leading = (weekday - calendar.firstWeekday + 7) % 7
-        var days: [Date?] = Array(repeating: nil, count: leading)
-        days.append(
-            contentsOf: range.compactMap {
-                calendar.date(byAdding: .day, value: $0 - 1, to: first)
-            }
-        )
-        return days
     }
 }
 
@@ -1771,38 +1759,649 @@ private struct HomeMascotView: View {
 // MARK: - Reusable home subviews
 
 private enum HomeFoldSection {
-    static let cardCornerRadius: CGFloat = 24
+    static let cardCornerRadius: CGFloat = 28
     static let horizontalScreenPadding: CGFloat = 12
     static let horizontalContentPadding: CGFloat = 18
-    static let foldedHeaderHeight: CGFloat = 58
-    static let headerBodyOverlap: CGFloat = 24
+    static let foldedHeaderHeight: CGFloat = 60
+    // Cover the complete continuous corner arc so the header/body join cannot
+    // expose a tiny side notch at device scale.
+    static let headerBodyOverlap: CGFloat = cardCornerRadius
+    static let headerExitDistance: CGFloat = foldedHeaderHeight
+    // Keep the header opaque while the attached body clears its underlap;
+    // otherwise that opaque body edge reads as a second, slower fade.
+    static let headerExitStartOffset: CGFloat = cardCornerRadius - 4
+    static let headerExitBlurRadius: CGFloat = 10
     static let dividerHeight: CGFloat = 1
     static let contentTopSpacing: CGFloat = 12
     static let contentBottomSpacing: CGFloat = 18
-    static let interCardSpacing: CGFloat = 12
+    static let interCardSpacing: CGFloat = 8
 }
 
-private struct HomeProgressBar: View {
-    let value: Double
-    let total: Double
-    let tint: Color
+private struct HomeFoldBodyMask: Shape {
+    var foldedTop: CGFloat
+    let cornerRadius: CGFloat
 
-    private var fraction: CGFloat {
-        CGFloat(min(1, max(0, value / max(1, total))))
+    var animatableData: CGFloat {
+        get { foldedTop }
+        set { foldedTop = newValue }
     }
+
+    func path(in rect: CGRect) -> Path {
+        let visibleTop = min(max(rect.minY, foldedTop), rect.maxY)
+        let visibleRect = CGRect(
+            x: rect.minX,
+            y: visibleTop,
+            width: rect.width,
+            height: max(0, rect.maxY - visibleTop)
+        )
+        let foldProgress = min(1, max(0, foldedTop / cornerRadius))
+        let visibleCornerRadius = min(
+            cornerRadius * foldProgress,
+            visibleRect.height / 2
+        )
+
+        return UnevenRoundedRectangle(
+            topLeadingRadius: visibleCornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: visibleCornerRadius,
+            style: .continuous
+        )
+        .path(in: visibleRect)
+    }
+}
+
+private struct HomeConsistencySnapshot {
+    struct Metric {
+        let title: String
+        let score: Int
+        let averageTime: String
+        let driftMinutes: Int
+        let barValues: [Double]
+        let tint: Color
+    }
+
+    let score: Int
+    let status: String
+    let scoreDelta: Int?
+    let wake: Metric
+    let bedtime: Metric
+
+    static func make(
+        from nights: [SleepNight],
+        calendar: Calendar = .current
+    ) -> HomeConsistencySnapshot? {
+        let recent = Array(nights.prefix(7))
+            .sorted { $0.wakeTime < $1.wakeTime }
+        guard recent.count >= 3 else { return nil }
+
+        let wake = metric(
+            title: "Wake-up",
+            dates: recent.map(\.wakeTime),
+            treatsMorningAsNextDay: false,
+            tint: KoalaTheme.goodGreen,
+            calendar: calendar
+        )
+        let bedtime = metric(
+            title: "Bedtime",
+            dates: recent.map(\.bedtime),
+            treatsMorningAsNextDay: true,
+            tint: KoalaTheme.iris,
+            calendar: calendar
+        )
+        let score = Int(((Double(wake.score) + Double(bedtime.score)) / 2).rounded())
+
+        let previous = Array(nights.dropFirst(7).prefix(7))
+        let scoreDelta: Int?
+        if previous.count >= 3 {
+            let previousWake = metric(
+                title: "Wake-up",
+                dates: previous.map(\.wakeTime),
+                treatsMorningAsNextDay: false,
+                tint: KoalaTheme.goodGreen,
+                calendar: calendar
+            )
+            let previousBedtime = metric(
+                title: "Bedtime",
+                dates: previous.map(\.bedtime),
+                treatsMorningAsNextDay: true,
+                tint: KoalaTheme.iris,
+                calendar: calendar
+            )
+            let previousScore = Int(
+                ((Double(previousWake.score) + Double(previousBedtime.score)) / 2)
+                    .rounded()
+            )
+            scoreDelta = score - previousScore
+        } else {
+            scoreDelta = nil
+        }
+
+        return HomeConsistencySnapshot(
+            score: score,
+            status: status(for: score),
+            scoreDelta: scoreDelta,
+            wake: wake,
+            bedtime: bedtime
+        )
+    }
+
+    private static func metric(
+        title: String,
+        dates: [Date],
+        treatsMorningAsNextDay: Bool,
+        tint: Color,
+        calendar: Calendar
+    ) -> Metric {
+        let minuteValues = dates.map {
+            adjustedMinute(
+                for: $0,
+                treatsMorningAsNextDay: treatsMorningAsNextDay,
+                calendar: calendar
+            )
+        }
+        let average = minuteValues.reduce(0, +) / Double(max(1, minuteValues.count))
+        let drift = minuteValues
+            .map { abs($0 - average) }
+            .reduce(0, +) / Double(max(1, minuteValues.count))
+        let driftMinutes = Int(drift.rounded())
+        let score = Int(min(100, max(0, 100 - drift)).rounded())
+        let barValues = minuteValues.map { minute in
+            min(1, max(0.16, 1 - abs(minute - average) / 90))
+        }
+
+        return Metric(
+            title: title,
+            score: score,
+            averageTime: timeLabel(for: average, calendar: calendar),
+            driftMinutes: driftMinutes,
+            barValues: barValues,
+            tint: tint
+        )
+    }
+
+    private static func adjustedMinute(
+        for date: Date,
+        treatsMorningAsNextDay: Bool,
+        calendar: Calendar
+    ) -> Double {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        var minute = Double((components.hour ?? 0) * 60 + (components.minute ?? 0))
+        if treatsMorningAsNextDay, minute < 12 * 60 {
+            minute += 24 * 60
+        }
+        return minute
+    }
+
+    private static func timeLabel(for minuteValue: Double, calendar: Calendar) -> String {
+        let normalizedMinute = ((Int(minuteValue.rounded()) % (24 * 60)) + (24 * 60)) % (24 * 60)
+        let day = calendar.startOfDay(for: .now)
+        let date = calendar.date(
+            byAdding: .minute,
+            value: normalizedMinute,
+            to: day
+        ) ?? day
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    private static func status(for score: Int) -> String {
+        switch score {
+        case 70...: "Consistent"
+        case 50..<70: "Regular"
+        case 30..<50: "Improving"
+        default: "Variable"
+        }
+    }
+}
+
+private struct HomeConsistencyView: View {
+    let snapshot: HomeConsistencySnapshot?
+    let trackedNightCount: Int
+
+    var body: some View {
+        if let snapshot {
+            VStack(alignment: .leading, spacing: 14) {
+                scoreHeader(snapshot)
+                scoreBand(snapshot)
+
+                HStack(alignment: .top, spacing: 10) {
+                    metricCard(snapshot.wake)
+                    metricCard(snapshot.bedtime)
+                }
+            }
+            .accessibilityElement(children: .contain)
+        } else {
+            consistencyLockedState
+        }
+    }
+
+    private func scoreHeader(_ snapshot: HomeConsistencySnapshot) -> some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("CONSISTENCY SCORE")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(0.7)
+                    .foregroundStyle(KoalaTheme.inkMuted)
+
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(snapshot.score)")
+                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.ink)
+                        .contentTransition(.numericText())
+
+                    Text("/100")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+
+                    Text(snapshot.status)
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.goodGreen)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(
+                            KoalaTheme.goodGreen.opacity(0.12),
+                            in: Capsule(style: .continuous)
+                        )
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Text(scoreDeltaLabel(snapshot.scoreDelta))
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(scoreDeltaColor(snapshot.scoreDelta))
+                .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "Consistency score \(snapshot.score) out of 100, \(snapshot.status). "
+                + scoreDeltaAccessibilityLabel(snapshot.scoreDelta)
+        )
+    }
+
+    private func scoreBand(_ snapshot: HomeConsistencySnapshot) -> some View {
+        VStack(spacing: 6) {
+            GeometryReader { proxy in
+                let spacing: CGFloat = 2
+                let availableWidth = max(0, proxy.size.width - (spacing * 3))
+                let markerSize: CGFloat = 14
+
+                HStack(spacing: spacing) {
+                    KoalaTheme.coral
+                        .frame(width: availableWidth * 0.30)
+                    KoalaTheme.amber
+                        .frame(width: availableWidth * 0.20)
+                    KoalaTheme.iris.opacity(0.78)
+                        .frame(width: availableWidth * 0.20)
+                    KoalaTheme.goodGreen.opacity(0.82)
+                        .frame(width: availableWidth * 0.30)
+                }
+                .clipShape(Capsule(style: .continuous))
+                .overlay(alignment: .leading) {
+                    Circle()
+                        .fill(KoalaTheme.goodGreen)
+                        .frame(width: markerSize, height: markerSize)
+                        .overlay {
+                            Circle().stroke(.white, lineWidth: 3)
+                        }
+                        .shadow(color: KoalaTheme.goodGreen.opacity(0.28), radius: 4, y: 2)
+                        .offset(
+                            x: min(
+                                max(0, proxy.size.width * CGFloat(snapshot.score) / 100 - markerSize / 2),
+                                proxy.size.width - markerSize
+                            )
+                        )
+                }
+            }
+            .frame(height: 14)
+
+            HStack(spacing: 0) {
+                bandLabel("Variable", alignment: .leading)
+                bandLabel("Improving", alignment: .center)
+                bandLabel("Regular", alignment: .center)
+                bandLabel("Consistent", alignment: .trailing)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func bandLabel(_ text: String, alignment: Alignment) -> some View {
+        Text(text)
+            .font(.system(size: 8, weight: .bold, design: .rounded))
+            .foregroundStyle(KoalaTheme.inkMuted)
+            .frame(maxWidth: .infinity, alignment: alignment)
+            .lineLimit(1)
+            .minimumScaleFactor(0.72)
+    }
+
+    private func metricCard(_ metric: HomeConsistencySnapshot.Metric) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(metric.tint)
+                    .frame(width: 7, height: 7)
+
+                Text(metric.title)
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(KoalaTheme.inkSub)
+
+                Spacer(minLength: 4)
+
+                Text("\(metric.score)%")
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .monospacedDigit()
+            }
+
+            HomeConsistencyBars(values: metric.barValues, tint: metric.tint)
+                .frame(height: 31)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(metric.averageTime) avg")
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+
+                Spacer(minLength: 2)
+
+                Text("±\(metric.driftMinutes)m")
+                    .font(.system(size: 8, weight: .bold, design: .rounded))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .monospacedDigit()
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            KoalaTheme.cardTrack.opacity(0.56),
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(metric.title) consistency \(metric.score) percent. "
+                + "Average \(metric.averageTime), within \(metric.driftMinutes) minutes."
+        )
+    }
+
+    private var consistencyLockedState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "chart.line.uptrend.xyaxis")
+                .font(.system(size: 25, weight: .heavy))
+                .foregroundStyle(KoalaTheme.iris)
+
+            VStack(spacing: 4) {
+                Text("Building your baseline")
+                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text("Track 3 nights to compare your bedtime and wake-up consistency.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(index < trackedNightCount ? KoalaTheme.goodGreen : KoalaTheme.cardTrack)
+                        .frame(width: 10, height: 10)
+                }
+
+                Text("\(trackedNightCount) of 3 nights")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func scoreDeltaLabel(_ delta: Int?) -> String {
+        guard let delta else { return "Last 7 nights" }
+        if delta == 0 { return "Same as previous" }
+        return "\(delta > 0 ? "+" : "")\(delta) vs previous"
+    }
+
+    private func scoreDeltaAccessibilityLabel(_ delta: Int?) -> String {
+        guard let delta else { return "Based on the last 7 nights." }
+        if delta == 0 { return "Unchanged from the previous period." }
+        return "\(abs(delta)) points \(delta > 0 ? "higher" : "lower") than the previous period."
+    }
+
+    private func scoreDeltaColor(_ delta: Int?) -> Color {
+        guard let delta else { return KoalaTheme.inkMuted }
+        if delta > 0 { return KoalaTheme.goodGreen }
+        if delta < 0 { return KoalaTheme.coral }
+        return KoalaTheme.inkMuted
+    }
+}
+
+private struct HomeConsistencyBars: View {
+    let values: [Double]
+    let tint: Color
 
     var body: some View {
         GeometryReader { proxy in
-            Capsule(style: .continuous)
-                .fill(KoalaTheme.cardTrack)
-                .overlay(alignment: .leading) {
-                    Capsule(style: .continuous)
-                        .fill(tint)
-                        .frame(width: proxy.size.width * fraction)
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(tint.opacity(0.74))
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: 4,
+                            maxHeight: proxy.size.height * CGFloat(value)
+                        )
                 }
+            }
         }
-        .frame(height: 7)
         .accessibilityHidden(true)
+    }
+}
+
+private struct HomeSleepStageSummary: View {
+    let night: SleepNight
+
+    private let stageOrder: [SleepPhaseKind] = [.awake, .rem, .core, .deep]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Sleep stages")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+
+                Spacer(minLength: 8)
+
+                Text("Estimated")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+            }
+
+            HomeSleepStageTimeline(night: night, order: stageOrder)
+                .frame(height: 92)
+
+            HStack {
+                Text(night.bedtime.formatted(date: .omitted, time: .shortened))
+                Spacer()
+                Text(midpoint.formatted(date: .omitted, time: .shortened))
+                Spacer()
+                Text(night.wakeTime.formatted(date: .omitted, time: .shortened))
+            }
+            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .foregroundStyle(KoalaTheme.inkMuted)
+
+            Grid(horizontalSpacing: 14, verticalSpacing: 9) {
+                GridRow {
+                    legendItem(.awake)
+                    legendItem(.rem)
+                }
+                GridRow {
+                    legendItem(.core)
+                    legendItem(.deep)
+                }
+            }
+        }
+    }
+
+    private var midpoint: Date {
+        night.bedtime.addingTimeInterval(night.duration / 2)
+    }
+
+    private func legendItem(_ phase: SleepPhaseKind) -> some View {
+        HStack(spacing: 7) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(color(phase))
+                .frame(width: 10, height: 10)
+
+            Text(label(phase))
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(KoalaTheme.inkSub)
+
+            Spacer(minLength: 4)
+
+            Text(night.phaseSummary.duration(for: phase).koalaDurationLabel)
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .foregroundStyle(KoalaTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func label(_ phase: SleepPhaseKind) -> String {
+        switch phase {
+        case .awake: "Awake"
+        case .rem: "REM"
+        case .core: "Light"
+        case .deep: "Deep"
+        }
+    }
+
+    private func color(_ phase: SleepPhaseKind) -> Color {
+        switch phase {
+        case .awake: KoalaTheme.awakeBar
+        case .rem: KoalaTheme.remBar
+        case .core: KoalaTheme.lightBar
+        case .deep: KoalaTheme.deepBar
+        }
+    }
+}
+
+private struct HomeSleepStageTimeline: View {
+    let night: SleepNight
+    let order: [SleepPhaseKind]
+
+    private let laneSpacing: CGFloat = 23
+    private let segmentHeight: CGFloat = 13
+
+    var body: some View {
+        Canvas { context, size in
+            drawGrid(in: &context, size: size)
+            drawSegments(in: &context, size: size)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private func drawGrid(in context: inout GraphicsContext, size: CGSize) {
+        for index in order.indices {
+            let y = laneSpacing * (CGFloat(index) + 0.5)
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: y))
+            path.addLine(to: CGPoint(x: size.width, y: y))
+            context.stroke(
+                path,
+                with: .color(KoalaTheme.cardTrack.opacity(0.9)),
+                style: StrokeStyle(lineWidth: 1, dash: [3, 5])
+            )
+        }
+    }
+
+    private func drawSegments(in context: inout GraphicsContext, size: CGSize) {
+        let segments = visibleSegments
+        guard !segments.isEmpty else { return }
+
+        for (current, next) in zip(segments, segments.dropFirst()) {
+            let transitionDate = min(current.endDate, next.startDate)
+            let x = xPosition(for: transitionDate, width: size.width)
+            let startY = laneCenter(current.phase)
+            let endY = laneCenter(next.phase)
+            let bridge = CGRect(
+                x: x - 1.25,
+                y: min(startY, endY),
+                width: 2.5,
+                height: max(2.5, abs(endY - startY))
+            )
+            context.fill(
+                Path(roundedRect: bridge, cornerRadius: 1.25),
+                with: .color(KoalaTheme.inkMuted.opacity(0.28))
+            )
+        }
+
+        for segment in segments {
+            let startX = xPosition(
+                for: max(segment.startDate, night.bedtime),
+                width: size.width
+            )
+            let endX = xPosition(
+                for: min(segment.endDate, night.wakeTime),
+                width: size.width
+            )
+            let width = max(4, endX - startX)
+            let rect = CGRect(
+                x: min(startX, max(0, size.width - width)),
+                y: laneCenter(segment.phase) - segmentHeight / 2,
+                width: min(width, size.width),
+                height: segmentHeight
+            )
+            context.fill(
+                Path(roundedRect: rect, cornerRadius: segmentHeight / 2),
+                with: .color(color(segment.phase))
+            )
+        }
+    }
+
+    private var visibleSegments: [SleepPhaseSegment] {
+        night.phaseSegments
+            .filter { $0.endDate > night.bedtime && $0.startDate < night.wakeTime }
+            .sorted { $0.startDate < $1.startDate }
+    }
+
+    private func xPosition(for date: Date, width: CGFloat) -> CGFloat {
+        let progress = date.timeIntervalSince(night.bedtime) / max(night.duration, 1)
+        return width * CGFloat(min(1, max(0, progress)))
+    }
+
+    private func laneCenter(_ phase: SleepPhaseKind) -> CGFloat {
+        let index = order.firstIndex(of: phase) ?? 0
+        return laneSpacing * (CGFloat(index) + 0.5)
+    }
+
+    private func color(_ phase: SleepPhaseKind) -> Color {
+        switch phase {
+        case .awake: KoalaTheme.awakeBar
+        case .rem: KoalaTheme.remBar
+        case .core: KoalaTheme.lightBar
+        case .deep: KoalaTheme.deepBar
+        }
+    }
+
+    private func label(_ phase: SleepPhaseKind) -> String {
+        switch phase {
+        case .awake: "Awake"
+        case .rem: "REM"
+        case .core: "Light"
+        case .deep: "Deep"
+        }
+    }
+
+    private var accessibilitySummary: String {
+        let summary = night.phaseSummary
+        return order
+            .map { "\(label($0)) \(summary.duration(for: $0).koalaDurationLabel)" }
+            .joined(separator: ", ")
     }
 }
 
@@ -2066,7 +2665,12 @@ private struct ScoreDial: View {
                 .stroke(KoalaTheme.goodGreen, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(score)")
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(
+                    size: 30,
+                    weight: .heavy,
+                    design: .rounded,
+                    role: .display
+                ))
                 .foregroundStyle(KoalaTheme.ink)
         }
         .frame(width: 96, height: 96)
