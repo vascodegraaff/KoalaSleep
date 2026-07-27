@@ -138,6 +138,7 @@ final class LiveLeaderboardStore: ObservableObject {
     private weak var accountSession: AccountSessionController?
     private var webSocket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
+    private var heartbeatTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
     private var reconnectAttempt = 0
     private var connectionGeneration = UUID()
@@ -156,16 +157,17 @@ final class LiveLeaderboardStore: ObservableObject {
         self.defaults = defaults
     }
 
+    @discardableResult
     func connect(
         accountSession: AccountSessionController,
         tier: String,
         displayName: String,
         badgeIDs: [String],
         transactions: [XPTransaction]
-    ) async {
+    ) async -> Bool {
         guard let userID = accountSession.user?.id.uuidString.lowercased() else {
             stop(keepsSnapshot: false)
-            return
+            return false
         }
 
         let identity = "\(userID):\(tier)"
@@ -193,7 +195,7 @@ final class LiveLeaderboardStore: ObservableObject {
             connectionState = snapshot == nil ? .connecting : .offline
         } else if webSocket != nil, !publicProfileChanged {
             await sync(transactions: transactions)
-            return
+            return connectionState != .offline
         }
 
         connectionState = .connecting
@@ -215,11 +217,13 @@ final class LiveLeaderboardStore: ObservableObject {
                 accountSession: accountSession
             )
             try await openWebSocket(accountSession: accountSession)
+            return true
         } catch is CancellationError {
-            return
+            return false
         } catch {
             showOffline(error)
             scheduleReconnect()
+            return false
         }
     }
 
@@ -249,7 +253,7 @@ final class LiveLeaderboardStore: ObservableObject {
               let currentDisplayName else { return }
         Haptics.impact(.light)
         cancelSocket()
-        await connect(
+        _ = await connect(
             accountSession: accountSession,
             tier: currentTier,
             displayName: currentDisplayName,
@@ -306,7 +310,7 @@ final class LiveLeaderboardStore: ObservableObject {
         accountSession: AccountSessionController
     ) async throws {
         let events = transactions
-            .filter { isInWeek($0.dayID.rawValue, weekID: weekID) }
+            .filter { Self.isInWeek($0.dayID.rawValue, weekID: weekID) }
             .filter { !syncedEventIDs.contains($0.sourceEventID.rawValue) }
             .map {
                 EventBody.Event(
@@ -368,11 +372,14 @@ final class LiveLeaderboardStore: ObservableObject {
         let socket = session.webSocketTask(with: request)
         webSocket = socket
         socket.resume()
-        connectionState = .live
+        connectionState = .connecting
         reconnectAttempt = 0
 
         receiveTask = Task { [weak self] in
             await self?.receiveMessages(from: socket, generation: generation)
+        }
+        heartbeatTask = Task { [weak self] in
+            await self?.sendHeartbeats(to: socket, generation: generation)
         }
     }
 
@@ -393,11 +400,38 @@ final class LiveLeaderboardStore: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            guard generation == connectionGeneration, shouldStayConnected else { return }
-            webSocket = nil
-            showOffline(error)
-            scheduleReconnect()
+            connectionDidFail(error, generation: generation)
         }
+    }
+
+    private func sendHeartbeats(
+        to socket: URLSessionWebSocketTask,
+        generation: UUID
+    ) async {
+        do {
+            while !Task.isCancelled, generation == connectionGeneration {
+                try await Task.sleep(for: .seconds(25))
+                guard !Task.isCancelled, generation == connectionGeneration else { return }
+                try await socket.send(.string("ping"))
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            connectionDidFail(error, generation: generation)
+        }
+    }
+
+    private func connectionDidFail(_ error: Error, generation: UUID) {
+        guard generation == connectionGeneration, shouldStayConnected else { return }
+        connectionGeneration = UUID()
+        receiveTask?.cancel()
+        receiveTask = nil
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
+        webSocket?.cancel(with: .goingAway, reason: nil)
+        webSocket = nil
+        showOffline(error)
+        scheduleReconnect()
     }
 
     private func scheduleReconnect() {
@@ -411,7 +445,7 @@ final class LiveLeaderboardStore: ObservableObject {
             guard let accountSession = self.accountSession,
                   let tier = self.currentTier,
                   let displayName = self.currentDisplayName else { return }
-            await self.connect(
+            _ = await self.connect(
                 accountSession: accountSession,
                 tier: tier,
                 displayName: displayName,
@@ -425,6 +459,8 @@ final class LiveLeaderboardStore: ObservableObject {
         connectionGeneration = UUID()
         receiveTask?.cancel()
         receiveTask = nil
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
         webSocket?.cancel(with: .goingAway, reason: nil)
         webSocket = nil
     }
@@ -449,7 +485,7 @@ final class LiveLeaderboardStore: ObservableObject {
     }
 
     private func showOffline(_ error: Error) {
-        connectionState = snapshot == nil ? .preview : .offline
+        connectionState = .offline
         if let liveError = error as? LiveLeaderboardError {
             errorMessage = liveError.message
         } else {
@@ -457,7 +493,7 @@ final class LiveLeaderboardStore: ObservableObject {
         }
     }
 
-    private func isInWeek(_ dayID: String, weekID: String) -> Bool {
+    static func isInWeek(_ dayID: String, weekID: String) -> Bool {
         guard let day = Self.dayFormatter.date(from: dayID),
               let start = Self.dayFormatter.date(from: weekID),
               let end = Calendar(identifier: .iso8601).date(

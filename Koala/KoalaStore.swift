@@ -2,6 +2,8 @@ import Foundation
 
 @MainActor
 final class KoalaStore: ObservableObject {
+    static let maximumLives = 5
+
     @Published private(set) var nights: [SleepNight]
     @Published private(set) var habits: [RoutineHabit]
     @Published private(set) var activeSession: ActiveSleepSession?
@@ -10,6 +12,7 @@ final class KoalaStore: ObservableObject {
     @Published private(set) var microphonePermissionGranted: Bool
     @Published private(set) var notificationPermissionGranted: Bool
     @Published private(set) var sleepProfile: SleepProfile
+    @Published private(set) var lives: Int
     @Published var alarmSettings: AlarmSettings {
         didSet { save() }
     }
@@ -39,7 +42,10 @@ final class KoalaStore: ObservableObject {
             microphonePermissionGranted = state.microphonePermissionGranted
             notificationPermissionGranted = state.notificationPermissionGranted
             sleepProfile = state.sleepProfile
-            if realNights != state.nights || loadedHabits != state.habits {
+            lives = Self.normalizedLives(state.lives ?? Self.maximumLives)
+            if realNights != state.nights
+                || loadedHabits != state.habits
+                || state.lives != lives {
                 save()
             }
         } else {
@@ -54,6 +60,7 @@ final class KoalaStore: ObservableObject {
             microphonePermissionGranted = false
             notificationPermissionGranted = false
             sleepProfile = SleepProfile()
+            lives = Self.maximumLives
             save()
         }
 
@@ -77,6 +84,9 @@ final class KoalaStore: ObservableObject {
         let store = KoalaStore(defaults: suite)
         if AppConfiguration.seedDemo { store.seedDemoData() }
         if AppConfiguration.skipOnboarding { store.onboardingComplete = true }
+        if AppConfiguration.activeSleepSnapshot || AppConfiguration.morningSummarySnapshot {
+            store.startSleep()
+        }
         return store
     }
 
@@ -177,6 +187,9 @@ final class KoalaStore: ObservableObject {
     }
 
     func startSleep(at date: Date = Date()) {
+        // Every new night starts silently. Sleep sounds are opt-in for the current
+        // session so a previously saved selection never surprises the user at bedtime.
+        selectedSoundID = KoalaSeedData.noSoundscapeID
         activeSession = ActiveSleepSession(startDate: date)
         save()
     }
@@ -381,6 +394,14 @@ final class KoalaStore: ObservableObject {
         save()
     }
 
+    /// Returning accounts have already completed onboarding elsewhere. Preserve
+    /// every local alarm/profile value on this installation and only persist the
+    /// fact that onboarding no longer needs to gate the app.
+    func completeOnboardingForReturningAccount() {
+        onboardingComplete = true
+        save()
+    }
+
     private static func habitsPrioritizingRecommended(_ title: String?, in habits: [RoutineHabit]) -> [RoutineHabit] {
         guard let title, let index = habits.firstIndex(where: { $0.title == title }), index > 0 else {
             return habits
@@ -401,7 +422,8 @@ final class KoalaStore: ObservableObject {
             onboardingComplete: onboardingComplete,
             microphonePermissionGranted: microphonePermissionGranted,
             notificationPermissionGranted: notificationPermissionGranted,
-            sleepProfile: sleepProfile
+            sleepProfile: sleepProfile,
+            lives: lives
         )
         guard let data = try? JSONEncoder().encode(state) else { return }
         defaults.set(data, forKey: storageKey)
@@ -465,6 +487,10 @@ final class KoalaStore: ObservableObject {
     private static func normalizedKoalaName(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "Kobi" : String(trimmed.prefix(20))
+    }
+
+    private static func normalizedLives(_ lives: Int) -> Int {
+        min(max(lives, 0), maximumLives)
     }
 
     private static func sleepGoalMinutes(bedtime: Date, wakeTime: Date, calendar: Calendar = .current) -> Int {
@@ -696,6 +722,7 @@ private struct PersistedState: Codable {
     var microphonePermissionGranted: Bool
     var notificationPermissionGranted: Bool
     var sleepProfile: SleepProfile
+    var lives: Int?
 
     enum CodingKeys: String, CodingKey {
         case nights
@@ -707,6 +734,7 @@ private struct PersistedState: Codable {
         case microphonePermissionGranted
         case notificationPermissionGranted
         case sleepProfile
+        case lives
     }
 
     init(
@@ -718,7 +746,8 @@ private struct PersistedState: Codable {
         onboardingComplete: Bool,
         microphonePermissionGranted: Bool,
         notificationPermissionGranted: Bool,
-        sleepProfile: SleepProfile
+        sleepProfile: SleepProfile,
+        lives: Int
     ) {
         self.nights = nights
         self.habits = habits
@@ -729,6 +758,7 @@ private struct PersistedState: Codable {
         self.microphonePermissionGranted = microphonePermissionGranted
         self.notificationPermissionGranted = notificationPermissionGranted
         self.sleepProfile = sleepProfile
+        self.lives = lives
     }
 
     init(from decoder: Decoder) throws {
@@ -742,5 +772,6 @@ private struct PersistedState: Codable {
         microphonePermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .microphonePermissionGranted) ?? false
         notificationPermissionGranted = try container.decodeIfPresent(Bool.self, forKey: .notificationPermissionGranted) ?? false
         sleepProfile = try container.decodeIfPresent(SleepProfile.self, forKey: .sleepProfile) ?? SleepProfile()
+        lives = try container.decodeIfPresent(Int.self, forKey: .lives)
     }
 }

@@ -76,7 +76,7 @@ struct WakeAlarmManagementView: View {
                 if showsDismissButton {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
-                            .fontWeight(.semibold)
+                            .font(KoalaTypography.style(.body, weight: .semibold))
                     }
                 }
 
@@ -85,7 +85,7 @@ struct WakeAlarmManagementView: View {
                         editorSheet = WakeAlarmEditorSheet(alarm: nil)
                     } label: {
                         Image(systemName: "plus")
-                            .fontWeight(.bold)
+                            .font(KoalaTypography.symbol(size: 17, weight: .bold))
                     }
                     .accessibilityLabel("Add alarm")
                 }
@@ -148,17 +148,17 @@ struct WakeAlarmManagementView: View {
     private var introduction: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: "sunrise.fill")
-                .font(.system(size: 20, weight: .heavy))
+                .font(KoalaTypography.system(size: 20, weight: .heavy))
                 .foregroundStyle(KoalaTheme.amber)
                 .frame(width: 46, height: 46)
                 .background(KoalaTheme.amber.opacity(0.16), in: Circle())
 
             VStack(alignment: .leading, spacing: 5) {
                 Text("Wake up with a quest")
-                    .font(.system(size: 21, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 21, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Sound and quest are separate choices for every alarm.")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(KoalaTypography.system(size: 14, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -172,17 +172,17 @@ struct WakeAlarmManagementView: View {
         HomeCard(padding: 24) {
             VStack(spacing: 16) {
                 Image(systemName: "alarm.waves.left.and.right")
-                    .font(.system(size: 34, weight: .heavy))
+                    .font(KoalaTypography.system(size: 34, weight: .heavy))
                     .foregroundStyle(KoalaTheme.iris)
                     .frame(width: 70, height: 70)
                     .background(KoalaTheme.iris.opacity(0.12), in: Circle())
 
                 VStack(spacing: 5) {
                     Text("No alarms yet")
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 22, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Create one, choose its sound, then choose what you’ll hunt for.")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(KoalaTypography.system(size: 14, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -192,7 +192,7 @@ struct WakeAlarmManagementView: View {
                     editorSheet = WakeAlarmEditorSheet(alarm: nil)
                 } label: {
                     Label("Add alarm", systemImage: "plus")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -209,8 +209,11 @@ struct WakeAlarmManagementView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lock.fill")
                 .foregroundStyle(KoalaTheme.teal)
-            Text("There’s no snooze. Start and finish the selected quest to complete your wake-up alarm.")
-                .font(.system(size: 13, weight: .semibold))
+            Text(
+                "There’s no snooze. If you leave Koala before finishing the quest, "
+                    + "a system backup alarm rings again."
+            )
+                .font(KoalaTypography.system(size: 13, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -238,17 +241,17 @@ private struct WakeAlarmManagementRow: View {
                     Button(action: onEdit) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(WakeAlarmPresentation.timeText(for: alarm))
-                                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                                .font(KoalaTypography.system(size: 36, weight: .heavy, design: .rounded))
                                 .foregroundStyle(alarm.isEnabled ? KoalaTheme.ink : KoalaTheme.inkMuted)
                                 .lineLimit(1)
 
                             Text(alarm.label.isEmpty ? "Wake up" : alarm.label)
-                                .font(.system(size: 15, weight: .bold))
+                                .font(KoalaTypography.system(size: 15, weight: .bold))
                                 .foregroundStyle(KoalaTheme.inkSub)
                                 .lineLimit(1)
 
                             Text(WakeAlarmPresentation.scheduleSummary(for: alarm))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(KoalaTypography.system(size: 13, weight: .semibold))
                                 .foregroundStyle(KoalaTheme.inkMuted)
                                 .lineLimit(1)
                         }
@@ -277,7 +280,7 @@ private struct WakeAlarmManagementRow: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 17, weight: .heavy))
+                            .font(KoalaTypography.system(size: 17, weight: .heavy))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .frame(width: 36, height: 36)
                             .background(KoalaTheme.cardTrack, in: Circle())
@@ -318,7 +321,7 @@ private struct WakeAlarmManagementRow: View {
             Text(title)
                 .lineLimit(1)
         }
-        .font(.system(size: 11, weight: .bold))
+        .font(KoalaTypography.system(size: 11, weight: .bold))
         .foregroundStyle(tint)
         .padding(.horizontal, 9)
         .padding(.vertical, 7)

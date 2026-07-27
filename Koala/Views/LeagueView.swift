@@ -327,6 +327,15 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
         }
     }
 
+    var isLeagueCrest: Bool {
+        switch self {
+        case .moonbeamLeague, .stardustLeague, .dreamscapeLeague, .auroraLeague:
+            true
+        default:
+            false
+        }
+    }
+
     static func forRank(_ rank: Int) -> LeagueCollectibleBadge {
         let badges: [LeagueCollectibleBadge] = [
             .firstNight,
@@ -351,13 +360,13 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 }
 
 private enum LeagueSheetDestination: Identifiable {
-    case badge(LeagueCollectibleBadge)
+    case account
     case member(KoalaLeaderboardRow)
 
     var id: String {
         switch self {
-        case .badge(let badge):
-            "badge:\(badge.id)"
+        case .account:
+            "account"
         case .member(let member):
             "member:\(member.id)"
         }
@@ -389,18 +398,18 @@ struct LeaguePreviewCard: View {
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Weekly league")
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                                 .foregroundStyle(KoalaTheme.inkMuted)
                                 .textCase(.uppercase)
                             Text("\(tier.title) League")
-                                .font(.system(size: 21, weight: .heavy, design: .rounded))
+                                .font(KoalaTypography.system(size: 21, weight: .heavy, design: .rounded))
                                 .foregroundStyle(KoalaTheme.ink)
                         }
 
                         Spacer(minLength: 8)
 
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 15, weight: .heavy))
+                            .font(KoalaTypography.system(size: 15, weight: .heavy))
                             .foregroundStyle(KoalaTheme.inkMuted.opacity(0.75))
                     }
 
@@ -418,11 +427,11 @@ struct LeaguePreviewCard: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Text(remaining == 0 ? "Your league is ready" : "Earn \(remaining) more XP to unlock")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .font(KoalaTypography.system(size: 14, weight: .bold))
                                     .foregroundStyle(KoalaTheme.inkSub)
                                 Spacer()
                                 Text("\(min(weeklyXP, KoalaLeagueRules.unlockXP)) / \(KoalaLeagueRules.unlockXP)")
-                                    .font(.system(size: 13, weight: .heavy))
+                                    .font(KoalaTypography.system(size: 13, weight: .heavy))
                                     .foregroundStyle(KoalaTheme.goodGreen)
                             }
                             ProgressView(value: Double(min(weeklyXP, KoalaLeagueRules.unlockXP)), total: Double(KoalaLeagueRules.unlockXP))
@@ -432,7 +441,7 @@ struct LeaguePreviewCard: View {
                     }
 
                     Text("Friendly competition for the habits you control. Sleep scores and hours stay private.")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -445,10 +454,10 @@ struct LeaguePreviewCard: View {
     private func leagueStat(value: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(size: 19, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
             Text(label)
-                .font(.system(size: 11, weight: .bold))
+                .font(KoalaTypography.system(size: 11, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -465,11 +474,13 @@ struct KoalaLeagueView: View {
     @EnvironmentObject private var accountSession: AccountSessionController
     @EnvironmentObject private var liveLeaderboard: LiveLeaderboardStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(LeagueStorageKeys.optedIn) private var optedIn = false
     @AppStorage(LeagueStorageKeys.tierIndex) private var tierIndex = 0
     @AppStorage(LeagueStorageKeys.evaluatedWeekStart) private var evaluatedWeekStart = 0.0
     @AppStorage("koala.community.display-name.v1") private var communityDisplayName = ""
     @State private var selectedDestination: LeagueSheetDestination?
+    @State private var isJoining = false
 
     let showsBackButton: Bool
 
@@ -531,10 +542,22 @@ struct KoalaLeagueView: View {
         KoalaLeagueTier(rawValue: min(max(tierIndex, 0), KoalaLeagueTier.allCases.count - 1)) ?? .seedling
     }
     private var daysLeft: Int { KoalaLeagueRules.daysRemaining() }
+    private var isUITestPreview: Bool {
+        AppConfiguration.isUITest && !accountSession.isSignedIn
+    }
+    private var hasActiveLeague: Bool {
+        optedIn && (accountSession.isSignedIn || isUITestPreview)
+    }
+    private var hasLiveSnapshot: Bool {
+        accountSession.isSignedIn
+            && liveLeaderboard.snapshot?.tier == tier.apiValue
+            && liveLeaderboard.snapshot?.viewerMemberID != nil
+    }
     private var connectionTaskID: String {
         [
             accountSession.user?.id.uuidString ?? "signed-out",
             optedIn.description,
+            scenePhase == .active ? "active" : "inactive",
             tier.apiValue,
             displayName,
             unlockedBadgeIDs.joined(separator: ",")
@@ -548,7 +571,7 @@ struct KoalaLeagueView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
                     header
-                    if optedIn {
+                    if hasActiveLeague {
                         activeLeague
                     } else {
                         joinLeague
@@ -564,13 +587,24 @@ struct KoalaLeagueView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-        .onAppear(perform: synchronizeLeagueWeek)
+        .onAppear {
+            if AppConfiguration.leagueJoinSnapshot {
+                optedIn = false
+            } else if AppConfiguration.leagueActiveSnapshot {
+                optedIn = true
+            }
+            synchronizeLeagueWeek()
+        }
         .task(id: connectionTaskID) {
+            guard scenePhase == .active else {
+                liveLeaderboard.stop(keepsSnapshot: true)
+                return
+            }
             guard optedIn, accountSession.isSignedIn else {
                 liveLeaderboard.stop(keepsSnapshot: false)
                 return
             }
-            await liveLeaderboard.connect(
+            _ = await liveLeaderboard.connect(
                 accountSession: accountSession,
                 tier: tier.apiValue,
                 displayName: displayName,
@@ -589,8 +623,12 @@ struct KoalaLeagueView: View {
         .sheet(item: $selectedDestination) { destination in
             Group {
                 switch destination {
-                case .badge(let badge):
-                    LeagueBadgeDetailSheet(badge: badge)
+                case .account:
+                    AccountSignInSheet(authenticationMode: .createIfNeeded) {
+                        Task {
+                            await joinLiveLeague()
+                        }
+                    }
                 case .member(let member):
                     LeagueMemberDetailSheet(
                         member: member,
@@ -612,7 +650,7 @@ struct KoalaLeagueView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 19, weight: .heavy))
+                        .font(KoalaTypography.system(size: 19, weight: .heavy))
                         .foregroundStyle(Color(hex: 0x173e3b))
                         .frame(width: 44, height: 44)
                         .background(.white.opacity(0.65), in: Circle())
@@ -622,12 +660,12 @@ struct KoalaLeagueView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(optedIn ? "YOUR WEEKLY LEAGUE" : "WEEKLY LEAGUES")
-                    .font(.system(size: 10, weight: .black, design: .rounded))
+                Text(hasActiveLeague ? "YOUR WEEKLY LEAGUE" : "WEEKLY LEAGUES")
+                    .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
                     .tracking(1.2)
                     .foregroundStyle(Color(hex: 0x247e69))
-                Text(optedIn ? "\(tier.title) League" : "Climb with your rhythm")
-                    .font(.system(size: optedIn ? 30 : 25, weight: .heavy, design: .rounded))
+                Text(hasActiveLeague ? "\(tier.title) League" : "Climb with your rhythm")
+                    .font(KoalaTypography.system(size: hasActiveLeague ? 30 : 25, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(hex: 0x173e3b))
                     .lineLimit(2)
             }
@@ -635,7 +673,7 @@ struct KoalaLeagueView: View {
             Spacer(minLength: 4)
 
             Text(daysLeft == 0 ? "Ends today" : "\(daysLeft)d left")
-                .font(.system(size: 12, weight: .heavy))
+                .font(KoalaTypography.system(size: 12, weight: .heavy))
                 .foregroundStyle(Color(hex: 0x173e3b))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
@@ -646,22 +684,29 @@ struct KoalaLeagueView: View {
     private var joinLeague: some View {
         let remaining = max(0, KoalaLeagueRules.unlockXP - weeklyXP)
         let unlocked = remaining == 0
+        let requiresAccount = !accountSession.isSignedIn && !isUITestPreview
 
         return VStack(spacing: 18) {
             VStack(spacing: 22) {
-                LeagueBadgePair(current: tier, onSelect: selectBadge)
+                LeagueBadgePair(current: tier)
 
                 VStack(spacing: 8) {
                     Text("\(tier.title.uppercased()) LEAGUE")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
                         .tracking(1.3)
                         .foregroundStyle(Color(hex: 0x247e69))
-                    Text(unlocked ? "Your league is ready" : "Earn Rest XP to unlock")
-                        .font(.system(size: 28, weight: .heavy, design: .rounded))
+                    Text(
+                        unlocked && requiresAccount
+                            ? "Sign in to join live"
+                            : unlocked
+                                ? "Your league is ready"
+                                : "Earn Rest XP to unlock"
+                    )
+                        .font(KoalaTypography.system(size: 28, weight: .heavy, design: .rounded))
                         .foregroundStyle(Color(hex: 0x173e3b))
                         .multilineTextAlignment(.center)
                     Text("Friendly competition for the habits you control. Your sleep score and hours are always private.")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(KoalaTypography.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(hex: 0x5b7b77))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -669,12 +714,24 @@ struct KoalaLeagueView: View {
 
                 VStack(spacing: 9) {
                     HStack {
-                        Text(unlocked ? "Ready to join" : "\(weeklyXP) of \(KoalaLeagueRules.unlockXP) XP earned")
+                        Text(
+                            unlocked && requiresAccount
+                                ? "Koala account required"
+                                : unlocked
+                                    ? "Ready to join"
+                                    : "\(weeklyXP) of \(KoalaLeagueRules.unlockXP) XP earned"
+                        )
                         Spacer()
-                        Text(unlocked ? "✓" : "\(remaining) to go")
+                        Text(
+                            unlocked && requiresAccount
+                                ? "Private"
+                                : unlocked
+                                    ? "✓"
+                                    : "\(remaining) to go"
+                        )
                             .foregroundStyle(Color(hex: 0x247e69))
                     }
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy))
                     .foregroundStyle(Color(hex: 0x5b7b77))
 
                     ProgressView(value: Double(min(weeklyXP, KoalaLeagueRules.unlockXP)), total: Double(KoalaLeagueRules.unlockXP))
@@ -683,72 +740,69 @@ struct KoalaLeagueView: View {
                 }
 
                 Button {
-                    guard unlocked else { return }
-                    Haptics.impact(.medium)
-                    optedIn = true
-                    synchronizeLeagueWeek()
+                    requestLeagueJoin(unlocked: unlocked)
                 } label: {
-                    Text(unlocked ? "Join this week’s league" : "Earn \(remaining) XP tonight")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .foregroundStyle(.white)
-                        .background {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color(hex: 0x173e3b))
-                                .shadow(color: Color(hex: 0x0c2927), radius: 0, y: 5)
+                    HStack(spacing: 9) {
+                        if isJoining {
+                            ProgressView()
+                                .tint(.white)
                         }
+                        Text(
+                            isJoining
+                                ? "Joining live league…"
+                                : unlocked && requiresAccount
+                                    ? "Sign in to join live"
+                                    : unlocked
+                                        ? "Join this week’s league"
+                                        : "Earn \(remaining) XP tonight"
+                        )
+                    }
+                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .foregroundStyle(.white)
+                    .background {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color(hex: 0x173e3b))
+                            .shadow(color: Color(hex: 0x0c2927), radius: 0, y: 5)
+                    }
                 }
                 .buttonStyle(.plain)
-                .disabled(!unlocked)
-                .opacity(unlocked ? 1 : 0.5)
+                .disabled(!unlocked || isJoining)
+                .opacity(unlocked && !isJoining ? 1 : 0.5)
+                .accessibilityIdentifier("leaderboard.join-live")
+
+                if let errorMessage = liveLeaderboard.errorMessage,
+                   liveLeaderboard.connectionState == .offline {
+                    Label(errorMessage, systemImage: "wifi.exclamationmark")
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xa04f3e))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 Text("Optional, positive, and never based on sleep quality.")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(KoalaTypography.system(size: 11, weight: .bold))
                     .foregroundStyle(Color(hex: 0x5b7b77))
             }
             .padding(24)
             .leagueSurface(radius: 28)
 
-            LeagueProgressionTrail(current: tier, onSelect: selectBadge)
+            LeagueProgressionTrail(current: tier)
         }
     }
 
     private var activeLeague: some View {
         VStack(spacing: 18) {
-            VStack(spacing: 16) {
-                HStack(spacing: 14) {
-                    LeagueBadgePair(current: tier, compact: true, onSelect: selectBadge)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(tier.next.map { "Next: \($0.title)" } ?? "Top league")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color(hex: 0x5b7b77))
-                        Text(tier.next == nil ? "Keep your \(tier.title) place" : "Top \(KoalaLeagueRules.promotionRank) move up Sunday")
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Color(hex: 0x173e3b))
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                Label(
-                    userRow.rank <= KoalaLeagueRules.promotionRank ? "Promotion zone" : "Rank \(userRow.rank) of \(rows.count)",
-                    systemImage: "trophy.fill"
-                )
-                .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0x166542) : Color(hex: 0x5b7b77))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(
-                    userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0xc9f4d8) : Color(hex: 0xe6efed),
-                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                )
+            if hasLiveSnapshot || isUITestPreview {
+                leagueSummaryCard
+                LeagueProgressionTrail(current: tier)
+                standingsCard
+                kobiNote
+            } else {
+                liveConnectionCard
+                LeagueProgressionTrail(current: tier)
             }
-            .padding(20)
-            .leagueSurface(radius: 24)
-
-            LeagueProgressionTrail(current: tier, onSelect: selectBadge)
-            standingsCard
-            kobiNote
 
             Button("Leave weekly league") {
                 Haptics.impact(.light)
@@ -757,10 +811,102 @@ struct KoalaLeagueView: View {
                     await liveLeaderboard.leave(accountSession: accountSession)
                 }
             }
-            .font(.system(size: 14, weight: .bold))
+            .font(KoalaTypography.system(size: 14, weight: .bold))
             .foregroundStyle(Color(hex: 0x5b7b77))
             .padding(.vertical, 8)
         }
+    }
+
+    private var leagueSummaryCard: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 14) {
+                LeagueBadgePair(current: tier, compact: true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tier.next.map { "Next: \($0.title)" } ?? "Top league")
+                        .font(KoalaTypography.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x5b7b77))
+                    Text(tier.next == nil ? "Keep your \(tier.title) place" : "Top \(KoalaLeagueRules.promotionRank) move up Sunday")
+                        .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(hex: 0x173e3b))
+                }
+                Spacer(minLength: 0)
+            }
+
+            Label(
+                userRow.rank <= KoalaLeagueRules.promotionRank ? "Promotion zone" : "Rank \(userRow.rank) of \(rows.count)",
+                systemImage: "trophy.fill"
+            )
+            .font(KoalaTypography.system(size: 12, weight: .heavy))
+            .foregroundStyle(userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0x166542) : Color(hex: 0x5b7b77))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0xc9f4d8) : Color(hex: 0xe6efed),
+                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+            )
+        }
+        .padding(20)
+        .leagueSurface(radius: 24)
+    }
+
+    private var liveConnectionCard: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(liveStatusColor.opacity(0.16))
+                        .frame(width: 48, height: 48)
+                    Image(systemName: liveLeaderboard.connectionState == .connecting ? "arrow.triangle.2.circlepath" : "wifi.exclamationmark")
+                        .font(KoalaTypography.system(size: 19, weight: .heavy))
+                        .foregroundStyle(liveStatusColor)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(
+                        liveLeaderboard.connectionState == .connecting
+                            ? "Connecting to your league"
+                            : "Live standings are offline"
+                    )
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x173e3b))
+                    Text(
+                        liveLeaderboard.errorMessage
+                            ?? "Your weekly place will appear as soon as Koala connects."
+                    )
+                    .font(KoalaTypography.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0x5b7b77))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            if liveLeaderboard.connectionState == .connecting {
+                ProgressView()
+                    .tint(Color(hex: 0x247e69))
+            } else {
+                Button("Try live connection again") {
+                    Task {
+                        _ = await liveLeaderboard.connect(
+                            accountSession: accountSession,
+                            tier: tier.apiValue,
+                            displayName: displayName,
+                            badgeIDs: unlockedBadgeIDs,
+                            transactions: progression.transactions
+                        )
+                    }
+                }
+                .font(KoalaTypography.system(size: 14, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(Color(hex: 0x173e3b), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .leagueSurface(radius: 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Leaderboard status: \(liveStatusLabel)")
     }
 
     private var standingsCard: some View {
@@ -768,17 +914,17 @@ struct KoalaLeagueView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("THIS WEEK")
-                        .font(.system(size: 10, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
                         .tracking(1.2)
                         .foregroundStyle(Color(hex: 0x247e69))
                     Text("Sleep rhythm standings")
-                        .font(.system(size: 21, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 21, weight: .heavy, design: .rounded))
                         .foregroundStyle(Color(hex: 0x173e3b))
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 7) {
                     Text("\(userRow.xp) XP")
-                        .font(.system(size: 13, weight: .heavy))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy))
                         .foregroundStyle(Color(hex: 0x247e69))
                         .padding(.horizontal, 11)
                         .padding(.vertical, 8)
@@ -797,7 +943,7 @@ struct KoalaLeagueView: View {
                                 .fill(liveStatusColor)
                                 .frame(width: 7, height: 7)
                             Text(liveStatusLabel)
-                                .font(.system(size: 10, weight: .black, design: .rounded))
+                                .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
                         }
                         .foregroundStyle(Color(hex: 0x397265))
                         .padding(.horizontal, 9)
@@ -847,7 +993,7 @@ struct KoalaLeagueView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(promoting ? "You’re moving up!" : "One small habit at a time")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(hex: 0x173e3b))
                 Text(
                     promoting
@@ -855,7 +1001,7 @@ struct KoalaLeagueView: View {
                         : rival.map { "\(xpToPass) more XP passes \($0.name). A wind-down quest gets you closer." }
                             ?? "You’re leading the grove. Keep your rhythm gentle and steady."
                 )
-                .font(.system(size: 12, weight: .semibold))
+                .font(KoalaTypography.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color(hex: 0x5b7b77))
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -891,8 +1037,43 @@ struct KoalaLeagueView: View {
         evaluatedWeekStart = currentStart.timeIntervalSince1970
     }
 
-    private func selectBadge(_ badge: LeagueCollectibleBadge) {
-        selectedDestination = .badge(badge)
+    private func requestLeagueJoin(unlocked: Bool) {
+        guard unlocked, !isJoining else { return }
+        Haptics.impact(.medium)
+
+        if isUITestPreview {
+            optedIn = true
+            synchronizeLeagueWeek()
+            return
+        }
+
+        guard accountSession.isSignedIn else {
+            selectedDestination = .account
+            return
+        }
+
+        Task {
+            await joinLiveLeague()
+        }
+    }
+
+    @MainActor
+    private func joinLiveLeague() async {
+        guard accountSession.isSignedIn, !isJoining else { return }
+        isJoining = true
+        defer { isJoining = false }
+
+        let joined = await liveLeaderboard.connect(
+            accountSession: accountSession,
+            tier: tier.apiValue,
+            displayName: displayName,
+            badgeIDs: unlockedBadgeIDs,
+            transactions: progression.transactions
+        )
+        guard joined else { return }
+
+        optedIn = true
+        synchronizeLeagueWeek()
     }
 
     private func selectMember(_ member: KoalaLeaderboardRow) {
@@ -901,12 +1082,18 @@ struct KoalaLeagueView: View {
     }
 
     private var liveStatusLabel: String {
-        guard accountSession.isSignedIn else { return "Preview" }
+        guard accountSession.isSignedIn else {
+            return isUITestPreview ? "Preview" : "Sign in"
+        }
+        guard optedIn else { return "Preview" }
         return liveLeaderboard.connectionState.label
     }
 
     private var liveStatusColor: Color {
-        switch accountSession.isSignedIn ? liveLeaderboard.connectionState : .preview {
+        let state: LiveLeaderboardStore.ConnectionState = accountSession.isSignedIn && optedIn
+            ? liveLeaderboard.connectionState
+            : .preview
+        return switch state {
         case .preview:
             Color(hex: 0x9bb3ae)
         case .connecting:
@@ -1026,30 +1213,20 @@ private struct LeagueMiniBadge: View {
 private struct LeagueBadgePair: View {
     let current: KoalaLeagueTier
     var compact = false
-    var onSelect: (LeagueCollectibleBadge) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: -2) {
-            AnimatedBadgeButton {
-                onSelect(current.badge)
-            } label: {
-                LeagueBadgeArtwork(tier: current, size: compact ? 72 : 96)
-            }
-            .accessibilityLabel("View \(current.badge.title) badge")
+            LeagueBadgeArtwork(tier: current, size: compact ? 72 : 96)
 
             Rectangle()
                 .fill(Color(hex: 0xacd3cc))
                 .frame(width: compact ? 16 : 24, height: 3)
 
             if let next = current.next {
-                AnimatedBadgeButton {
-                    onSelect(next.badge)
-                } label: {
-                    LeagueBadgeArtwork(tier: next, size: compact ? 52 : 68, locked: true)
-                }
-                .accessibilityLabel("Preview locked \(next.badge.title) badge")
+                LeagueBadgeArtwork(tier: next, size: compact ? 52 : 68, locked: true)
             }
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -1068,7 +1245,7 @@ private struct LeagueBadgeArtwork: View {
             .overlay(alignment: .bottomTrailing) {
                 if locked {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: size * 0.17, weight: .black))
+                        .font(KoalaTypography.system(size: size * 0.17, weight: .black))
                         .foregroundStyle(Color(hex: 0x5d7671))
                         .frame(width: size * 0.34, height: size * 0.34)
                         .background(.white.opacity(0.94), in: Circle())
@@ -1082,59 +1259,45 @@ private struct LeagueBadgeArtwork: View {
 
 private struct LeagueProgressionTrail: View {
     let current: KoalaLeagueTier
-    var onSelect: (LeagueCollectibleBadge) -> Void = { _ in }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Rectangle()
-                .fill(Color(hex: 0xacd3cc))
-                .frame(height: 2)
-                .padding(.horizontal, 42)
-                .offset(y: 23)
-
-            HStack(spacing: 4) {
-                ForEach(KoalaLeagueTier.allCases) { tier in
-                    VStack(spacing: 6) {
-                        AnimatedBadgeButton {
-                            onSelect(tier.badge)
-                        } label: {
-                            Image(tier.badge.assetName)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 48, height: 48)
-                                .saturation(tier.rawValue <= current.rawValue ? 1 : 0.05)
-                                .opacity(tier.rawValue <= current.rawValue ? 1 : 0.42)
-                                .overlay(alignment: .bottomTrailing) {
-                                    if tier.rawValue > current.rawValue {
-                                        Image(systemName: "lock.fill")
-                                            .font(.system(size: 8, weight: .black))
-                                            .foregroundStyle(Color(hex: 0x5d7671))
-                                            .frame(width: 18, height: 18)
-                                            .background(.white.opacity(0.94), in: Circle())
-                                    } else if tier.rawValue < current.rawValue {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 8, weight: .black))
-                                            .foregroundStyle(.white)
-                                            .frame(width: 18, height: 18)
-                                            .background(Color(hex: 0x2bb673), in: Circle())
-                                    }
-                                }
-                                .shadow(
-                                    color: tier.rawValue == current.rawValue ? tier.tint.opacity(0.28) : .clear,
-                                    radius: 7,
-                                    y: 4
-                                )
+        HStack(spacing: 4) {
+            ForEach(KoalaLeagueTier.allCases) { tier in
+                VStack(spacing: 6) {
+                    Image(tier.badge.assetName)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 48, height: 48)
+                        .saturation(tier.rawValue <= current.rawValue ? 1 : 0.05)
+                        .opacity(tier.rawValue <= current.rawValue ? 1 : 0.42)
+                        .overlay(alignment: .bottomTrailing) {
+                            if tier.rawValue > current.rawValue {
+                                Image(systemName: "lock.fill")
+                                    .font(KoalaTypography.system(size: 8, weight: .black))
+                                    .foregroundStyle(Color(hex: 0x5d7671))
+                                    .frame(width: 18, height: 18)
+                                    .background(.white.opacity(0.94), in: Circle())
+                            } else if tier.rawValue < current.rawValue {
+                                Image(systemName: "checkmark")
+                                    .font(KoalaTypography.system(size: 8, weight: .black))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 18, height: 18)
+                                    .background(Color(hex: 0x2bb673), in: Circle())
+                            }
                         }
-                        .accessibilityLabel("View \(tier.title) league badge")
+                        .shadow(
+                            color: tier.rawValue == current.rawValue ? tier.tint.opacity(0.28) : .clear,
+                            radius: 7,
+                            y: 4
+                        )
 
-                        Text(tier.title)
-                            .font(.system(size: 9, weight: .heavy, design: .rounded))
-                            .foregroundStyle(tier.rawValue == current.rawValue ? Color(hex: 0x173e3b) : Color(hex: 0x5b7b77))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Text(tier.title)
+                        .font(KoalaTypography.system(size: 9, weight: .heavy, design: .rounded))
+                        .foregroundStyle(tier.rawValue == current.rawValue ? Color(hex: 0x173e3b) : Color(hex: 0x5b7b77))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -1150,7 +1313,7 @@ private struct LeagueStandingRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Text("\(row.rank)")
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy))
                     .foregroundStyle(Color(hex: 0x5b7b77))
                     .frame(width: 24)
 
@@ -1165,17 +1328,17 @@ private struct LeagueStandingRow: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.name)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(Color(hex: 0x173e3b))
                     Text(row.isUser ? "sleep rhythm keeper" : (row.isOnline ? "in the grove now" : "weekly league member"))
-                        .font(.system(size: 9, weight: .bold))
+                        .font(KoalaTypography.system(size: 9, weight: .bold))
                         .foregroundStyle(Color(hex: 0x397265))
                 }
 
                 Spacer(minLength: 4)
 
                 Text("\(row.xp) XP")
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy))
                     .foregroundStyle(row.isUser ? Color(hex: 0x145d40) : Color(hex: 0x5b7b77))
             }
             .padding(.horizontal, 14)
@@ -1262,7 +1425,7 @@ private struct LeagueInitialAvatar: View {
                 }
 
             Text(initial)
-                .font(.system(size: size * 0.38, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: size * 0.38, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
 
@@ -1293,7 +1456,9 @@ private struct LeagueMemberDetailSheet: View {
 
     private var showcaseBadges: [LeagueCollectibleBadge] {
         var seen = Set<String>()
-        return ([tier.badge] + member.badgeIDs.compactMap(LeagueCollectibleBadge.init(rawValue:)))
+        return member.badgeIDs
+            .compactMap(LeagueCollectibleBadge.init(rawValue:))
+            .filter { !$0.isLeagueCrest }
             .filter { seen.insert($0.id).inserted }
     }
 
@@ -1301,7 +1466,7 @@ private struct LeagueMemberDetailSheet: View {
         VStack(spacing: 0) {
             HStack {
                 Text("LEAGUE MEMBER")
-                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
                     .tracking(1.3)
                     .foregroundStyle(KoalaTheme.inkMuted)
 
@@ -1312,7 +1477,7 @@ private struct LeagueMemberDetailSheet: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .black))
+                        .font(KoalaTypography.system(size: 13, weight: .black))
                         .foregroundStyle(KoalaTheme.ink)
                         .frame(width: 38, height: 38)
                         .background(.white.opacity(0.82), in: Circle())
@@ -1342,12 +1507,12 @@ private struct LeagueMemberDetailSheet: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(member.isUser ? "YOU" : tier.title.uppercased())
-                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
                         .tracking(1.4)
                         .foregroundStyle(tier.tint)
 
                     Text(member.name)
-                        .font(.system(size: 28, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 28, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -1356,7 +1521,7 @@ private struct LeagueMemberDetailSheet: View {
                         member.isOnline ? "In the grove now" : "Weekly league member",
                         systemImage: member.isOnline ? "circle.fill" : "moon.stars.fill"
                     )
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
                     .foregroundStyle(member.isOnline ? Color(hex: 0x247e69) : KoalaTheme.inkMuted)
                 }
 
@@ -1379,8 +1544,10 @@ private struct LeagueMemberDetailSheet: View {
             }
             .padding(.top, 10)
 
-            badgeCase
-                .padding(.top, 10)
+            if !showcaseBadges.isEmpty {
+                badgeCase
+                    .padding(.top, 10)
+            }
         }
         .padding(.horizontal, 20)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -1424,14 +1591,14 @@ private struct LeagueMemberDetailSheet: View {
         VStack(spacing: 8) {
             HStack {
                 Text("BADGE CASE")
-                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
                     .tracking(1.15)
                     .foregroundStyle(KoalaTheme.inkMuted)
 
                 Spacer()
 
-                Text(member.badgeIDs.isEmpty ? "League crest" : "\(member.badgeIDs.count) earned")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                Text("\(showcaseBadges.count) earned")
+                    .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
                     .foregroundStyle(tier.tint)
             }
 
@@ -1477,13 +1644,13 @@ private struct LeagueMemberDetailSheet: View {
     ) -> some View {
         VStack(spacing: 3) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .black))
+                .font(KoalaTypography.system(size: 13, weight: .black))
                 .foregroundStyle(tier.tint)
             Text(value)
-                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
             Text(label)
-                .font(.system(size: 10, weight: .bold))
+                .font(KoalaTypography.system(size: 10, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkMuted)
         }
         .frame(maxWidth: .infinity)
@@ -1528,17 +1695,17 @@ private struct LeagueBadgeDetailSheet: View {
 
             VStack(spacing: 9) {
                 Text(badge.eyebrow.uppercased())
-                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
                     .tracking(1.4)
                     .foregroundStyle(badge.tint)
 
                 Text(badge.title)
-                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .multilineTextAlignment(.center)
 
                 Text(badge.detail)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1546,7 +1713,7 @@ private struct LeagueBadgeDetailSheet: View {
             }
 
             Label(badge.collectionLabel, systemImage: "sparkles")
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
                 .foregroundStyle(Color(hex: 0x397265))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
@@ -1581,7 +1748,7 @@ private struct LeagueBadgeDetailSheet: View {
     private var topBar: some View {
         HStack {
             Text("BADGE COLLECTION")
-                .font(.system(size: 11, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
                 .tracking(1.3)
                 .foregroundStyle(KoalaTheme.inkMuted)
 
@@ -1592,7 +1759,7 @@ private struct LeagueBadgeDetailSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .black))
+                    .font(KoalaTypography.system(size: 13, weight: .black))
                     .foregroundStyle(KoalaTheme.ink)
                     .frame(width: 38, height: 38)
                     .background(.white.opacity(0.82), in: Circle())
@@ -1666,7 +1833,7 @@ private struct LeagueBadgeDetailSheet: View {
 
     private func sparkle(size: CGFloat, x: CGFloat, y: CGFloat, delay: Double) -> some View {
         Image(systemName: "sparkle")
-            .font(.system(size: size, weight: .black))
+            .font(KoalaTypography.system(size: size, weight: .black))
             .foregroundStyle(badge.tint.opacity(0.72))
             .scaleEffect(
                 entered
@@ -1754,7 +1921,7 @@ private struct PromotionDivider: View {
         HStack(spacing: 8) {
             line
             Text("Promotion line")
-                .font(.system(size: 8, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 8, weight: .black, design: .rounded))
                 .tracking(0.7)
                 .foregroundStyle(Color(hex: 0x397862))
                 .textCase(.uppercase)

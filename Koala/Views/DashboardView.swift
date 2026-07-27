@@ -27,14 +27,18 @@ struct DashboardView: View {
     @EnvironmentObject private var wakeAlarms: WakeAlarmStore
     @EnvironmentObject private var wakeFlowRouter: WakeFlowRouter
     @EnvironmentObject private var wakeCompletions: WakeCompletionStore
-    @State private var showingSleepMode = false
-    @State private var showingMorningSummary = false
-    @State private var showingPlacementReminder = false
-    @State private var showingMicrophonePermissionHelp = false
+    @State private var showingSleepMode =
+        AppConfiguration.activeSleepSnapshot || AppConfiguration.morningSummarySnapshot
+    @State private var showingMorningSummary = AppConfiguration.morningSummarySnapshot
+    @State private var showingPlacementReminder = AppConfiguration.placementReminderSnapshot
+    @State private var showingMicrophonePermissionHelp =
+        AppConfiguration.microphonePermissionHelpSnapshot
     @State private var showingAlarmEditor = false
-    @State private var presentedProgressionSheet: HomeProgressionSheet?
+    @State private var presentedProgressionSheet: HomeProgressionSheet? =
+        AppConfiguration.typographyStudyScreen == .streaks ? .streak : nil
     @State private var mascotReaction: HomeMascotReaction?
     @State private var completedNightAchievementContext: CompletedNightAchievementContext?
+    @StateObject private var sleepingKoalaDriver = KoalaRiveDriver(mood: .sleeping)
     @AppStorage("koala.home-mascot.last-presented-night-id") private var lastPresentedMascotNightID = ""
 
     private let homeCardColumnMaxWidth: CGFloat = 408
@@ -141,7 +145,8 @@ struct DashboardView: View {
         }) {
             SleepModeView(
                 isPresented: $showingSleepMode,
-                startsInMorningSummary: showingMorningSummary
+                startsInMorningSummary: showingMorningSummary,
+                sleepingKoalaDriver: sleepingKoalaDriver
             ) { quality, endReason in
                 finishSleepFromToday(quality: quality, endReason: endReason)
             }
@@ -149,7 +154,17 @@ struct DashboardView: View {
             .environmentObject(audioRecorder)
             .environmentObject(sleepSoundPlayer)
         }
-        .onAppear(perform: presentMorningMascotReactionIfNeeded)
+        .onAppear {
+            presentMorningMascotReactionIfNeeded()
+            if (AppConfiguration.activeSleepSnapshot || AppConfiguration.morningSummarySnapshot),
+               store.activeSession != nil {
+                showingMorningSummary = AppConfiguration.morningSummarySnapshot
+                showingSleepMode = true
+                if !AppConfiguration.morningSummarySnapshot {
+                    resumeMicrophoneSamplingIfNeeded()
+                }
+            }
+        }
         .onChange(of: selectedNight?.id) { _, _ in
             presentMorningMascotReactionIfNeeded()
         }
@@ -257,7 +272,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.alarmSettings.mascotName)
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 34,
                         relativeTo: .largeTitle,
                         weight: .heavy,
@@ -278,11 +293,10 @@ struct DashboardView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
-                    "Weekly rhythm, \(min(rhythmProgress.currentWeekCount, RhythmProgress.weeklyGoal)) "
-                        + "of \(RhythmProgress.weeklyGoal) nights complete"
+                    "\(store.lives) of \(KoalaStore.maximumLives) lives remaining"
                 )
-                .accessibilityHint("Opens your sleep rhythm")
-                .accessibilityIdentifier("home.rhythm-details")
+                .accessibilityHint("Opens your weekly sleep rhythm")
+                .accessibilityIdentifier("home.lives")
             }
 
             Spacer(minLength: 8)
@@ -305,11 +319,11 @@ struct DashboardView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "flame.fill")
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy))
 
                 Text("\(rhythmProgress.weekStreak)")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-DemiBold",
+                        KoalaTypography.bodyFamilyName,
                         size: 18,
                         relativeTo: .headline,
                         weight: .semibold
@@ -337,11 +351,11 @@ struct DashboardView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 15, weight: .heavy))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy))
 
                 Text("\(progression.levelProgress.totalXP) XP")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-DemiBold",
+                        KoalaTypography.bodyFamilyName,
                         size: 16,
                         relativeTo: .headline,
                         weight: .semibold
@@ -368,7 +382,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.alarmSettings.mascotName)
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 34,
                         relativeTo: .largeTitle,
                         weight: .heavy,
@@ -379,8 +393,8 @@ struct DashboardView: View {
                     .minimumScaleFactor(0.72)
                     .shadow(color: phase.textShadow, radius: 8, y: 3)
 
-                HeartRow(
-                    filled: rhythmProgress.currentWeekCount,
+                LifeRow(
+                    remaining: store.lives,
                     phase: phase
                 )
             }
@@ -401,12 +415,12 @@ struct DashboardView: View {
     private func streakPill(phase: HomeBackgroundPhase) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "flame.fill")
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(KoalaTheme.amber)
 
                 Text("\(rhythmProgress.weekStreak)")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-DemiBold",
+                        KoalaTypography.bodyFamilyName,
                         size: 18,
                         relativeTo: .headline,
                         weight: .semibold
@@ -431,12 +445,12 @@ struct DashboardView: View {
     private func xpPill(phase: HomeBackgroundPhase) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "sparkles")
-                .font(.system(size: 15, weight: .heavy))
+                .font(KoalaTypography.system(size: 15, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
 
                 Text("\(progression.levelProgress.totalXP) XP")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-DemiBold",
+                        KoalaTypography.bodyFamilyName,
                         size: 16,
                         relativeTo: .headline,
                         weight: .semibold
@@ -693,7 +707,7 @@ struct DashboardView: View {
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 1) {
                             Image(systemName: "alarm.fill")
-                                .font(.system(size: 15, weight: .heavy))
+                                .font(KoalaTypography.system(size: 15, weight: .heavy))
                             Text("READY")
                                 .font(KoalaTypography.system(size: 7, weight: .heavy, design: .rounded))
                         }
@@ -725,7 +739,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     Image(systemName: "alarm")
-                        .font(.system(size: 20, weight: .heavy))
+                        .font(KoalaTypography.system(size: 20, weight: .heavy))
                         .foregroundStyle(KoalaTheme.iris)
                         .frame(width: 46, height: 46)
                         .background(KoalaTheme.iris.opacity(0.13), in: Circle())
@@ -772,7 +786,7 @@ struct DashboardView: View {
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: store.activeSession == nil ? "moon.zzz.fill" : "waveform.path.ecg")
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy))
                     .foregroundStyle(KoalaTheme.iris)
                     .frame(width: 38, height: 38)
                     .background(KoalaTheme.iris.opacity(0.12), in: Circle())
@@ -838,7 +852,6 @@ struct DashboardView: View {
                             .foregroundStyle(KoalaTheme.inkMuted)
                         Text(night.duration.koalaDurationLabel)
                             .font(KoalaTypography.style(.largeTitle, weight: .heavy, role: .display))
-                            .fontDesign(.rounded)
                             .foregroundStyle(KoalaTheme.ink)
                         Text(goalDeltaText(night))
                             .font(KoalaTypography.style(.subheadline, weight: .heavy))
@@ -888,7 +901,7 @@ struct DashboardView: View {
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "moon.zzz.fill")
-                    .font(.system(size: 32, weight: .bold))
+                    .font(KoalaTypography.system(size: 32, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                 Text("Start sleep tonight to see your summary here tomorrow.")
                     .font(KoalaTypography.style(.subheadline, weight: .semibold))
@@ -906,28 +919,26 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
                     Text("Last night")
-                        .font(.headline.weight(.heavy))
-                        .fontDesign(.rounded)
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Spacer()
                     Text(mood.label)
-                        .font(.subheadline.weight(.bold))
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
                         .foregroundStyle(KoalaTheme.goodGreen)
                 }
 
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Time asleep")
-                            .font(.subheadline.weight(.bold))
+                            .font(KoalaTypography.style(.subheadline, weight: .bold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                         Text(night.duration.koalaDurationLabel)
-                            .font(.largeTitle.weight(.heavy))
-                            .fontDesign(.rounded)
+                            .font(KoalaTypography.style(.largeTitle, weight: .heavy))
                             .foregroundStyle(KoalaTheme.ink)
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
                         Text(goalDeltaText(night))
-                            .font(.subheadline.weight(.heavy))
+                            .font(KoalaTypography.style(.subheadline, weight: .heavy))
                             .foregroundStyle(goalDeltaColor(night))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -973,8 +984,7 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 6) {
             cardLabel(title, symbol: symbol)
             Text(value)
-                .font(.title3.weight(.heavy))
-                .fontDesign(.rounded)
+                .font(KoalaTypography.style(.title3, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -986,13 +996,13 @@ struct DashboardView: View {
         HomeCard(cornerRadius: 28, showsShadow: false) {
             VStack(spacing: 14) {
                 Image(systemName: "moon.zzz.fill")
-                    .font(.system(size: 40, weight: .bold))
+                    .font(KoalaTypography.system(size: 40, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                 Text("Not enough sleep data")
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 22, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Tap Start sleep tonight and Koala will show your time asleep and score here in the morning.")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1010,7 +1020,7 @@ struct DashboardView: View {
             Text(text)
             Image(systemName: glyph)
         }
-        .font(.system(size: 17, weight: .bold))
+        .font(KoalaTypography.system(size: 17, weight: .bold))
         .foregroundStyle(KoalaTheme.inkMuted)
     }
 
@@ -1019,7 +1029,7 @@ struct DashboardView: View {
             Image(systemName: symbol)
             Text(text)
         }
-        .font(.system(size: 15, weight: .bold))
+        .font(KoalaTypography.system(size: 15, weight: .bold))
         .foregroundStyle(KoalaTheme.inkMuted)
     }
 
@@ -1093,6 +1103,7 @@ struct DashboardView: View {
     }
 
     private func beginSleepFromToday() {
+        sleepSoundPlayer.stop()
         store.startSleep(
             at: AppConfiguration.sleepJourneyTest
                 ? AppConfiguration.sleepJourneySessionStart
@@ -1979,22 +1990,22 @@ private struct HomeConsistencyView: View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("CONSISTENCY SCORE")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
                     .tracking(0.7)
                     .foregroundStyle(KoalaTheme.inkMuted)
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(snapshot.score)")
-                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 34, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .contentTransition(.numericText())
 
                     Text("/100")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(KoalaTheme.inkMuted)
 
                     Text(snapshot.status)
-                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.goodGreen)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -2008,7 +2019,7 @@ private struct HomeConsistencyView: View {
             Spacer(minLength: 8)
 
             Text(scoreDeltaLabel(snapshot.scoreDelta))
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundStyle(scoreDeltaColor(snapshot.scoreDelta))
                 .multilineTextAlignment(.trailing)
         }
@@ -2067,7 +2078,7 @@ private struct HomeConsistencyView: View {
 
     private func bandLabel(_ text: String, alignment: Alignment) -> some View {
         Text(text)
-            .font(.system(size: 8, weight: .bold, design: .rounded))
+            .font(KoalaTypography.system(size: 8, weight: .bold, design: .rounded))
             .foregroundStyle(KoalaTheme.inkMuted)
             .frame(maxWidth: .infinity, alignment: alignment)
             .lineLimit(1)
@@ -2082,13 +2093,13 @@ private struct HomeConsistencyView: View {
                     .frame(width: 7, height: 7)
 
                 Text(metric.title)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkSub)
 
                 Spacer(minLength: 4)
 
                 Text("\(metric.score)%")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .monospacedDigit()
             }
@@ -2098,7 +2109,7 @@ private struct HomeConsistencyView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("\(metric.averageTime) avg")
-                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 9, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
@@ -2106,7 +2117,7 @@ private struct HomeConsistencyView: View {
                 Spacer(minLength: 2)
 
                 Text("±\(metric.driftMinutes)m")
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 8, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .monospacedDigit()
             }
@@ -2127,15 +2138,15 @@ private struct HomeConsistencyView: View {
     private var consistencyLockedState: some View {
         VStack(spacing: 14) {
             Image(systemName: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 25, weight: .heavy))
+                .font(KoalaTypography.system(size: 25, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
 
             VStack(spacing: 4) {
                 Text("Building your baseline")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Track 3 nights to compare your bedtime and wake-up consistency.")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2149,7 +2160,7 @@ private struct HomeConsistencyView: View {
                 }
 
                 Text("\(trackedNightCount) of 3 nights")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkMuted)
             }
         }
@@ -2209,13 +2220,13 @@ private struct HomeSleepStageSummary: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Sleep stages")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Spacer(minLength: 8)
 
                 Text("Estimated")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkMuted)
             }
 
@@ -2229,7 +2240,7 @@ private struct HomeSleepStageSummary: View {
                 Spacer()
                 Text(night.wakeTime.formatted(date: .omitted, time: .shortened))
             }
-            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .font(KoalaTypography.system(size: 9, weight: .bold, design: .rounded))
             .foregroundStyle(KoalaTheme.inkMuted)
 
             Grid(horizontalSpacing: 14, verticalSpacing: 9) {
@@ -2256,13 +2267,13 @@ private struct HomeSleepStageSummary: View {
                 .frame(width: 10, height: 10)
 
             Text(label(phase))
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundStyle(KoalaTheme.inkSub)
 
             Spacer(minLength: 4)
 
             Text(night.phaseSummary.duration(for: phase).koalaDurationLabel)
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -2576,17 +2587,17 @@ private struct HomeSceneBackground: View {
     }
 }
 
-private struct HeartRow: View {
-    let filled: Int
+private struct LifeRow: View {
+    let remaining: Int
     let phase: HomeBackgroundPhase
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(0..<RhythmProgress.weeklyGoal, id: \.self) { index in
-                Image(systemName: index < filled ? "heart.fill" : "heart")
-                    .font(.system(size: 20, weight: .bold))
+            ForEach(0..<KoalaStore.maximumLives, id: \.self) { index in
+                Image(systemName: index < remaining ? "heart.fill" : "heart")
+                    .font(KoalaTypography.system(size: 20, weight: .bold))
                     .foregroundStyle(
-                        index < filled
+                        index < remaining
                             ? KoalaTheme.heart
                             : phase.primaryText.opacity(0.72)
                     )
@@ -2595,8 +2606,8 @@ private struct HeartRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "Weekly rhythm, \(min(filled, RhythmProgress.weeklyGoal)) of "
-                + "\(RhythmProgress.weeklyGoal) nights complete"
+            "\(min(remaining, KoalaStore.maximumLives)) of "
+                + "\(KoalaStore.maximumLives) lives remaining"
         )
     }
 }
@@ -2610,7 +2621,7 @@ private struct StageBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name)
-                .font(.system(size: 15, weight: .bold))
+                .font(KoalaTypography.system(size: 15, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -2622,7 +2633,7 @@ private struct StageBar: View {
             }
             .frame(height: 8)
             Text(value.koalaDurationLabel)
-                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2646,7 +2657,7 @@ private struct TimeAsleepRing: View {
                 .stroke(KoalaTheme.iris, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Image(systemName: "moon.fill")
-                .font(.system(size: 22, weight: .heavy))
+                .font(KoalaTypography.system(size: 22, weight: .heavy))
                 .foregroundStyle(KoalaTheme.starGlow)
         }
         .frame(width: 74, height: 74)
@@ -2697,12 +2708,12 @@ private struct MicrophonePermissionHelpView: View {
 
                 VStack(spacing: 10) {
                     Text("Microphone is off")
-                        .font(.system(size: 32, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 32, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
 
                     Text("Koala needs microphone access to start sleep tracking. Turn it on in Settings, then come back to start tonight's session.")
-                        .font(.body.weight(.semibold))
+                        .font(KoalaTypography.style(.body, weight: .semibold))
                         .foregroundStyle(KoalaTheme.secondaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2715,7 +2726,7 @@ private struct MicrophonePermissionHelpView: View {
                         }
                     } label: {
                         Label("Open Settings", systemImage: "gearshape.fill")
-                            .font(.headline.weight(.heavy))
+                            .font(KoalaTypography.style(.headline, weight: .heavy))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 17)
                             .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -2727,7 +2738,7 @@ private struct MicrophonePermissionHelpView: View {
                         dismiss()
                     } label: {
                         Text("Not now")
-                            .font(.headline.weight(.semibold))
+                            .font(KoalaTypography.style(.headline, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 15)
                             .foregroundStyle(KoalaTheme.secondaryText)
@@ -2794,13 +2805,13 @@ struct AlarmEditSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Button("Cancel") { dismiss() }
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(KoalaTypography.system(size: 16, weight: .semibold))
                     .foregroundStyle(KoalaTheme.secondaryText)
                 Spacer()
                 KoalaSheetDoneButton { commit(); dismiss() }
             }
             Text("Bedtime & alarm")
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
         }
         .padding(.top, 8)
@@ -2817,16 +2828,16 @@ struct AlarmEditSheet: View {
     private func summary(title: String, value: String, symbol: String, tint: Color) -> some View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 25, weight: .heavy))
+                .font(KoalaTypography.system(size: 25, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(height: 28)
             Text(value)
-                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(KoalaTypography.system(size: 15, weight: .semibold))
                 .foregroundStyle(KoalaTheme.secondaryText)
         }
         .frame(maxWidth: .infinity)
@@ -2953,7 +2964,7 @@ struct AlarmEditSheet: View {
     private var sensitivityPicker: some View {
         VStack(alignment: .leading, spacing: 9) {
             Text("Wake sensitivity")
-                .font(.system(size: 17, weight: .bold))
+                .font(KoalaTypography.system(size: 17, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
             Picker("Wake sensitivity", selection: $smartSensitivity) {
                 ForEach(SmartWakeSensitivity.allCases) { sensitivity in
@@ -2962,7 +2973,7 @@ struct AlarmEditSheet: View {
             }
             .pickerStyle(.segmented)
             Text(smartSensitivity.detail)
-                .font(.system(size: 13, weight: .semibold))
+                .font(KoalaTypography.system(size: 13, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -2973,10 +2984,10 @@ struct AlarmEditSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Alarm sound")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(KoalaTypography.system(size: 17, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Used by the wake screen and the firm wake notification. Tap to preview.")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -3000,17 +3011,17 @@ struct AlarmEditSheet: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: sound.symbol)
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy))
                     .foregroundStyle(sound.tint)
                     .frame(width: 34, height: 34)
                     .background(sound.tint.opacity(0.16), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(sound.title)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(sound.detail)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -3019,7 +3030,7 @@ struct AlarmEditSheet: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(KoalaTypography.system(size: 21, weight: .semibold))
                     .foregroundStyle(selected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.45))
             }
             .padding(12)
@@ -3051,17 +3062,17 @@ struct AlarmEditSheet: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(tint.opacity(0.18))
                     Image(systemName: symbol)
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy))
                         .foregroundStyle(tint)
                 }
                 .frame(width: 36, height: 36)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(KoalaTypography.system(size: 17, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(subtitle)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }

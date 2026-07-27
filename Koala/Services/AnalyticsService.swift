@@ -27,7 +27,8 @@ final class AnalyticsService {
     }
 
     var shouldRequestConsentPrompt: Bool {
-        consentStatus == .unknown && !AppConfiguration.isUITest
+        AppConfiguration.analyticsConsentSnapshot
+            || (consentStatus == .unknown && !AppConfiguration.isUITest)
     }
 
     var hasAnalyticsConsent: Bool {

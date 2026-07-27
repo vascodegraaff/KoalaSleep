@@ -7,7 +7,6 @@ final class WakeAlarmPresentationTests: XCTestCase {
 
         XCTAssertTrue(preview.isPreview)
         XCTAssertTrue(preview.allowsInteractiveDismiss)
-        XCTAssertFalse(preview.showsEmergencyExit)
         XCTAssertEqual(preview.completionDisposition, .dismissPreview)
         XCTAssertEqual(preview.eyebrowTitle, "KOALA SLEEP")
     }
@@ -17,7 +16,6 @@ final class WakeAlarmPresentationTests: XCTestCase {
 
         XCTAssertFalse(wakeRun.isPreview)
         XCTAssertFalse(wakeRun.allowsInteractiveDismiss)
-        XCTAssertTrue(wakeRun.showsEmergencyExit)
         XCTAssertEqual(wakeRun.completionDisposition, .finishWakeRun)
         XCTAssertEqual(wakeRun.eyebrowTitle, "WAKE-UP QUEST")
     }

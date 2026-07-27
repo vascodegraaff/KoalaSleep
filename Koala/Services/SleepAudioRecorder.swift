@@ -60,21 +60,70 @@ enum SleepAudioRecorderState: Equatable {
     }
 }
 
+struct SleepAudioMeterSample: Equatable {
+    var timestamp: Date
+    var level: Double
+    var decibels: Double
+}
+
+struct SleepAudioMeterSnapshot {
+    var level: Double
+    var decibels: Double?
+    var samples: [SleepAudioMeterSample]
+
+    static let idle = SleepAudioMeterSnapshot(
+        level: 0,
+        decibels: nil,
+        samples: []
+    )
+}
+
+/// A narrow observable surface for the high-frequency room-sound UI. Keeping it
+/// separate from `SleepAudioRecorder` prevents every meter tick from invalidating
+/// the full sleep screen.
+@MainActor
+final class SleepAudioLiveMeter: ObservableObject {
+    @Published private(set) var snapshot = SleepAudioMeterSnapshot.idle
+
+    func reset() {
+        snapshot = .idle
+    }
+
+    func append(level: Double, decibels: Double, at timestamp: Date, capacity: Int) {
+        var samples = snapshot.samples
+        samples.append(
+            SleepAudioMeterSample(
+                timestamp: timestamp,
+                level: level,
+                decibels: decibels
+            )
+        )
+        if samples.count > capacity {
+            samples.removeFirst(samples.count - capacity)
+        }
+        snapshot = SleepAudioMeterSnapshot(
+            level: level,
+            decibels: decibels,
+            samples: samples
+        )
+    }
+}
+
 @MainActor
 final class SleepAudioRecorder: ObservableObject {
+    nonisolated static let liveLevelUpdateInterval: TimeInterval = 0.05
+
     @Published private(set) var state: SleepAudioRecorderState = .idle
     @Published private(set) var samples: [SleepAudioSample] = []
     /// Live, throttled microphone level (0...1) so the session UI can confirm
     /// the mic is actually capturing sound in real time, well before the first 30s sample.
     /// Scaled relative to an adaptive noise floor so sound above the room's ambient
     /// level is clearly visible regardless of absolute input gain.
-    @Published private(set) var liveLevel: Double = 0
-    /// Rolling history of `liveLevel` for live audio charts (newest last).
-    @Published private(set) var levelHistory: [Double] = []
+    let liveMeter = SleepAudioLiveMeter()
 
     /// Adaptive ambient floor (dBFS) the live level is measured against.
     private var noiseFloorDb = -55.0
-    private let levelHistoryCapacity = 200
+    private let levelHistoryCapacity = 240
     /// Full-scale span above the noise floor (dB) that maps to a level of 1.0.
     private let levelDynamicRangeDb = 24.0
 
@@ -83,6 +132,8 @@ final class SleepAudioRecorder: ObservableObject {
     private var recordingURL: URL?
     private var recordingStartedAt: Date?
     private var latestRecording: SleepAudioRecording?
+    private var meteringTask: Task<Void, Never>?
+    private var lastFileMeterReadingAt: Date?
     private var isTapInstalled = false
     private let sampleInterval: TimeInterval = 30
 
@@ -99,9 +150,9 @@ final class SleepAudioRecorder: ObservableObject {
 
     func start() async {
         samples = []
-        liveLevel = 0
-        levelHistory = []
+        liveMeter.reset()
         noiseFloorDb = -55
+        lastFileMeterReadingAt = nil
         latestRecording = nil
         stopAudioFileRecording(deleteFile: true)
         stopEngine()
@@ -137,8 +188,7 @@ final class SleepAudioRecorder: ObservableObject {
         isInSession = false
         removeSessionObservers()
         stopEngine()
-        liveLevel = 0
-        levelHistory = []
+        liveMeter.reset()
         if state == .recording || state == .requestingPermission {
             state = .idle
         }
@@ -208,8 +258,18 @@ final class SleepAudioRecorder: ObservableObject {
     /// Converts a frame's average power (dBFS) into a 0...1 level relative to an adaptive
     /// ambient floor, so quiet rooms read low and any added sound (speech, movement) rises
     /// clearly — independent of the device's absolute input gain.
-    private func updateLevel(db: Double) {
+    private func updateLevel(db: Double, source: LiveMeterSource) {
         guard state == .recording, db.isFinite else { return }
+
+        let now = Date()
+        if source == .engineTap,
+           let lastFileMeterReadingAt,
+           now.timeIntervalSince(lastFileMeterReadingAt) < 0.25 {
+            return
+        }
+        if source == .audioRecorder {
+            lastFileMeterReadingAt = now
+        }
 
         // Track the floor toward quiet moments quickly, let it rise slowly while sound is
         // present, so it settles on the room's ambient level rather than on speech.
@@ -221,13 +281,26 @@ final class SleepAudioRecorder: ObservableObject {
 
         let aboveFloor = db - noiseFloorDb
         let rawLevel = min(max(aboveFloor / levelDynamicRangeDb, 0), 1)
-        let smoothing = rawLevel > liveLevel ? 0.28 : 0.12
-        let level = liveLevel + (rawLevel - liveLevel) * smoothing
-        liveLevel = level
-        levelHistory.append(level)
-        if levelHistory.count > levelHistoryCapacity {
-            levelHistory.removeFirst(levelHistory.count - levelHistoryCapacity)
+        let previousLevel = liveMeter.snapshot.level
+        let smoothing = rawLevel > previousLevel ? 0.34 : 0.14
+        let level = previousLevel + (rawLevel - previousLevel) * smoothing
+
+        let boundedDecibels = min(max(db, -80), 0)
+        let decibels: Double
+        if let previousDecibels = liveMeter.snapshot.decibels {
+            let decibelSmoothing = boundedDecibels > previousDecibels ? 0.38 : 0.20
+            decibels = previousDecibels
+                + (boundedDecibels - previousDecibels) * decibelSmoothing
+        } else {
+            decibels = boundedDecibels
         }
+
+        liveMeter.append(
+            level: level,
+            decibels: decibels,
+            at: now,
+            capacity: levelHistoryCapacity
+        )
     }
 
     private func stopEngine() {
@@ -256,6 +329,7 @@ final class SleepAudioRecorder: ObservableObject {
                 AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
             ]
             let recorder = try AVAudioRecorder(url: url, settings: settings)
+            recorder.isMeteringEnabled = true
             recorder.prepareToRecord()
             guard recorder.record() else {
                 try? FileManager.default.removeItem(at: url)
@@ -264,6 +338,7 @@ final class SleepAudioRecorder: ObservableObject {
             audioFileRecorder = recorder
             recordingURL = url
             recordingStartedAt = Date()
+            startLiveMetering()
         } catch {
             latestRecording = nil
         }
@@ -272,6 +347,7 @@ final class SleepAudioRecorder: ObservableObject {
 
     @discardableResult
     private func stopAudioFileRecording(deleteFile: Bool = false) -> SleepAudioRecording? {
+        stopLiveMetering()
         guard let recorder = audioFileRecorder else {
             if deleteFile, let recordingURL {
                 try? FileManager.default.removeItem(at: recordingURL)
@@ -321,8 +397,46 @@ final class SleepAudioRecorder: ObservableObject {
 
     private func deactivateAudioSession() {
         #if !targetEnvironment(simulator)
+        guard audioFileRecorder?.isRecording != true else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         #endif
+    }
+
+    private func startLiveMetering() {
+        stopLiveMetering()
+        meteringTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(
+                    nanoseconds: UInt64(Self.liveLevelUpdateInterval * 1_000_000_000)
+                )
+                guard !Task.isCancelled else { return }
+                self?.sampleAudioRecorderMeter()
+            }
+        }
+    }
+
+    private func stopLiveMetering() {
+        meteringTask?.cancel()
+        meteringTask = nil
+        lastFileMeterReadingAt = nil
+    }
+
+    private func sampleAudioRecorderMeter() {
+        guard
+            state == .recording,
+            isInSession,
+            let audioFileRecorder,
+            audioFileRecorder.isRecording
+        else {
+            return
+        }
+
+        audioFileRecorder.updateMeters()
+        let decibels = Double(audioFileRecorder.averagePower(forChannel: 0))
+        // AVAudioRecorder uses -160 as its sentinel until the first real meter
+        // window is available. Let the engine-tap fallback drive the UI meanwhile.
+        guard decibels.isFinite, decibels > -159 else { return }
+        updateLevel(db: decibels, source: .audioRecorder)
     }
 
     // MARK: - Overnight survival: audio-session observers
@@ -445,7 +559,7 @@ final class SleepAudioRecorder: ObservableObject {
     private nonisolated static func makeLevelReporter(for recorder: SleepAudioRecorder) -> (Double) -> Void {
         { [weak recorder] db in
             Task { @MainActor [weak recorder] in
-                recorder?.updateLevel(db: db)
+                recorder?.updateLevel(db: db, source: .engineTap)
             }
         }
     }
@@ -457,7 +571,7 @@ final class SleepAudioRecorder: ObservableObject {
     ) -> AVAudioNodeTapBlock {
         // Throttle live-level reporting so we don't flood the main actor; the
         // 30s feature samples still come from the aggregator.
-        let throttle = LevelReportThrottle(minimumInterval: 0.18)
+        let throttle = LevelReportThrottle(minimumInterval: liveLevelUpdateInterval)
         return { buffer, _ in
             guard let frameMetrics = frameMetrics(from: buffer) else { return }
             let now = Date()
@@ -513,6 +627,11 @@ final class SleepAudioRecorder: ObservableObject {
             }
         }
     }
+}
+
+private enum LiveMeterSource {
+    case audioRecorder
+    case engineTap
 }
 
 private struct AudioFrameMetrics {

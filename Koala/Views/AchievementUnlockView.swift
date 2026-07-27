@@ -24,26 +24,26 @@ struct AchievementUnlockView: View {
 
                     VStack(spacing: usesLightBackground ? 2 : 6) {
                         Text(eyebrowText)
-                            .font(.system(size: 15, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                             .foregroundStyle(secondaryText)
                             .textCase(.uppercase)
 
                         Text(metricText)
-                            .font(.system(size: usesLightBackground ? 112 : 74, weight: .black, design: .rounded))
+                            .font(KoalaTypography.system(size: usesLightBackground ? 112 : 74, weight: .black, design: .rounded))
                             .foregroundStyle(primaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.55)
                             .contentTransition(.numericText())
 
                         Text(metricSuffix)
-                            .font(.system(size: usesLightBackground ? 34 : 30, weight: .black, design: .rounded))
+                            .font(KoalaTypography.system(size: usesLightBackground ? 34 : 30, weight: .black, design: .rounded))
                             .foregroundStyle(primaryText)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                             .minimumScaleFactor(0.62)
 
                         Text(supportingText)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(KoalaTypography.system(size: 17, weight: .semibold))
                             .foregroundStyle(secondaryText)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct AchievementUnlockView: View {
             Spacer()
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .heavy))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy))
                     .foregroundStyle(usesLightBackground ? KoalaTheme.ink : .white)
                     .frame(width: 42, height: 42)
                     .background(closeButtonBackground, in: Circle())
@@ -227,7 +227,7 @@ struct AchievementUnlockView: View {
             HStack(spacing: 12) {
                 ShareLink(item: shareText) {
                     Label("Share", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -236,7 +236,7 @@ struct AchievementUnlockView: View {
 
                 Button(action: onOpenChallenges) {
                     Label("Challenges", systemImage: "rosette")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                         .foregroundStyle(usesLightBackground ? KoalaTheme.ink : .white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -248,7 +248,7 @@ struct AchievementUnlockView: View {
 
             Button(action: onClose) {
                 Text("Continue")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -286,7 +286,7 @@ private struct UnlockAchievementMedallion: View {
                 .shadow(color: achievement.tint.opacity(0.28), radius: 14, y: 9)
 
             Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: size * 0.20, weight: .heavy))
+                .font(KoalaTypography.system(size: size * 0.20, weight: .heavy))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .background(Circle().fill(.white).padding(4))
                 .offset(x: size * 0.31, y: size * 0.29)
@@ -327,10 +327,10 @@ private struct InteractiveStreakTrail: View {
 
             HStack(spacing: 10) {
                 Image(systemName: achievement.kind == .habitStreak ? "checklist" : "moon.fill")
-                    .font(.system(size: 17, weight: .heavy))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy))
                     .foregroundStyle(achievement.tint)
                 Text("\(activeStep) / \(achievement.targetValue)")
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundStyle(lightBackground ? KoalaTheme.ink : .white)
             }
             .padding(.horizontal, 18)
@@ -355,7 +355,7 @@ private struct InteractiveStreakTrail: View {
 
         return VStack(spacing: 7) {
             Text(dayLabel(for: step))
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
                 .foregroundStyle(lightBackground ? KoalaTheme.inkSub : .white.opacity(0.72))
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
@@ -370,7 +370,7 @@ private struct InteractiveStreakTrail: View {
                     .shadow(color: lit ? achievement.tint.opacity(lightBackground ? 0.30 : 0.42) : .clear, radius: 10, y: 6)
 
                 Image(systemName: lit ? "checkmark" : "circle.fill")
-                    .font(.system(size: lit ? 15 : 8, weight: .heavy))
+                    .font(KoalaTypography.system(size: lit ? 15 : 8, weight: .heavy))
                     .foregroundStyle(lit ? .white : emptyNodeIcon)
             }
             .frame(width: width, height: isCurrent ? 48 : 44)
@@ -428,18 +428,18 @@ private struct InteractiveChallengeBadge: View {
                             .frame(width: 54, height: 54)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Completed")
-                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                                .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.60))
                                 .textCase(.uppercase)
                             Text(achievement.detail)
-                                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                                .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.72))
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.78)
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "sparkles")
-                            .font(.system(size: 19, weight: .heavy))
+                            .font(KoalaTypography.system(size: 19, weight: .heavy))
                             .foregroundStyle(.white.opacity(0.84))
                     }
                     .padding(18)
@@ -479,7 +479,7 @@ private struct UnlockSparkField: View {
             ZStack {
                 ForEach(Self.sparks) { spark in
                     Image(systemName: spark.symbol)
-                        .font(.system(size: spark.size, weight: .heavy))
+                        .font(KoalaTypography.system(size: spark.size, weight: .heavy))
                         .foregroundStyle(sparkColor(for: spark))
                         .position(x: geo.size.width * spark.x, y: geo.size.height * spark.y)
                         .offset(y: active ? spark.rise : 20)

@@ -105,10 +105,12 @@ final class HandstandMissionSession {
             let rejection = HandstandMissionVerificationRejection.videoNotMatched(reason)
             decision = .rejected(rejection)
             lastVerificationRejection = rejection
-        case .unavailable(let reason):
-            let rejection = HandstandMissionVerificationRejection.verificationUnavailable(reason)
-            decision = .rejected(rejection)
-            lastVerificationRejection = rejection
+        case .unavailable:
+            // The full local timer and recording already completed. If the cloud is
+            // unreachable, finish silently as manual attestation rather than trapping
+            // the user in a ringing quest that cannot be verified.
+            decision = .accepted(.manualAttestation)
+            lastVerificationRejection = nil
         }
 
         progress.applyVerification(decision, at: now())

@@ -80,7 +80,7 @@ struct OnboardingBadgesChallengesExplainer: View {
     private var header: some View {
         VStack(spacing: 10) {
             Text("Your first badge")
-                .font(.system(size: 37, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.76)
@@ -116,7 +116,7 @@ struct OnboardingBadgesChallengesExplainer: View {
             .accessibilityLabel(achievementAccessibilityLabel(achievement, prefix: "Suggested first challenge. "))
         } else {
             Text("Challenge details will appear after your setup choices are available.")
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .padding(20)
                 .frame(maxWidth: .infinity)
@@ -128,8 +128,7 @@ struct OnboardingBadgesChallengesExplainer: View {
     private func suggestedText(_ achievement: Achievement) -> some View {
         VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .center : .leading, spacing: 7) {
             Text(achievement.title)
-                .font(.title2.weight(.black))
-                .fontDesign(.rounded)
+                .font(KoalaTypography.style(.title2, weight: .black))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .center : .leading)
 
@@ -137,7 +136,7 @@ struct OnboardingBadgesChallengesExplainer: View {
                 achievement.isUnlocked ? "Unlocked" : achievement.valueLabel,
                 systemImage: achievement.isUnlocked ? "checkmark.circle.fill" : "chart.bar.fill"
             )
-            .font(.subheadline.weight(.black))
+            .font(KoalaTypography.style(.subheadline, weight: .black))
             .foregroundStyle(achievement.isUnlocked ? KoalaTheme.goodGreen : achievement.tint)
         }
         .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .center : .leading)
@@ -147,12 +146,12 @@ struct OnboardingBadgesChallengesExplainer: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("MORE ACHIEVABLE EXAMPLES")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1)
                     .foregroundStyle(KoalaTheme.inkSub)
 
                 Text("Progress comes from the condition printed on each badge.")
-                    .font(.subheadline.weight(.medium))
+                    .font(KoalaTypography.style(.subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -172,7 +171,7 @@ struct OnboardingBadgesChallengesExplainer: View {
             Image(systemName: "checkmark.shield.fill")
                 .foregroundStyle(KoalaTheme.goodGreen)
         }
-        .font(.footnote.weight(.semibold))
+        .font(KoalaTypography.style(.footnote, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,12 +183,12 @@ struct OnboardingBadgesChallengesExplainer: View {
         Button(action: onContinue) {
             HStack {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -226,18 +225,18 @@ struct OnboardingBadgesChallengesExplainer: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(achievement.title)
-                    .font(.subheadline.weight(.bold))
+                    .font(KoalaTypography.style(.subheadline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(achievement.detail)
-                    .font(.caption.weight(.medium))
+                    .font(KoalaTypography.style(.caption, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(achievement.isUnlocked ? "Unlocked" : achievement.valueLabel)
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .foregroundStyle(achievement.isUnlocked ? KoalaTheme.goodGreen : achievement.tint)
             }
 
@@ -285,7 +284,7 @@ struct OnboardingBadgesChallengesExplainer: View {
         .overlay(alignment: .bottomTrailing) {
             if achievement.isUnlocked {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: size * 0.25, weight: .bold))
+                    .font(KoalaTypography.system(size: size * 0.25, weight: .bold))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .background(Circle().fill(Color.white).padding(2))
             }

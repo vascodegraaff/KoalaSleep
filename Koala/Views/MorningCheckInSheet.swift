@@ -9,6 +9,52 @@ struct WakeCompletionPrompt: Identifiable {
     let shouldOpenSleepSummary: Bool
 }
 
+extension WakeCompletionPrompt {
+    /// Deterministic completed run used only by the app-flow screenshot harness.
+    static var snapshot: WakeCompletionPrompt {
+        let alarmID = AlarmID()
+        let alarm = WakeAlarm(
+            id: alarmID,
+            label: "Morning reset",
+            schedule: .oneTime(OneTimeAlarmSchedule(fireDate: .now)),
+            sound: AlarmSoundSelection(soundID: AlarmSoundID("low-pulse")),
+            wakeMission: .objectHunt(.allV1Targets),
+            isSleepTrackingEnabled: true
+        )
+        var state = try! AlarmDomainState(alarms: [alarm])
+        let runID = WakeRunID()
+        let scheduledAt = Date.now.addingTimeInterval(-90)
+        _ = try! state.scheduleWakeRun(
+            for: alarmID,
+            id: runID,
+            scheduledFor: scheduledAt,
+            createdAt: scheduledAt
+        )
+        _ = try! state.transitionWakeRun(
+            withID: runID,
+            to: .ringing,
+            at: scheduledAt.addingTimeInterval(10)
+        )
+        _ = try! state.transitionWakeRun(
+            withID: runID,
+            to: .mission,
+            at: scheduledAt.addingTimeInterval(20)
+        )
+        _ = try! state.completeWakeRun(
+            withID: runID,
+            verificationOutcome: .verifiedOnline,
+            at: scheduledAt.addingTimeInterval(70)
+        )
+
+        return WakeCompletionPrompt(
+            run: state.wakeRun(withID: runID)!,
+            missionAwardedXP: 20,
+            checkInAvailableXP: 5,
+            shouldOpenSleepSummary: true
+        )
+    }
+}
+
 struct MorningCheckInSheet: View {
     let prompt: WakeCompletionPrompt
     let onCheckIn: (Int) -> Void
@@ -31,22 +77,22 @@ struct MorningCheckInSheet: View {
                         .fill(KoalaTheme.goodGreen.opacity(0.16))
                         .frame(width: 104, height: 104)
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 58, weight: .bold))
+                        .font(KoalaTypography.system(size: 58, weight: .bold))
                         .foregroundStyle(KoalaTheme.goodGreen)
                 }
 
                 VStack(spacing: 8) {
                     Text("Quest complete")
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("+\(prompt.missionAwardedXP) XP")
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.iris)
                 }
 
                 VStack(spacing: 14) {
                     Text("How awake do you feel?")
-                        .font(.title3.weight(.bold))
+                        .font(KoalaTypography.style(.title3, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
 
                     HStack(spacing: 10) {
@@ -57,9 +103,9 @@ struct MorningCheckInSheet: View {
                             } label: {
                                 VStack(spacing: 7) {
                                     Text(energyEmoji(value))
-                                        .font(.system(size: 28))
+                                        .font(KoalaTypography.system(size: 28))
                                     Text("\(value)")
-                                        .font(.caption.weight(.bold))
+                                        .font(KoalaTypography.style(.caption, weight: .bold))
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
@@ -88,7 +134,7 @@ struct MorningCheckInSheet: View {
 
                 if prompt.shouldOpenSleepSummary {
                     Label("Your optional sleep summary is next", systemImage: "moon.stars.fill")
-                        .font(.subheadline.weight(.semibold))
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
 
@@ -100,7 +146,7 @@ struct MorningCheckInSheet: View {
                         onCheckIn(selectedEnergy)
                     } label: {
                         Text(continueButtonTitle)
-                            .font(.headline.weight(.heavy))
+                            .font(KoalaTypography.style(.headline, weight: .heavy))
                             .foregroundStyle(selectedEnergy == nil ? disabledText : .white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
@@ -113,7 +159,7 @@ struct MorningCheckInSheet: View {
                     .disabled(selectedEnergy == nil)
 
                     Button("Not now", action: onSkip)
-                        .font(.subheadline.weight(.semibold))
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .buttonStyle(.plain)
                         .padding(.vertical, 6)

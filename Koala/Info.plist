@@ -55,6 +55,12 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BricolageGrotesqueKoala-ExtraBold.ttf</string>
+		<string>WorkSansKoala-Regular.ttf</string>
+		<string>WorkSansKoala-SemiBold.ttf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -63,37 +63,45 @@ final class AccountSessionController: ObservableObject {
         }
     }
 
-    func signInWithApple(credential: ASAuthorizationAppleIDCredential) async {
+    @discardableResult
+    func signInWithApple(
+        credential: ASAuthorizationAppleIDCredential,
+        mode: AccountAuthenticationMode = .createIfNeeded
+    ) async -> Bool {
         guard let tokenData = credential.identityToken,
               let identityToken = String(data: tokenData, encoding: .utf8),
               !identityToken.isEmpty else {
             errorMessage = "Apple did not return a usable identity token. Please try again."
-            return
+            return false
         }
 
         let displayName = credential.fullName.map {
             PersonNameComponentsFormatter().string(from: $0)
         }
-        await exchangeProviderToken(
+        return await exchangeProviderToken(
             provider: .apple,
             identityToken: identityToken,
-            displayName: displayName
+            displayName: displayName,
+            mode: mode
         )
     }
 
-    func signInWithGoogle() async {
-        guard !isWorking else { return }
+    @discardableResult
+    func signInWithGoogle(
+        mode: AccountAuthenticationMode = .createIfNeeded
+    ) async -> Bool {
+        guard !isWorking else { return false }
         errorMessage = nil
 
         #if canImport(GoogleSignIn)
         guard let clientID = Self.configuredBundleValue("GIDClientID"),
               let serverClientID = Self.configuredBundleValue("GIDServerClientID") else {
             errorMessage = "Google Sign-In still needs its iOS and server client IDs."
-            return
+            return false
         }
         guard let presenter = Self.presentingViewController() else {
             errorMessage = "Koala could not open Google Sign-In. Please try again."
-            return
+            return false
         }
 
         isWorking = true
@@ -104,19 +112,22 @@ final class AccountSessionController: ObservableObject {
             )
             let identityToken = try await Self.googleIdentityToken(presenting: presenter)
             isWorking = false
-            await exchangeProviderToken(
+            return await exchangeProviderToken(
                 provider: .google,
                 identityToken: identityToken,
-                displayName: nil
+                displayName: nil,
+                mode: mode
             )
         } catch {
             isWorking = false
             if !Self.isCancellation(error) {
                 errorMessage = "Google Sign-In could not be completed. Please try again."
             }
+            return false
         }
         #else
         errorMessage = "Google Sign-In is not included in this build."
+        return false
         #endif
     }
 
@@ -202,12 +213,14 @@ final class AccountSessionController: ObservableObject {
         return request
     }
 
-    private func exchangeProviderToken(
+    @discardableResult
+    func exchangeProviderToken(
         provider: AccountProvider,
         identityToken: String,
-        displayName: String?
-    ) async {
-        guard !isWorking else { return }
+        displayName: String?,
+        mode: AccountAuthenticationMode
+    ) async -> Bool {
+        guard !isWorking else { return false }
         errorMessage = nil
         isWorking = true
         defer { isWorking = false }
@@ -225,13 +238,16 @@ final class AccountSessionController: ObservableObject {
                 ProviderRequest(
                     provider: provider.rawValue,
                     identityToken: identityToken,
-                    displayName: displayName
+                    displayName: displayName,
+                    accountMode: mode.rawValue
                 )
             )
             let data = try await data(for: request, expectedStatus: 200...201)
             try apply(try Self.decoder.decode(AuthEnvelope.self, from: data))
+            return true
         } catch {
             errorMessage = Self.userMessage(for: error)
+            return false
         }
     }
 
@@ -416,9 +432,17 @@ final class AccountSessionController: ObservableObject {
             if code == "auth_not_configured" {
                 return "Account sign-in is still being configured."
             }
+            if code == "account_not_found" {
+                return "No Koala account found. Complete onboarding to create one."
+            }
             return message
         }
     }
+}
+
+enum AccountAuthenticationMode: String, Sendable {
+    case existingAccount = "existing_only"
+    case createIfNeeded = "create_if_needed"
 }
 
 enum AccountProvider: String, Sendable {
@@ -509,11 +533,13 @@ private struct ProviderRequest: Encodable {
     let provider: String
     let identityToken: String
     let displayName: String?
+    let accountMode: String
 
     private enum CodingKeys: String, CodingKey {
         case provider
         case identityToken = "id_token"
         case displayName = "display_name"
+        case accountMode = "account_mode"
     }
 }
 

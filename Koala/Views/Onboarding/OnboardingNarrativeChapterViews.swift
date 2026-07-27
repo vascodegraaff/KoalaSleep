@@ -19,7 +19,7 @@ struct OnboardingMorningPainAnimation: View {
                             .frame(width: 104, height: 104)
 
                         Image(systemName: "alarm.waves.left.and.right.fill")
-                            .font(.system(size: 45, weight: .black))
+                            .font(KoalaTypography.system(size: 45, weight: .black))
                             .foregroundStyle(KoalaTheme.coral)
                             .rotationEffect(
                                 .degrees(reduceMotion ? 0 : (snoozeCount.isMultiple(of: 2) ? -5 : 5))
@@ -28,13 +28,13 @@ struct OnboardingMorningPainAnimation: View {
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(times[snoozeCount])
-                            .font(.system(size: 42, weight: .black, design: .rounded))
+                            .font(KoalaTypography.system(size: 42, weight: .black, design: .rounded))
                             .foregroundStyle(KoalaTheme.ink)
                             .monospacedDigit()
                             .contentTransition(.numericText())
 
                         Text(snoozeCount == 0 ? "Alarm" : "Snoozed again")
-                            .font(.subheadline.weight(.heavy))
+                            .font(KoalaTypography.style(.subheadline, weight: .heavy))
                             .foregroundStyle(snoozeCount == 0 ? KoalaTheme.inkSub : KoalaTheme.coral)
                             .contentTransition(.opacity)
                     }
@@ -66,7 +66,7 @@ struct OnboardingMorningPainAnimation: View {
                 }
 
                 Text("The morning gets shorter while the pressure gets louder.")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -95,7 +95,7 @@ struct OnboardingMorningPainAnimation: View {
     ) -> some View {
         VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.black))
+                .font(KoalaTypography.style(.subheadline, weight: .black))
                 .foregroundStyle(isActive ? tint : KoalaTheme.inkMuted)
                 .frame(width: 38, height: 38)
                 .background(
@@ -103,7 +103,7 @@ struct OnboardingMorningPainAnimation: View {
                     in: Circle()
                 )
             Text(title)
-                .font(.caption2.weight(.heavy))
+                .font(KoalaTypography.style(.caption2, weight: .heavy))
                 .foregroundStyle(isActive ? KoalaTheme.ink : KoalaTheme.inkMuted)
         }
         .frame(maxWidth: .infinity)
@@ -112,7 +112,7 @@ struct OnboardingMorningPainAnimation: View {
 
     private var connector: some View {
         Image(systemName: "chevron.right")
-            .font(.caption2.weight(.black))
+            .font(KoalaTypography.style(.caption2, weight: .black))
             .foregroundStyle(KoalaTheme.inkMuted)
     }
 }
@@ -132,7 +132,7 @@ struct OnboardingCurrentMorningLoopChapter: View {
                         .frame(width: 112, height: 112)
 
                     Image(systemName: "alarm.waves.left.and.right.fill")
-                        .font(.system(size: 47, weight: .bold))
+                        .font(KoalaTypography.system(size: 47, weight: .bold))
                         .foregroundStyle(KoalaTheme.coral)
                         .rotationEffect(.degrees(isRevealed && !reduceMotion ? -4 : 0))
                 }
@@ -140,10 +140,10 @@ struct OnboardingCurrentMorningLoopChapter: View {
 
                 VStack(alignment: .leading, spacing: 9) {
                     Text("The morning loop")
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Alarm. Snooze. Rush. Promise tomorrow will be different.")
-                        .font(.subheadline.weight(.medium))
+                        .font(KoalaTypography.style(.subheadline, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -197,15 +197,15 @@ struct OnboardingDesiredMorningChapter: View {
                         Image(systemName: "window.ceiling")
                             .foregroundStyle(KoalaTheme.sky)
                         Image(systemName: "sun.max.fill")
-                            .font(.caption2)
+                            .font(KoalaTypography.style(.caption2))
                             .foregroundStyle(KoalaTheme.amber)
                             .offset(x: 8, y: -7)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("A calmer first ten minutes")
-                            .font(.subheadline.weight(.heavy))
+                            .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         Text("Light, water, and one clear next step")
-                            .font(.caption.weight(.medium))
+                            .font(KoalaTypography.style(.caption, weight: .medium))
                             .foregroundStyle(KoalaTheme.inkSub)
                     }
                     Spacer(minLength: 0)
@@ -241,7 +241,7 @@ struct OnboardingLoopTransformationChapter: View {
                 )
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(KoalaTheme.iris)
                     .scaleEffect(isTransformed ? 1.08 : 0.82)
                     .accessibilityHidden(true)
@@ -288,10 +288,10 @@ struct OnboardingKobiPartnerRevealChapter: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Meet \(name)")
-                        .font(.title3.weight(.heavy))
+                        .font(KoalaTypography.style(.title3, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("A small sleep partner for your next doable step—not another voice telling you to be perfect.")
-                        .font(.subheadline.weight(.medium))
+                        .font(KoalaTypography.style(.subheadline, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -328,12 +328,12 @@ private struct NarrativeLoopNode: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 38, height: 38)
                 .background(tint.opacity(0.13), in: Circle())
             Text(label)
-                .font(.caption2.weight(.bold))
+                .font(KoalaTypography.style(.caption2, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
         }
         .frame(maxWidth: .infinity)
@@ -345,7 +345,7 @@ private struct NarrativeLoopConnector: View {
 
     var body: some View {
         Image(systemName: "arrow.right")
-            .font(.caption.weight(.black))
+            .font(KoalaTypography.style(.caption, weight: .black))
             .foregroundStyle(tint.opacity(0.72))
             .frame(width: 17)
             .accessibilityHidden(true)
@@ -376,13 +376,13 @@ private struct NarrativeTransformationColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: symbol)
-                .font(.title3.weight(.bold))
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(tint)
             Text(title)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
             Text(detail)
-                .font(.caption.weight(.medium))
+                .font(KoalaTypography.style(.caption, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
         }

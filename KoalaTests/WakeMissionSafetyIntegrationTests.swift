@@ -3,6 +3,30 @@ import XCTest
 
 @MainActor
 final class WakeMissionSafetyIntegrationTests: XCTestCase {
+    func testWakeMissionAudioPolicyRingsOnlyDuringRequiredQuestState() {
+        XCTAssertFalse(WakeMissionAudioPolicy.shouldRing(for: .scheduled))
+        XCTAssertFalse(WakeMissionAudioPolicy.shouldRing(for: .ringing))
+        XCTAssertTrue(WakeMissionAudioPolicy.shouldRing(for: .mission))
+        XCTAssertFalse(WakeMissionAudioPolicy.shouldRing(for: .complete))
+        XCTAssertFalse(WakeMissionAudioPolicy.shouldRing(for: .emergency))
+        XCTAssertLessThanOrEqual(
+            WakeMissionAudioPolicy.supervisionInterval,
+            .seconds(1)
+        )
+        XCTAssertLessThan(
+            WakeMissionGuardController.foregroundLeaseRenewalInterval,
+            WakeMissionGuardController.foregroundLeaseDuration
+        )
+        XCTAssertLessThanOrEqual(
+            WakeMissionGuardController.dismissalRearmDelay,
+            WakeMissionGuardController.foregroundLeaseDuration
+        )
+        XCTAssertLessThanOrEqual(
+            WakeQuestCompletionAnimation.handoffDelay,
+            .seconds(1.5)
+        )
+    }
+
     func testHandstandManualAttestationIsHonestAndIneligibleForXP() throws {
         let completedAt = Date(timeIntervalSince1970: 10_000)
         let completion = HandstandMissionCompletion(
@@ -53,7 +77,6 @@ final class WakeMissionSafetyIntegrationTests: XCTestCase {
 
         XCTAssertTrue(mode.isPreview)
         XCTAssertTrue(mode.allowsInteractiveDismiss)
-        XCTAssertFalse(mode.showsEmergencyExit)
         XCTAssertEqual(mode.completionDisposition, .dismissPreview)
 
         _ = ObjectHuntMissionView(previewing: .book, onPreviewFinished: {})
@@ -107,22 +130,18 @@ final class WakeMissionSafetyIntegrationTests: XCTestCase {
     func testSaferFallbackRemainsALiveWakeRoute() {
         let runID = WakeRunID()
         var completions = 0
-        var emergencyExits = 0
 
         _ = ObjectHuntMissionView(
             saferFallbackFor: runID,
             target: .book,
-            onMissionCompleted: { _ in completions += 1 },
-            onEmergencyExit: { emergencyExits += 1 }
+            onMissionCompleted: { _ in completions += 1 }
         )
 
         let mode = ObjectHuntMissionPresentationMode.wakeRun(runID)
         XCTAssertFalse(mode.isPreview)
         XCTAssertFalse(mode.allowsInteractiveDismiss)
-        XCTAssertTrue(mode.showsEmergencyExit)
         XCTAssertEqual(mode.completionDisposition, .finishWakeRun)
         XCTAssertEqual(completions, 0)
-        XCTAssertEqual(emergencyExits, 0)
     }
 
     private var defaultsSuiteName: String {

@@ -98,10 +98,15 @@ struct AccountView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Profile")
-                    .font(.system(size: 32, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(
+                        size: 32,
+                        weight: .heavy,
+                        design: .rounded,
+                        role: .display
+                    ))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("\(store.alarmSettings.mascotName)'s sleep journey")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(KoalaTypography.system(size: 16, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -151,16 +156,21 @@ struct AccountView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .heavy))
+                    .font(KoalaTypography.system(size: 18, weight: .heavy))
                     .foregroundStyle(tint)
                 Text(value)
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(
+                        size: 26,
+                        weight: .heavy,
+                        design: .rounded,
+                        role: .display
+                    ))
                     .foregroundStyle(KoalaTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             Text(label)
-                .font(.system(size: 14, weight: .bold))
+                .font(KoalaTypography.system(size: 14, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,14 +188,19 @@ struct AccountView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(accountSession.isSignedIn ? "Koala account" : "Create your account")
-                        .font(.system(size: 19, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(
+                            size: 19,
+                            weight: .heavy,
+                            design: .rounded,
+                            role: .display
+                        ))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(
                         accountSession.user?.email
                             ?? accountSession.user?.displayName
                             ?? "Sign in securely with Apple or Google."
                     )
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(KoalaTypography.system(size: 14, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .lineLimit(2)
                 }
@@ -195,7 +210,7 @@ struct AccountView: View {
                 Button(accountSession.isSignedIn ? "Manage" : "Sign In") {
                     activeSheet = .account
                 }
-                .font(.system(size: 14, weight: .heavy))
+                .font(KoalaTypography.system(size: 14, weight: .heavy))
                 .buttonStyle(.borderedProminent)
                 .tint(KoalaTheme.goodGreen)
             }
@@ -210,10 +225,15 @@ struct AccountView: View {
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Koala Plus")
-                            .font(.system(size: 19, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(
+                                size: 19,
+                                weight: .heavy,
+                                design: .rounded,
+                                role: .display
+                            ))
                             .foregroundStyle(KoalaTheme.ink)
                         Text(subscriptions.hasKoalaPlus ? "Koala Plus is active." : "Unlock Koala Plus with a monthly or annual subscription.")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(KoalaTypography.system(size: 14, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -221,7 +241,7 @@ struct AccountView: View {
                     Spacer(minLength: 8)
 
                     Text(subscriptions.statusLabel)
-                        .font(.system(size: 13, weight: .heavy))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy))
                         .foregroundStyle(subscriptions.hasKoalaPlus ? .white : KoalaTheme.inkMuted)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -237,7 +257,7 @@ struct AccountView: View {
                         }
                     } label: {
                         Label(subscriptions.hasKoalaPlus ? "Manage" : "View", systemImage: subscriptions.hasKoalaPlus ? "gearshape.fill" : "sparkles")
-                            .font(.system(size: 15, weight: .heavy))
+                            .font(KoalaTypography.system(size: 15, weight: .heavy))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -255,7 +275,7 @@ struct AccountView: View {
                                 .padding(.vertical, 12)
                         } else {
                             Label("Restore", systemImage: "arrow.clockwise")
-                                .font(.system(size: 15, weight: .heavy))
+                                .font(KoalaTypography.system(size: 15, weight: .heavy))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                         }
@@ -268,7 +288,7 @@ struct AccountView: View {
 
                 if let message = subscriptions.errorMessage {
                     Text(message)
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.amber)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -291,29 +311,41 @@ struct AccountView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         Text("Challenges")
-                            .font(.system(size: 18, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(
+                                size: 18,
+                                weight: .heavy,
+                                design: .rounded,
+                                role: .display
+                            ))
                             .foregroundStyle(KoalaTheme.inkMuted)
                         Text("\(unlocked) / \(items.count)")
-                            .font(.system(size: 14, weight: .heavy))
+                            .font(KoalaTypography.system(size: 14, weight: .heavy))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(unlocked > 0 ? KoalaTheme.goodGreen : KoalaTheme.inkMuted, in: Capsule())
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 15, weight: .heavy))
+                            .font(KoalaTypography.system(size: 15, weight: .heavy))
                             .foregroundStyle(KoalaTheme.inkMuted.opacity(0.8))
                     }
 
                     Text(unlocked == items.count && unlocked > 0
                          ? "Every badge earned — see them all."
                          : "Track your nights to light up every badge.")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(KoalaTypography.system(size: 15, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 6)
 
-                    HStack(alignment: .top, spacing: 14) {
+                    LazyVGrid(
+                        columns: Array(
+                            repeating: GridItem(.flexible(), spacing: 10),
+                            count: 3
+                        ),
+                        alignment: .center,
+                        spacing: 0
+                    ) {
                         ForEach(featuredChallenges) { AchievementBadge(achievement: $0) }
                     }
                     .padding(.top, 22)
@@ -448,7 +480,7 @@ struct ChallengesBoardView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 24, weight: .heavy))
+                        .font(KoalaTypography.system(size: 24, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44, alignment: .leading)
                         .contentShape(Rectangle())
@@ -460,10 +492,10 @@ struct ChallengesBoardView: View {
 
                 HStack(spacing: 8) {
                     Image(systemName: "rosette")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(KoalaTypography.system(size: 17, weight: .bold))
                         .foregroundStyle(KoalaTheme.gold)
                     Text("\(unlocked) / \(total)")
-                        .font(.system(size: 17, weight: .heavy))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy))
                         .foregroundStyle(.white)
                 }
                 .padding(.horizontal, 14)
@@ -473,10 +505,10 @@ struct ChallengesBoardView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Challenges")
-                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 36, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                 Text("\(unlocked) of \(total) unlocked")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.85))
             }
         }
@@ -486,10 +518,10 @@ struct ChallengesBoardView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                 Text(count)
-                    .font(.system(size: 14, weight: .heavy))
+                    .font(KoalaTypography.system(size: 14, weight: .heavy))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
@@ -839,7 +871,7 @@ private struct AchievementMedallion: View {
         .overlay(alignment: .bottomTrailing) {
             if unlocked {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: size * 0.27, weight: .bold))
+                    .font(KoalaTypography.system(size: size * 0.27, weight: .bold))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .background(Circle().fill(KoalaTheme.cardSurface).padding(2))
                     .offset(x: 3, y: 3)
@@ -857,16 +889,18 @@ private struct AchievementBadge: View {
             AchievementMedallion(achievement: achievement, size: 72)
 
             Text(achievement.title)
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity)
 
             Text(achievement.valueLabel)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(achievement.isUnlocked ? KoalaTheme.goodGreen : KoalaTheme.inkMuted)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -884,26 +918,26 @@ private struct AchievementRow: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(achievement.title)
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
                 Text(achievement.detail)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(KoalaTypography.system(size: 14, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if achievement.isUnlocked {
                     Text("Unlocked")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.goodGreen)
                 } else {
                     ProgressView(value: Double(achievement.ringProgress))
                         .tint(achievement.tint)
                     Text(achievement.valueLabel)
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.inkMuted)
                 }
             }
@@ -926,7 +960,7 @@ private struct ProfileSettingsCard<Content: View>: View {
         HomeCard(padding: 20) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title.uppercased())
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .padding(.bottom, 2)
                 content
@@ -944,7 +978,7 @@ private struct SettingIconBox: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(tint.opacity(0.18))
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(tint)
         }
         .frame(width: 36, height: 36)
@@ -965,17 +999,17 @@ private struct ProfileSettingRow: View {
             HStack(spacing: 14) {
                 SettingIconBox(icon: icon, tint: tint)
                 Text(title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(KoalaTypography.system(size: 17, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                 Spacer(minLength: 8)
                 if let value {
                     Text(value)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(KoalaTypography.system(size: 16, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .lineLimit(1)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .heavy))
+                    .font(KoalaTypography.system(size: 14, weight: .heavy))
                     .foregroundStyle(KoalaTheme.inkMuted.opacity(0.7))
             }
             .padding(.vertical, 14)
@@ -1018,16 +1052,16 @@ private struct SleepSoundPickerSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Button("Cancel") { dismiss() }
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(KoalaTypography.system(size: 16, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                 Spacer()
                 KoalaSheetDoneButton { dismiss() }
             }
             Text("Sleep sound")
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
             Text("Played while you drift off. Tap to preview.")
-                .font(.system(size: 15, weight: .semibold))
+                .font(KoalaTypography.system(size: 15, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
         }
         .padding(.top, 8)
@@ -1041,17 +1075,17 @@ private struct SleepSoundPickerSheet: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: sound.symbol)
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(sound.tint)
                     .frame(width: 46, height: 46)
                     .background(sound.tint.opacity(0.16), in: Circle())
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(sound.title)
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(sound.detail)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1060,7 +1094,7 @@ private struct SleepSoundPickerSheet: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(KoalaTypography.system(size: 22, weight: .semibold))
                     .foregroundStyle(selected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5))
             }
             .padding(16)
@@ -1098,7 +1132,7 @@ private struct KoalaNameSheet: View {
             VStack(spacing: 20) {
                 HStack {
                     Button("Cancel") { dismiss() }
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(KoalaTypography.system(size: 16, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                     Spacer()
                     KoalaSheetDoneButton(title: "Save", action: save)
@@ -1115,10 +1149,10 @@ private struct KoalaNameSheet: View {
 
                 VStack(spacing: 6) {
                     Text("Name your koala")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 24, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("This is what we'll call your sleepy companion.")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(KoalaTypography.system(size: 15, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1126,7 +1160,7 @@ private struct KoalaNameSheet: View {
 
                 HomeCard {
                     TextField("Kobi", text: $name)
-                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .tint(KoalaTheme.iris)
                         .focused($focused)

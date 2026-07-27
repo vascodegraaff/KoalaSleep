@@ -14,7 +14,7 @@ final class WakeAlarmFoundationTests: XCTestCase {
             missionID: "object-hunt-kitchen",
             sound: WakeAlarmSoundSelection(
                 id: "soft-chimes",
-                resourceName: "koala-alarm-morning-chimes-v2.wav"
+                resourceName: "koala-alarm-morning-chimes-v3.wav"
             )
         )
 
@@ -166,6 +166,279 @@ final class WakeAlarmFoundationTests: XCTestCase {
         XCTAssertTrue(productionSignals.isEmpty)
         XCTAssertEqual(consumedSignal, signal)
         XCTAssertNil(remainingSignal)
+    }
+
+    func testMissionGuardReusesThenReplacesAndCancelsSystemBackup() async throws {
+        let suiteName = "koala.tests.mission-guard.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = MissionGuardSchedulerSpy()
+        let now = Date(timeIntervalSince1970: 2_000)
+        let controller = WakeMissionGuardController(
+            scheduler: scheduler,
+            userDefaultsSuiteName: suiteName,
+            storageKey: "guards",
+            rearmDelay: 90,
+            now: { now }
+        )
+        let sourceAlarmID = UUID(uuidString: "44444444-4444-4444-4444-444444444444")!
+        let sound = WakeAlarmSoundSelection(
+            id: "classic-beep",
+            resourceName: "koala-alarm-clear-signal-v3.wav"
+        )
+
+        let firstGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound
+        )
+        let reusedGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound
+        )
+        let replacementGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound,
+            replacingGuardAlarmID: firstGuardID
+        )
+        let expeditedGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.dismissalRearmDelay
+        )
+        let restoredGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound,
+            replacingCurrentGuard: true
+        )
+
+        let scheduledRequests = await scheduler.guardRequests()
+        let cancelledAfterReplacement = await scheduler.cancelledAlarmIDs()
+        let schedulerEvents = await scheduler.events()
+        let guardsAfterReplacement = await controller.registeredGuardAlarmIDs()
+        XCTAssertEqual(firstGuardID, reusedGuardID)
+        XCTAssertNotEqual(replacementGuardID, firstGuardID)
+        XCTAssertNotEqual(expeditedGuardID, replacementGuardID)
+        XCTAssertNotEqual(restoredGuardID, expeditedGuardID)
+        XCTAssertEqual(scheduledRequests.count, 4)
+        XCTAssertEqual(scheduledRequests[0].sourceAlarmID, sourceAlarmID)
+        XCTAssertEqual(scheduledRequests[0].fireDate, now.addingTimeInterval(90))
+        XCTAssertEqual(
+            scheduledRequests[2].fireDate,
+            now.addingTimeInterval(WakeMissionGuardController.dismissalRearmDelay)
+        )
+        XCTAssertEqual(scheduledRequests[3].fireDate, now.addingTimeInterval(90))
+        XCTAssertEqual(
+            cancelledAfterReplacement,
+            [firstGuardID, replacementGuardID, expeditedGuardID]
+        )
+        XCTAssertEqual(
+            schedulerEvents,
+            [
+                "schedule:\(firstGuardID.uuidString)",
+                "schedule:\(replacementGuardID.uuidString)",
+                "cancel:\(firstGuardID.uuidString)",
+                "schedule:\(expeditedGuardID.uuidString)",
+                "cancel:\(replacementGuardID.uuidString)",
+                "schedule:\(restoredGuardID.uuidString)",
+                "cancel:\(expeditedGuardID.uuidString)"
+            ]
+        )
+        XCTAssertEqual(guardsAfterReplacement, [restoredGuardID])
+
+        try await controller.cancelGuard(for: sourceAlarmID)
+
+        let cancelledAfterCompletion = await scheduler.cancelledAlarmIDs()
+        let guardsAfterCompletion = await controller.registeredGuardAlarmIDs()
+        XCTAssertEqual(
+            cancelledAfterCompletion,
+            [firstGuardID, replacementGuardID, expeditedGuardID, restoredGuardID]
+        )
+        XCTAssertTrue(guardsAfterCompletion.isEmpty)
+    }
+
+    func testMissionGuardKeepsExistingBackupWhenReplacementSchedulingFails() async throws {
+        let suiteName = "koala.tests.mission-guard-failure.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = MissionGuardSchedulerSpy()
+        let controller = WakeMissionGuardController(
+            scheduler: scheduler,
+            userDefaultsSuiteName: suiteName,
+            storageKey: "guards",
+            now: { Date(timeIntervalSince1970: 2_000) }
+        )
+        let sourceAlarmID = UUID(
+            uuidString: "45454545-4545-4545-4545-454545454545"
+        )!
+        let sound = WakeAlarmSoundSelection(
+            id: "classic-beep",
+            resourceName: "koala-alarm-clear-signal-v3.wav"
+        )
+        let existingGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound
+        )
+
+        await scheduler.failNextMissionGuardSchedule()
+        do {
+            _ = try await controller.arm(
+                sourceAlarmID: sourceAlarmID,
+                missionID: "object-hunt",
+                sound: sound,
+                replacingCurrentGuard: true,
+                delay: WakeMissionGuardController.dismissalRearmDelay
+            )
+            XCTFail("Expected the replacement registration to fail")
+        } catch {
+            // The existing guard must remain live and tracked.
+        }
+
+        let registeredGuardIDs = await controller.registeredGuardAlarmIDs()
+        let scheduledAlarmIDs = try await scheduler.scheduledAlarms().map(\.id)
+        let cancelledAlarmIDs = await scheduler.cancelledAlarmIDs()
+
+        XCTAssertEqual(registeredGuardIDs, [existingGuardID])
+        XCTAssertEqual(scheduledAlarmIDs, [existingGuardID])
+        XCTAssertTrue(cancelledAlarmIDs.isEmpty)
+    }
+
+    func testFiredNewestGuardDoesNotReuseOlderUncancelledPredecessor() async throws {
+        let suiteName = "koala.tests.mission-guard-cancel-failure.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = MissionGuardSchedulerSpy()
+        let controller = WakeMissionGuardController(
+            scheduler: scheduler,
+            userDefaultsSuiteName: suiteName,
+            storageKey: "guards",
+            now: { Date(timeIntervalSince1970: 2_000) }
+        )
+        let sourceAlarmID = UUID(
+            uuidString: "46464646-4646-4646-4646-464646464646"
+        )!
+        let sound = WakeAlarmSoundSelection(id: "classic-beep")
+        let firstGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound
+        )
+
+        await scheduler.failNextCancellation()
+        let secondGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound,
+            replacingCurrentGuard: true
+        )
+        let thirdGuardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "object-hunt",
+            sound: sound,
+            replacingGuardAlarmID: secondGuardID
+        )
+
+        let requests = await scheduler.guardRequests()
+        let registeredGuardIDs = await controller.registeredGuardAlarmIDs()
+
+        XCTAssertEqual(requests.count, 3)
+        XCTAssertNotEqual(thirdGuardID, firstGuardID)
+        XCTAssertNotEqual(thirdGuardID, secondGuardID)
+        XCTAssertEqual(registeredGuardIDs, [thirdGuardID])
+    }
+
+    func testGeneratedAlarmTonesUseMasteredV3ResourcesNearFullScale() throws {
+        for sound in AlarmSound.options {
+            let url = try XCTUnwrap(AlarmToneGenerator.playerURL(for: sound))
+            let data = try Data(contentsOf: url)
+            XCTAssertTrue(sound.fileName.hasSuffix("-v3.wav"))
+            XCTAssertGreaterThan(data.count, 44)
+
+            var peak = 0
+            var squaredSampleSum = 0.0
+            var sampleCount = 0
+            for byteOffset in stride(from: 44, to: data.count - 1, by: 2) {
+                let bits = UInt16(data[byteOffset])
+                    | UInt16(data[byteOffset + 1]) << 8
+                let magnitude = abs(Int(Int16(bitPattern: bits)))
+                peak = max(peak, magnitude)
+                let normalizedSample = Double(Int16(bitPattern: bits))
+                    / Double(Int16.max)
+                squaredSampleSum += normalizedSample * normalizedSample
+                sampleCount += 1
+            }
+
+            let normalizedPeak = Double(peak) / Double(Int16.max)
+            let rms = sqrt(squaredSampleSum / Double(sampleCount))
+            XCTAssertGreaterThanOrEqual(
+                normalizedPeak,
+                0.97,
+                sound.id
+            )
+            XCTAssertLessThan(normalizedPeak, 1, sound.id)
+            XCTAssertGreaterThanOrEqual(
+                rms,
+                0.18,
+                "\(sound.id) is mastered too quietly"
+            )
+            print(
+                "Alarm level \(sound.id): "
+                    + String(format: "peak %.2f dBFS, RMS %.2f dBFS",
+                             20 * log10(normalizedPeak),
+                             20 * log10(rms))
+            )
+        }
+    }
+
+    func testAlarmReconciliationPreservesRegisteredMissionGuard() async throws {
+        let suiteName = "koala.tests.mission-guard-resync.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = MissionGuardSchedulerSpy()
+        let now = Date(timeIntervalSince1970: 2_000)
+        let controller = WakeMissionGuardController(
+            scheduler: scheduler,
+            userDefaultsSuiteName: suiteName,
+            storageKey: "guards",
+            now: { now }
+        )
+        let sourceAlarmID = UUID(uuidString: "55555555-5555-5555-5555-555555555555")!
+        let guardID = try await controller.arm(
+            sourceAlarmID: sourceAlarmID,
+            missionID: "make-bed",
+            sound: WakeAlarmSoundSelection(id: "classic-beep")
+        )
+        defaults.set(
+            AlarmToneGenerator.soundResourceVersion,
+            forKey: "sound-version"
+        )
+        let coordinator = WakeAlarmCoordinator(
+            scheduler: scheduler,
+            missionGuardController: controller,
+            defaults: defaults,
+            soundResourceVersionKey: "sound-version",
+            now: { now }
+        )
+        let alarm = WakeAlarm(
+            id: AlarmID(sourceAlarmID),
+            label: "Wake up",
+            schedule: .oneTime(
+                OneTimeAlarmSchedule(fireDate: now.addingTimeInterval(3_600))
+            ),
+            sound: AlarmSoundSelection(soundID: AlarmSoundID("classic-beep")),
+            wakeMission: .makeBed
+        )
+
+        await coordinator.synchronize([alarm])
+
+        let preservedIDs = await scheduler.lastPreservedAlarmIDs()
+        XCTAssertEqual(preservedIDs, [guardID])
     }
 
     func testRhythmProgressRequiresFiveConsistentNightsForWeeklyGoal() throws {
@@ -362,5 +635,121 @@ final class WakeAlarmFoundationTests: XCTestCase {
             at: scheduledFor.addingTimeInterval(completionDelay)
         )
         return try XCTUnwrap(state.wakeRun(withID: run.id))
+    }
+}
+
+private actor MissionGuardSchedulerSpy: WakeAlarmScheduling {
+    private var snapshots: [SystemWakeAlarmSnapshot] = []
+    private var recordedGuardRequests: [WakeMissionGuardRequest] = []
+    private var cancelledIDs: [UUID] = []
+    private var preservedIDs: Set<UUID> = []
+    private var operationEvents: [String] = []
+    private var guardScheduleFailuresRemaining = 0
+    private var cancellationFailuresRemaining = 0
+
+    func authorizationStatus() async -> WakeAlarmAuthorizationStatus {
+        .authorized
+    }
+
+    func requestAuthorization() async throws -> WakeAlarmAuthorizationStatus {
+        .authorized
+    }
+
+    func scheduledAlarms() async throws -> [SystemWakeAlarmSnapshot] {
+        snapshots
+    }
+
+    func schedule(_ request: WakeAlarmRequest) async throws -> SystemWakeAlarmSnapshot {
+        let snapshot = SystemWakeAlarmSnapshot(
+            id: request.id,
+            schedule: request.schedule,
+            state: .scheduled
+        )
+        snapshots.append(snapshot)
+        return snapshot
+    }
+
+    func scheduleTest(_ request: WakeAlarmRequest) async throws -> SystemWakeAlarmSnapshot {
+        try await schedule(request)
+    }
+
+    func scheduleMissionGuard(
+        _ request: WakeMissionGuardRequest
+    ) async throws -> SystemWakeAlarmSnapshot {
+        recordedGuardRequests.append(request)
+        operationEvents.append("schedule:\(request.id.uuidString)")
+        if guardScheduleFailuresRemaining > 0 {
+            guardScheduleFailuresRemaining -= 1
+            throw WakeAlarmServiceError.systemFailure(
+                operation: .schedule,
+                reason: "Injected mission guard scheduling failure"
+            )
+        }
+        let snapshot = SystemWakeAlarmSnapshot(
+            id: request.id,
+            schedule: .fixed(request.fireDate),
+            state: .scheduled
+        )
+        snapshots.append(snapshot)
+        return snapshot
+    }
+
+    func update(_ request: WakeAlarmRequest) async throws -> SystemWakeAlarmSnapshot {
+        snapshots.removeAll { $0.id == request.id }
+        return try await schedule(request)
+    }
+
+    func stop(id: UUID) async throws {
+        snapshots.removeAll { $0.id == id }
+    }
+
+    func cancel(id: UUID) async throws {
+        operationEvents.append("cancel:\(id.uuidString)")
+        if cancellationFailuresRemaining > 0 {
+            cancellationFailuresRemaining -= 1
+            throw WakeAlarmServiceError.systemFailure(
+                operation: .cancel,
+                reason: "Injected mission guard cancellation failure"
+            )
+        }
+        cancelledIDs.append(id)
+        snapshots.removeAll { $0.id == id }
+    }
+
+    func resync(
+        desired requests: [WakeAlarmRequest],
+        preserving alarmIDs: Set<UUID>
+    ) async throws -> WakeAlarmResyncReport {
+        preservedIDs = alarmIDs
+        return WakeAlarmResyncReport(
+            retainedAlarmIDs: [],
+            scheduledAlarmIDs: [],
+            cancelledAlarmIDs: [],
+            failures: []
+        )
+    }
+
+    func guardRequests() -> [WakeMissionGuardRequest] {
+        recordedGuardRequests
+    }
+
+    func cancelledAlarmIDs() -> [UUID] {
+        cancelledIDs
+    }
+
+    func lastPreservedAlarmIDs() -> Set<UUID> {
+        preservedIDs
+    }
+
+    func events() -> [String] {
+        operationEvents
+    }
+
+    func failNextMissionGuardSchedule() {
+        guardScheduleFailuresRemaining += 1
+    }
+
+    func failNextCancellation() {
+        cancellationFailuresRemaining += 1
     }
 }

@@ -45,36 +45,36 @@ struct WakeAlarmHomeCard: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 Image(systemName: "alarm.fill")
-                    .font(.system(size: 15, weight: .heavy))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy))
                     .foregroundStyle(KoalaTheme.amber)
                     .frame(width: 34, height: 34)
                     .background(KoalaTheme.amber.opacity(0.15), in: Circle())
 
                 Text("NEXT ALARM")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
                     .tracking(0.8)
                     .foregroundStyle(KoalaTheme.inkMuted)
 
                 Spacer(minLength: 8)
 
                 Text("Manage")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(KoalaTypography.system(size: 14, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .heavy))
+                    .font(KoalaTypography.system(size: 12, weight: .heavy))
                     .foregroundStyle(KoalaTheme.inkMuted)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(fireDate.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 42, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 42, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .minimumScaleFactor(0.72)
                     .lineLimit(1)
 
                 Text(WakeAlarmPresentation.scheduleSummary(for: alarm))
-                    .font(.system(size: 14, weight: .bold))
+                    .font(KoalaTypography.system(size: 14, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(1)
 
@@ -94,32 +94,33 @@ struct WakeAlarmHomeCard: View {
                 )
             }
 
-            Text("No snooze · finish your quest to end the alarm")
-                .font(.system(size: 13, weight: .semibold))
+            Text("No snooze · backup alarms continue until the quest is finished")
+                .font(KoalaTypography.system(size: 13, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "Next alarm, \(fireDate.formatted(date: .abbreviated, time: .shortened)). "
-                + "\(WakeAlarmPresentation.missionTitle(for: alarm.wakeMission)) quest. No snooze."
+                + "\(WakeAlarmPresentation.missionTitle(for: alarm.wakeMission)) quest. "
+                + "No snooze; backup alarms continue until completion."
         )
     }
 
     private var emptyContent: some View {
         HStack(spacing: 16) {
             Image(systemName: "alarm")
-                .font(.system(size: 22, weight: .heavy))
+                .font(KoalaTypography.system(size: 22, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 48, height: 48)
                 .background(KoalaTheme.iris.opacity(0.13), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set a wake-up alarm")
-                    .font(.system(size: 19, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Choose a sound and a wake-up quest.")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -127,7 +128,7 @@ struct WakeAlarmHomeCard: View {
             Spacer(minLength: 8)
 
             Image(systemName: "plus")
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(width: 36, height: 36)
                 .background(KoalaTheme.iris, in: Circle())
@@ -142,7 +143,7 @@ struct WakeAlarmHomeCard: View {
             Text(title)
                 .lineLimit(1)
         }
-        .font(.system(size: 12, weight: .bold))
+        .font(KoalaTypography.system(size: 12, weight: .bold))
         .foregroundStyle(tint)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)

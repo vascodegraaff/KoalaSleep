@@ -60,13 +60,13 @@ struct OnboardingProgressLoopExplainer: View {
     private var header: some View {
         VStack(spacing: 12) {
             Text("Tiny wins add up")
-                .font(.system(size: 38, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 38, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.78)
 
             Text("One small sleep action gives you clear feedback, helps \(mascotName) grow, and makes the next win easier to see.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -104,19 +104,19 @@ struct OnboardingProgressLoopExplainer: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("SMALL ACTION")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1.1)
                     .foregroundStyle(KoalaTheme.iris)
 
                 Text(exampleActionTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
             }
 
             Spacer(minLength: 8)
 
             Image(systemName: phase.hasReachedFeedback ? "checkmark.circle.fill" : "circle")
-                .font(.title2.weight(.bold))
+                .font(KoalaTypography.style(.title2, weight: .bold))
                 .foregroundStyle(phase.hasReachedFeedback ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.45))
                 .contentTransition(.symbolEffect(.replace))
         }
@@ -137,7 +137,7 @@ struct OnboardingProgressLoopExplainer: View {
                 .frame(height: 3)
 
             Label("+\(rewardXP) XP", systemImage: "sparkles")
-                .font(.subheadline.weight(.black))
+                .font(KoalaTypography.style(.subheadline, weight: .black))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 8)
@@ -196,7 +196,7 @@ struct OnboardingProgressLoopExplainer: View {
                     .scaleEffect(phase == .growth && !reduceMotion ? 1.035 : 1)
 
                 Image(systemName: "leaf.fill")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(KoalaTypography.system(size: 18, weight: .bold))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .padding(9)
                     .background(Color.white, in: Circle())
@@ -210,17 +210,17 @@ struct OnboardingProgressLoopExplainer: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("HELP \(mascotName.uppercased()) GROW")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(KoalaTheme.goodGreen)
 
                 Text("Every bit of XP moves growth forward.")
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text("\(Int(demonstratedProgress * 100))% to the next level")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .contentTransition(.numericText())
             }
@@ -235,14 +235,14 @@ struct OnboardingProgressLoopExplainer: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("BUILD MOMENTUM", systemImage: "arrow.trianglehead.2.clockwise.rotate.90")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(KoalaTheme.iris)
 
                 Spacer()
 
                 Text("One win today")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -255,7 +255,7 @@ struct OnboardingProgressLoopExplainer: View {
             }
 
             Text("No perfect streak required—each completed action is a fresh step forward.")
-                .font(.footnote.weight(.medium))
+                .font(KoalaTypography.style(.footnote, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -265,7 +265,7 @@ struct OnboardingProgressLoopExplainer: View {
 
     private var reassurance: some View {
         Label("Small and repeatable beats all-or-nothing.", systemImage: "heart.fill")
-            .font(.subheadline.weight(.bold))
+            .font(KoalaTypography.style(.subheadline, weight: .bold))
             .foregroundStyle(KoalaTheme.inkSub)
             .multilineTextAlignment(.center)
             .symbolRenderingMode(.hierarchical)
@@ -275,12 +275,12 @@ struct OnboardingProgressLoopExplainer: View {
         Button(action: onContinue) {
             HStack {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -313,7 +313,7 @@ struct OnboardingProgressLoopExplainer: View {
 
     private func loopIcon(symbol: String, tint: Color, isActive: Bool) -> some View {
         Image(systemName: symbol)
-            .font(.title3.weight(.bold))
+            .font(KoalaTypography.style(.title3, weight: .bold))
             .foregroundStyle(tint)
             .frame(width: 46, height: 46)
             .background(tint.opacity(isActive ? 0.18 : 0.1), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -322,12 +322,12 @@ struct OnboardingProgressLoopExplainer: View {
     private func momentumDay(_ title: String, isComplete: Bool) -> some View {
         VStack(spacing: 5) {
             Image(systemName: isComplete ? "checkmark.circle.fill" : "circle.dashed")
-                .font(.title3.weight(.bold))
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(isComplete ? KoalaTheme.goodGreen : KoalaTheme.iris.opacity(0.45))
                 .contentTransition(.symbolEffect(.replace))
 
             Text(title)
-                .font(.caption2.weight(.bold))
+                .font(KoalaTypography.style(.caption2, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
         }
         .frame(maxWidth: .infinity)
@@ -335,7 +335,7 @@ struct OnboardingProgressLoopExplainer: View {
 
     private func momentumArrow(isVisible: Bool) -> some View {
         Image(systemName: "arrow.right")
-            .font(.caption.weight(.black))
+            .font(KoalaTypography.style(.caption, weight: .black))
             .foregroundStyle(KoalaTheme.iris)
             .opacity(isVisible ? 1 : 0.25)
     }

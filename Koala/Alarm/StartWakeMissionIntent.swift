@@ -19,22 +19,50 @@ struct StartWakeMissionIntent: LiveActivityIntent {
     @Parameter(title: "Sound ID")
     var soundID: String
 
-    init(alarmID: UUID, missionID: String, soundID: String) {
+    /// Present only for a disposable mission-guard alarm. The original user alarm
+    /// leaves this nil so repeated taps reuse one pending guard instead of creating
+    /// several. A fired guard passes its own ID so the controller replaces it.
+    @Parameter(title: "Mission Guard Alarm ID")
+    var guardAlarmID: String?
+
+    init(
+        alarmID: UUID,
+        missionID: String,
+        soundID: String,
+        guardAlarmID: UUID? = nil
+    ) {
         self.alarmID = alarmID.uuidString
         self.missionID = missionID
         self.soundID = soundID
+        self.guardAlarmID = guardAlarmID?.uuidString
     }
 
     init() {
         alarmID = ""
         missionID = ""
         soundID = ""
+        guardAlarmID = nil
     }
 
     func perform() async throws -> some IntentResult {
         guard let alarmID = UUID(uuidString: alarmID) else {
             throw StartWakeMissionIntentError.invalidAlarmID
         }
+
+        let soundSelection = await MainActor.run {
+            let sound = AlarmSound.option(for: soundID)
+            return WakeAlarmSoundSelection(
+                id: sound.id,
+                resourceName: AlarmToneGenerator.notificationSoundName(for: sound)
+            )
+        }
+        _ = try? await WakeMissionGuardController.shared.arm(
+            sourceAlarmID: alarmID,
+            missionID: missionID,
+            sound: soundSelection,
+            replacingGuardAlarmID: guardAlarmID.flatMap(UUID.init(uuidString:)),
+            delay: WakeMissionGuardController.foregroundLeaseDuration
+        )
 
         let signal = PendingWakeRouteSignal(
             alarmID: alarmID,

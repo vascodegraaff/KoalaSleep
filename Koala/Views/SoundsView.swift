@@ -52,7 +52,7 @@ struct SoundsView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 16) {
                 Image(systemName: store.selectedSound.symbol)
-                    .font(.title)
+                    .font(KoalaTypography.style(.title))
                     .foregroundStyle(store.selectedSound.tint)
                     .frame(width: 64, height: 64)
                     .background(store.selectedSound.tint.opacity(0.14))
@@ -60,10 +60,10 @@ struct SoundsView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(store.selectedSound.title)
-                        .font(.title2.weight(.bold))
+                        .font(KoalaTypography.style(.title2, weight: .bold))
                         .foregroundStyle(KoalaTheme.primaryText)
                     Text(store.selectedSound.detail)
-                        .font(.callout)
+                        .font(KoalaTypography.style(.callout))
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
                 Spacer()
@@ -76,7 +76,7 @@ struct SoundsView: View {
                     Text("\(Int(timerMinutes))m")
                         .foregroundStyle(KoalaTheme.teal)
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.primaryText)
                 Slider(value: $timerMinutes, in: 15...120, step: 5)
                     .tint(KoalaTheme.teal)
@@ -90,7 +90,7 @@ struct SoundsView: View {
                 }
             } label: {
                 Label(isSelectedSoundPlaying ? "Pause timer" : "Start timer", systemImage: isSelectedSoundPlaying ? "pause.fill" : "play.fill")
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -100,7 +100,7 @@ struct SoundsView: View {
 
             if let message = sleepSoundPlayer.errorMessage {
                 Text(message)
-                    .font(.footnote)
+                    .font(KoalaTypography.style(.footnote))
                     .foregroundStyle(KoalaTheme.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -120,7 +120,7 @@ private struct SoundscapeRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: soundscape.symbol)
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(soundscape.tint)
                     .frame(width: 42, height: 42)
                     .background(soundscape.tint.opacity(0.14))
@@ -128,16 +128,16 @@ private struct SoundscapeRow: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(soundscape.title)
-                        .font(.headline)
+                        .font(KoalaTypography.style(.headline))
                         .foregroundStyle(KoalaTheme.primaryText)
                     Text(soundscape.detail)
-                        .font(.subheadline)
+                        .font(KoalaTypography.style(.subheadline))
                         .foregroundStyle(KoalaTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Image(systemName: isLocked ? "lock.fill" : isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3.weight(.semibold))
+                    .font(KoalaTypography.style(.title3, weight: .semibold))
                     .foregroundStyle(isLocked ? KoalaTheme.amber : isSelected ? KoalaTheme.moss : KoalaTheme.mutedText)
             }
             .padding(16)

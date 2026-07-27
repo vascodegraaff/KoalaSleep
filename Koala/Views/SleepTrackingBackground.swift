@@ -2,9 +2,8 @@ import SwiftUI
 
 /// Full-bleed, non-interactive backdrop for the sleep experience.
 ///
-/// This deliberately contains no animated or branded artwork. It keeps the active,
-/// alarm, and morning surfaces in the shared Koala night palette while allowing a
-/// future illustration layer to be composed above it without changing screen layout.
+/// The active session uses the illustrated night landscape while alarm and morning
+/// retain lightweight gradients suited to their changing foreground content.
 struct SleepTrackingBackground: View {
     enum Variant: CaseIterable {
         case active
@@ -38,29 +37,58 @@ struct SleepTrackingBackground: View {
     }
 
     var body: some View {
-        LinearGradient(
-            colors: gradientColors,
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .overlay(alignment: .topTrailing) {
-            Circle()
-                .fill(highlight)
-                .frame(width: 300, height: 300)
-                .blur(radius: 24)
-                .offset(x: 100, y: -92)
-                .accessibilityHidden(true)
-        }
-        .overlay(alignment: .bottomLeading) {
-            Circle()
-                .fill(bottomGlow)
-                .frame(width: 350, height: 350)
-                .blur(radius: 34)
-                .offset(x: -126, y: 154)
-                .accessibilityHidden(true)
+        GeometryReader { geometry in
+            background(size: geometry.size)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func background(size: CGSize) -> some View {
+        switch variant {
+        case .active:
+            Image("SleepTrackingNightLandscape")
+                .resizable()
+                .scaledToFill()
+                .frame(width: size.width, height: size.height)
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: KoalaTheme.nightDeep.opacity(0.12), location: 0),
+                            .init(color: .clear, location: 0.46),
+                            .init(color: KoalaTheme.nightDeep.opacity(0.22), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+
+        case .alarm, .morning:
+            LinearGradient(
+                colors: gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .topTrailing) {
+                Circle()
+                    .fill(highlight)
+                    .frame(width: 300, height: 300)
+                    .blur(radius: 24)
+                    .offset(x: 100, y: -92)
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Circle()
+                    .fill(bottomGlow)
+                    .frame(width: 350, height: 350)
+                    .blur(radius: 34)
+                    .offset(x: -126, y: 154)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     private var gradientColors: [Color] {

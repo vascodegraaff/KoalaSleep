@@ -111,12 +111,12 @@ struct StatisticsView: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(isCalendarExpanded ? monthYearLabel(visibleMonth) : dayControlLabel(selectedDay))
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .rotationEffect(.degrees(isCalendarExpanded ? 180 : 0))
                 }
@@ -138,7 +138,7 @@ struct StatisticsView: View {
     private func navCircle(_ system: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: system)
-                .font(.system(size: 15, weight: .heavy))
+                .font(KoalaTypography.system(size: 15, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .frame(width: 36, height: 36)
                 .background(Color.white.opacity(0.72), in: Circle())
@@ -180,12 +180,12 @@ struct StatisticsView: View {
         } label: {
             VStack(spacing: 8) {
                 Text(weekdayLetter(day))
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.inkSub)
 
                 VStack(spacing: 5) {
                     Text("\(cal.component(.day, from: day))")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                         .foregroundStyle(
                             isSelected
                                 ? KoalaTheme.ink
@@ -220,7 +220,7 @@ struct StatisticsView: View {
                 HStack(spacing: 0) {
                     ForEach(weekdayHeaders, id: \.self) { letter in
                         Text(letter)
-                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                             .foregroundStyle(KoalaTheme.inkMuted)
                             .frame(maxWidth: .infinity)
                     }
@@ -250,7 +250,7 @@ struct StatisticsView: View {
         } label: {
             VStack(spacing: 3) {
                 Text("\(cal.component(.day, from: day))")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(isSelected ? .white : (isFuture ? KoalaTheme.inkMuted.opacity(0.45) : KoalaTheme.ink))
                 Circle()
                     .fill(isSelected ? Color.white.opacity(0.9) : (dot ?? .clear))
@@ -342,16 +342,16 @@ struct StatisticsView: View {
                     .padding(.top, 4)
 
                 Text("\(night.quality)")
-                    .font(.system(size: 64, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 64, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .padding(.top, 2)
 
                 Text(band.label)
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                     .foregroundStyle(band.color)
 
                 Text(comparisonLabel(for: night))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .padding(.top, 2)
                     .padding(.bottom, 4)
@@ -386,10 +386,10 @@ struct StatisticsView: View {
     private func statTile(label: String, value: String, valueColor: Color = KoalaTheme.ink) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.system(size: 15, weight: .bold))
+                .font(KoalaTypography.system(size: 15, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkMuted)
             Text(value)
-                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -414,7 +414,7 @@ struct StatisticsView: View {
                     Spacer()
                     if !events.isEmpty {
                         Text(soundCountLabel(events.count))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(KoalaTypography.system(size: 12, weight: .bold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                     }
                 }
@@ -474,7 +474,7 @@ struct StatisticsView: View {
         VStack(alignment: .leading, spacing: 8) {
             if events.count > 1 {
                 Text("Detected periods")
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(KoalaTypography.system(size: 13, weight: .heavy))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .padding(.top, 2)
             }
@@ -563,7 +563,7 @@ struct StatisticsView: View {
                     Circle()
                         .fill(.white)
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 17, weight: .heavy))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy))
                         .foregroundStyle(tint)
                         .offset(x: isPlaying ? 0 : 1)
                 }
@@ -574,7 +574,7 @@ struct StatisticsView: View {
                     .frame(maxWidth: .infinity)
 
                 Text(duration.koalaDurationLabel)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.88))
                     .monospacedDigit()
                     .lineLimit(1)
@@ -614,17 +614,17 @@ struct StatisticsView: View {
     private func soundEmptyRow(symbol: String, title: String, detail: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .heavy))
+                .font(KoalaTypography.system(size: 14, weight: .heavy))
                 .foregroundStyle(KoalaTheme.inkMuted)
                 .frame(width: 38, height: 38)
                 .background(KoalaTheme.cardTrack, in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -671,11 +671,11 @@ struct StatisticsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text("Sleep stages")
-                            .font(.system(size: 19, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
                             .foregroundStyle(KoalaTheme.ink)
                         Spacer(minLength: 8)
                         Text("\(timeAsleep(night).koalaDurationLabel) asleep")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -693,13 +693,13 @@ struct StatisticsView: View {
                                         .fill(stageColor(phase))
                                         .frame(width: 10, height: 10)
                                     Text(stageName(phase))
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
                                         .foregroundStyle(KoalaTheme.inkSub)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.8)
                                 }
                                 Text(summary.duration(for: phase).koalaDurationLabel)
-                                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                                     .foregroundStyle(KoalaTheme.ink)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
@@ -724,7 +724,7 @@ struct StatisticsView: View {
                 .clipShape(Circle())
 
             Text(insightText(for: night))
-                .font(.system(size: 16, weight: .semibold))
+                .font(KoalaTypography.system(size: 16, weight: .semibold))
                 .foregroundStyle(KoalaTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -746,13 +746,13 @@ struct StatisticsView: View {
         HomeCard {
             VStack(spacing: 12) {
                 Image(systemName: "moon.zzz.fill")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(KoalaTypography.system(size: 34, weight: .bold))
                     .foregroundStyle(KoalaTheme.lavender)
                 Text("No sleep tracked")
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text("Nothing logged for \(dayControlLabel(day)). Swipe or pick another day, or track a night to fill it in.")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -767,7 +767,7 @@ struct StatisticsView: View {
             nightPendingDeletion = night
         } label: {
             Text("Delete this night's data")
-                .font(.system(size: 13, weight: .semibold))
+                .font(KoalaTypography.system(size: 13, weight: .semibold))
                 .foregroundStyle(KoalaTheme.coral.opacity(0.92))
         }
         .buttonStyle(.plain)
@@ -777,7 +777,7 @@ struct StatisticsView: View {
 
     private func cardTitle(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 18, weight: .heavy, design: .rounded))
+            .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
             .foregroundStyle(KoalaTheme.inkMuted)
     }
 
@@ -962,7 +962,7 @@ private struct SleepStageTimeline: View {
             VStack(spacing: 0) {
                 ForEach(order, id: \.self) { phase in
                     Text(label(phase))
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .frame(width: labelWidth, height: laneSpacing, alignment: .leading)
                 }
@@ -980,7 +980,7 @@ private struct SleepStageTimeline: View {
                 GeometryReader { geometry in
                     ForEach(Array(timeTicks.enumerated()), id: \.offset) { _, tick in
                         Text(tick.formatted(date: .omitted, time: .shortened))
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .fixedSize()
                             .position(

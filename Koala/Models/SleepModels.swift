@@ -1053,7 +1053,7 @@ struct AlarmSound: Identifiable, Equatable {
             detail: "Soft glass tones with a slow, rounded rise.",
             symbol: "bell.fill",
             tint: KoalaTheme.amber,
-            fileName: "koala-alarm-morning-chimes-v2.wav",
+            fileName: "koala-alarm-morning-chimes-v3.wav",
             aliases: ["Soft chimes"]
         ),
         AlarmSound(
@@ -1062,7 +1062,7 @@ struct AlarmSound: Identifiable, Equatable {
             detail: "A warm arpeggio that builds without sharp beeps.",
             symbol: "sunrise.fill",
             tint: KoalaTheme.gold,
-            fileName: "koala-alarm-gentle-rise-v2.wav",
+            fileName: "koala-alarm-gentle-rise-v3.wav",
             aliases: ["Sunrise bells"]
         ),
         AlarmSound(
@@ -1071,7 +1071,7 @@ struct AlarmSound: Identifiable, Equatable {
             detail: "A mellow plucked pattern with a clean wake cue.",
             symbol: "music.note",
             tint: KoalaTheme.teal,
-            fileName: "koala-alarm-soft-marimba-v2.wav",
+            fileName: "koala-alarm-soft-marimba-v3.wav",
             aliases: []
         ),
         AlarmSound(
@@ -1080,7 +1080,7 @@ struct AlarmSound: Identifiable, Equatable {
             detail: "Brighter and more direct, but still rounded.",
             symbol: "alarm.fill",
             tint: KoalaTheme.coral,
-            fileName: "koala-alarm-clear-signal-v2.wav",
+            fileName: "koala-alarm-clear-signal-v3.wav",
             aliases: ["Classic beep"]
         ),
         AlarmSound(
@@ -1089,7 +1089,7 @@ struct AlarmSound: Identifiable, Equatable {
             detail: "Steady lower tones for a less piercing alarm.",
             symbol: "waveform",
             tint: KoalaTheme.iris,
-            fileName: "koala-alarm-low-pulse-v2.wav",
+            fileName: "koala-alarm-low-pulse-v3.wav",
             aliases: ["Deep pulse"]
         )
     ]

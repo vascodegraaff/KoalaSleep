@@ -260,13 +260,13 @@ struct OnboardingFirstObjectFoundRewardView: View {
                         .frame(width: 92, height: 92)
 
                     Image(systemName: state == .locked ? "lock.fill" : "camera.viewfinder")
-                        .font(.system(size: 40, weight: .black))
+                        .font(KoalaTypography.system(size: 40, weight: .black))
                         .foregroundStyle(stateTint)
                         .contentTransition(.symbolEffect(.replace))
 
                     if state != .locked {
                         Image(systemName: "shippingbox.fill")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(KoalaTypography.system(size: 20, weight: .bold))
                             .foregroundStyle(KoalaTheme.iris)
                             .offset(x: 34, y: 31)
                             .padding(6)
@@ -275,7 +275,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
                 }
 
                 Text("FIRST OBJECT FOUND")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.85)
                     .foregroundStyle(KoalaTheme.ink)
                     .multilineTextAlignment(.center)
@@ -283,7 +283,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
 
             if state == .earned {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 38, weight: .black))
+                    .font(KoalaTypography.system(size: 38, weight: .black))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .background(Circle().fill(Color.white).padding(3))
                     .offset(x: 87, y: 86)
@@ -293,7 +293,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
             if state != .locked {
                 ForEach(0..<7, id: \.self) { index in
                     Image(systemName: "sparkle")
-                        .font(.system(size: index.isMultiple(of: 2) ? 16 : 11, weight: .bold))
+                        .font(KoalaTypography.system(size: index.isMultiple(of: 2) ? 16 : 11, weight: .bold))
                         .foregroundStyle(index.isMultiple(of: 2) ? KoalaTheme.amber : KoalaTheme.iris)
                         .offset(
                             x: CGFloat(cos(Double(index) * .pi * 2 / 7)) * 132,
@@ -346,7 +346,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
 
     private func rewardDetail(symbol: String, title: String, tint: Color) -> some View {
         Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.black))
+            .font(KoalaTypography.style(.subheadline, weight: .black))
             .foregroundStyle(tint)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
@@ -497,7 +497,7 @@ struct OnboardingPersonalizedPlanBridgeView: View {
             "Next, see which Koala Plus tools can support this plan.",
             systemImage: "arrow.down.circle.fill"
         )
-        .font(.subheadline.weight(.semibold))
+        .font(KoalaTypography.style(.subheadline, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -510,7 +510,7 @@ struct OnboardingPersonalizedPlanBridgeView: View {
 
     private func planToken(_ systemImage: String, tint: Color) -> some View {
         Image(systemName: systemImage)
-            .font(.headline.weight(.bold))
+            .font(KoalaTypography.style(.headline, weight: .bold))
             .foregroundStyle(tint)
             .frame(width: 44, height: 44)
             .background(Color.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -522,7 +522,7 @@ struct OnboardingPersonalizedPlanBridgeView: View {
     private func planRow(symbol: String, label: String, value: String, tint: Color) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 38, height: 38)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -530,10 +530,10 @@ struct OnboardingPersonalizedPlanBridgeView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(label)
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
                 Text(value)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -604,7 +604,7 @@ struct OnboardingKoalaPlusValueBridgeView: View {
                 .scaleEffect(isPresented ? 1 : 0.94)
 
                 Image(systemName: "sparkles")
-                    .font(.title2.weight(.black))
+                    .font(KoalaTypography.style(.title2, weight: .black))
                     .foregroundStyle(KoalaTheme.gold)
                     .offset(x: 74, y: -59)
                     .opacity(isPresented ? 1 : 0)
@@ -648,7 +648,7 @@ struct OnboardingKoalaPlusValueBridgeView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: feature.systemImage)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(feature.tint)
                 .frame(width: 40, height: 40)
                 .background(feature.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -656,10 +656,10 @@ struct OnboardingKoalaPlusValueBridgeView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(feature.title)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(.white)
                 Text(feature.detail)
-                    .font(.subheadline.weight(.medium))
+                    .font(KoalaTypography.style(.subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -745,7 +745,7 @@ struct OnboardingTrialTimelineView: View {
 
     private var termsNote: some View {
         Text(termsText)
-            .font(.footnote.weight(.semibold))
+            .font(KoalaTypography.style(.footnote, weight: .semibold))
             .foregroundStyle(KoalaTheme.secondaryText)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -766,7 +766,7 @@ struct OnboardingTrialTimelineView: View {
                     Circle()
                         .fill(isVisible ? step.tint : Color.white.opacity(0.12))
                     Image(systemName: step.systemImage)
-                        .font(.subheadline.weight(.black))
+                        .font(KoalaTypography.style(.subheadline, weight: .black))
                         .foregroundStyle(isVisible ? .white : KoalaTheme.mutedText)
                 }
                 .frame(width: 42, height: 42)
@@ -781,14 +781,14 @@ struct OnboardingTrialTimelineView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(step.eyebrow)
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(step.tint)
                 Text(step.title)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(.white)
                 Text(step.detail)
-                    .font(.subheadline.weight(.medium))
+                    .font(KoalaTypography.style(.subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -903,7 +903,7 @@ struct OnboardingPurchaseSuccessUnlockView: View {
                     .frame(width: mascotSize, height: mascotSize)
 
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 39, weight: .black))
+                    .font(KoalaTypography.system(size: 39, weight: .black))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .background(Circle().fill(Color.white).padding(4))
                     .offset(x: mascotSize * 0.63, y: mascotSize * 0.55)
@@ -912,7 +912,7 @@ struct OnboardingPurchaseSuccessUnlockView: View {
                 if !reduceMotion {
                     ForEach(0..<5, id: \.self) { index in
                         Image(systemName: "sparkle")
-                            .font(.system(size: index.isMultiple(of: 2) ? 15 : 10, weight: .bold))
+                            .font(KoalaTypography.system(size: index.isMultiple(of: 2) ? 15 : 10, weight: .bold))
                             .foregroundStyle(index.isMultiple(of: 2) ? KoalaTheme.goodGreen : KoalaTheme.iris)
                             .offset(
                                 x: CGFloat(cos(Double(index) * 1.256)) * 112,
@@ -957,7 +957,7 @@ struct OnboardingPurchaseSuccessUnlockView: View {
             "\(displayMascotName) is ready. Your next screen can begin the saved plan.",
             systemImage: "arrow.right.circle.fill"
         )
-        .font(.subheadline.weight(.semibold))
+        .font(KoalaTypography.style(.subheadline, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -969,19 +969,19 @@ struct OnboardingPurchaseSuccessUnlockView: View {
     ) -> some View {
         VStack(spacing: 10) {
             Image(systemName: item.systemImage)
-                .font(.title3.weight(.bold))
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(item.tint)
                 .frame(width: 46, height: 46)
                 .background(item.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 
             Text(item.title)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Label("Unlocked", systemImage: "checkmark.circle.fill")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .foregroundStyle(KoalaTheme.goodGreen)
         }
         .padding(14)
@@ -1052,13 +1052,13 @@ private struct OnboardingChapterScaffold<Content: View>: View {
             Button(action: onPrimaryAction) {
                 HStack {
                     Text(primaryActionTitle)
-                        .font(.headline.weight(.bold))
+                        .font(KoalaTypography.style(.headline, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
 
                     Spacer()
 
                     Image(systemName: "arrow.right")
-                        .font(.headline.weight(.black))
+                        .font(KoalaTypography.style(.headline, weight: .black))
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.13), in: Circle())
                 }
@@ -1089,19 +1089,19 @@ private struct OnboardingChapterHeader: View {
     var body: some View {
         VStack(spacing: 9) {
             Text(eyebrow)
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1.25)
                 .foregroundStyle(eyebrowColor)
 
             Text(title)
-                .font(.system(size: 37, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
                 .foregroundStyle(textColor)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.76)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(subtitle)
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(secondaryTextColor)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

@@ -38,13 +38,13 @@ struct OnboardingHabitMomentumExplainer: View {
             VStack(spacing: 24) {
                 VStack(spacing: 10) {
                     Text("Small wins make habits easier to repeat")
-                        .font(.system(size: 37, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.78)
 
                     Text("Koala turns the routine into a clear loop you can come back to.")
-                        .font(.title3.weight(.medium))
+                        .font(KoalaTypography.style(.title3, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -62,7 +62,7 @@ struct OnboardingHabitMomentumExplainer: View {
                     "The goal is another good return—not a perfect streak.",
                     systemImage: "heart.circle.fill"
                 )
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
@@ -94,7 +94,7 @@ struct OnboardingHabitMomentumExplainer: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.12), in: Circle())
                 }
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 22)
                 .padding(.trailing, 10)
@@ -128,17 +128,17 @@ struct OnboardingHabitMomentumExplainer: View {
     private func momentumRow(_ step: HabitMomentumStep) -> some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: step.symbol)
-                .font(.headline.weight(.black))
+                .font(KoalaTypography.style(.headline, weight: .black))
                 .foregroundStyle(step.tint)
                 .frame(width: 48, height: 48)
                 .background(step.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(step.title)
-                    .font(.headline.weight(.heavy))
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(step.detail)
-                    .font(.subheadline.weight(.medium))
+                    .font(KoalaTypography.style(.subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }

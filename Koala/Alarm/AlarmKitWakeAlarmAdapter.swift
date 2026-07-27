@@ -16,7 +16,9 @@ struct KoalaWakeAlarmMetadata: AlarmMetadata {
 /// so Koala does not offer snooze. AlarmKit still owns and displays its system Stop action;
 /// that action cannot be removed by an app. Koala attaches the same foreground mission intent
 /// to both Stop and Start Mission, so either visible action persists the route and opens the app.
-/// The app must immediately take over with looping audio until the mission reports success.
+/// The app immediately takes over with looping audio and arms a disposable system
+/// mission guard. If the app is terminated, that guard alerts again and replaces itself
+/// until the persisted quest reaches a terminal state.
 @available(iOS 26.0, *)
 actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
     private let manager: AlarmManager
@@ -95,6 +97,54 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
             schedule: Self.alarmKitSchedule(from: request.schedule),
             attributes: attributes,
             secondaryIntent: openTestIntent,
+            sound: try alertSound(for: request.sound)
+        )
+
+        do {
+            let alarm = try await manager.schedule(id: request.id, configuration: configuration)
+            return Self.snapshot(from: alarm)
+        } catch {
+            throw map(error, operation: .schedule)
+        }
+    }
+
+    func scheduleMissionGuard(
+        _ request: WakeMissionGuardRequest
+    ) async throws -> SystemWakeAlarmSnapshot {
+        try requireAuthorization()
+        try request.validate(now: now())
+
+        let metadata = KoalaWakeAlarmMetadata(
+            alarmID: request.sourceAlarmID,
+            missionID: request.missionID,
+            soundID: request.sound.id
+        )
+        let continueQuestButton = AlarmButton(
+            text: "Continue Quest",
+            textColor: .white,
+            systemImageName: "figure.run"
+        )
+        let attributes = AlarmAttributes(
+            presentation: AlarmPresentation(
+                alert: makeAlert(
+                    title: "Quest unfinished",
+                    startMissionButton: continueQuestButton
+                )
+            ),
+            metadata: metadata,
+            tintColor: KoalaTheme.coral
+        )
+        let missionHandoffIntent = StartWakeMissionIntent(
+            alarmID: request.sourceAlarmID,
+            missionID: request.missionID,
+            soundID: request.sound.id,
+            guardAlarmID: request.id
+        )
+        let configuration = AlarmManager.AlarmConfiguration<KoalaWakeAlarmMetadata>.alarm(
+            schedule: .fixed(request.fireDate),
+            attributes: attributes,
+            stopIntent: missionHandoffIntent,
+            secondaryIntent: missionHandoffIntent,
             sound: try alertSound(for: request.sound)
         )
 

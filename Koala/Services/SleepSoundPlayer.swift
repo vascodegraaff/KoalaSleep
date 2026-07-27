@@ -12,6 +12,26 @@ final class SleepSoundPlayer: ObservableObject {
     private var audioPlayer: AVAudioPlayer?
     private var stopTask: Task<Void, Never>?
 
+    /// Starts the requested sound unless that exact sound is already producing audio.
+    /// This is intentionally stronger than checking `isPlaying`: a shared audio-session
+    /// reconfiguration can pause AVFoundation while leaving our published UI state stale.
+    func ensurePlaying(_ soundscape: Soundscape, durationMinutes: Double? = nil) {
+        guard soundscape.id != KoalaSeedData.noSoundscapeID else {
+            stop()
+            return
+        }
+
+        let playbackIsActive = audioPlayer?.isPlaying == true
+            || (engine?.isRunning == true && playerNode?.isPlaying == true)
+        guard currentSoundID == soundscape.id, playbackIsActive else {
+            play(soundscape, durationMinutes: durationMinutes)
+            return
+        }
+
+        isPlaying = true
+        errorMessage = nil
+    }
+
     func play(_ soundscape: Soundscape, durationMinutes: Double? = nil) {
         stop()
         errorMessage = nil
@@ -22,13 +42,17 @@ final class SleepSoundPlayer: ObservableObject {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
+            // Preserve measurement mode when the sleep recorder already owns the shared
+            // session. Switching modes mid-capture can pause both the recorder and player.
+            let mode = session.category == .playAndRecord ? session.mode : .default
+            try session.setCategory(.playAndRecord, mode: mode, options: [.defaultToSpeaker, .mixWithOthers])
             try session.setActive(true)
+            try Self.routeBuiltInAudioToSpeaker(session)
 
             if let audioURL = Self.bundledAudioURL(for: soundscape.id) {
                 let audioPlayer = try AVAudioPlayer(contentsOf: audioURL)
                 audioPlayer.numberOfLoops = -1
-                audioPlayer.volume = 0.85
+                audioPlayer.volume = 1
                 audioPlayer.prepareToPlay()
 
                 guard audioPlayer.play() else {
@@ -56,6 +80,7 @@ final class SleepSoundPlayer: ObservableObject {
 
             self.engine = engine
             self.playerNode = playerNode
+            playerNode.volume = 1
             currentSoundID = soundscape.id
             isPlaying = true
             scheduleStop(after: durationMinutes)
@@ -110,6 +135,16 @@ final class SleepSoundPlayer: ObservableObject {
         }
 
         return Bundle.main.url(forResource: fileName, withExtension: "m4a")
+    }
+
+    private nonisolated static func routeBuiltInAudioToSpeaker(_ session: AVAudioSession) throws {
+        let builtInPorts: Set<AVAudioSession.Port> = [.builtInReceiver, .builtInSpeaker]
+        let hasExternalOutput = session.currentRoute.outputs.contains {
+            !builtInPorts.contains($0.portType)
+        }
+        if !hasExternalOutput {
+            try session.overrideOutputAudioPort(.speaker)
+        }
     }
 
     private nonisolated static func makeLoopBuffer(soundID: String, sampleRate: Double) throws -> AVAudioPCMBuffer {

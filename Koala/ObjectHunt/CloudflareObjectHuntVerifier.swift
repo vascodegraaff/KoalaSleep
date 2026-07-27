@@ -27,9 +27,6 @@ enum ObjectHuntRemoteVerificationResult: Equatable, Sendable {
     func questCompletionOutcome(
         for target: ObjectHuntTarget
     ) -> WakeQuestVerificationOutcome? {
-        if target == .madeBed, case .unavailable = self {
-            return nil
-        }
         return questCompletionOutcome
     }
 }

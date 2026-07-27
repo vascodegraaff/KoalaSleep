@@ -255,12 +255,12 @@ struct VerifiedSocialProofView: View {
     private var header: some View {
         VStack(spacing: 9) {
             Text(content.eyebrow.uppercased())
-                .font(.caption.weight(.heavy))
+                .font(KoalaTypography.style(.caption, weight: .heavy))
                 .tracking(1.4)
                 .foregroundStyle(KoalaTheme.iris)
 
             Text(content.title)
-                .font(.largeTitle.weight(.bold))
+                .font(KoalaTypography.style(.largeTitle, weight: .bold))
                 .tracking(-0.5)
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
@@ -281,7 +281,7 @@ struct VerifiedSocialProofView: View {
                 .frame(width: graphicSize * 0.77, height: graphicSize * 0.77)
 
             Image(systemName: content.symbolName)
-                .font(.system(size: graphicSize * 0.32, weight: .bold))
+                .font(KoalaTypography.system(size: graphicSize * 0.32, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
 
             ForEach(0 ..< 3, id: \.self) { index in
@@ -311,7 +311,7 @@ struct VerifiedSocialProofView: View {
             Divider()
 
             Label(content.sourceDisclosure, systemImage: "checkmark.seal.fill")
-                .font(.caption.weight(.semibold))
+                .font(KoalaTypography.style(.caption, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,17 +335,17 @@ struct VerifiedSocialProofView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("“\(quote)”")
-                .font(.title2.weight(.bold))
+                .font(KoalaTypography.style(.title2, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(attribution)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
 
             if let context {
                 Text(context)
-                    .font(.subheadline)
+                    .font(KoalaTypography.style(.subheadline))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -360,7 +360,7 @@ struct VerifiedSocialProofView: View {
     ) -> some View {
         VStack(spacing: 10) {
             Text(VerifiedSocialProofContent.ratingText(value))
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                .font(KoalaTypography.system(.largeTitle, design: .rounded, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
 
             HStack(spacing: 7) {
@@ -369,10 +369,10 @@ struct VerifiedSocialProofView: View {
                         .foregroundStyle(KoalaTheme.amber)
                 }
             }
-            .font(.title3)
+            .font(KoalaTypography.style(.title3))
 
             Text("\(reviewCount.formatted()) ratings · \(storefront) App Store")
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
         }
@@ -382,12 +382,12 @@ struct VerifiedSocialProofView: View {
     private func outcome(statement: String, cohort: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(statement)
-                .font(.title2.weight(.bold))
+                .font(KoalaTypography.style(.title2, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             Label(cohort, systemImage: "person.3.fill")
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
         }

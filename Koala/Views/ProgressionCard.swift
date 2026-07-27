@@ -54,7 +54,7 @@ struct CompactProgressionStatus: View {
                     Spacer(minLength: 8)
                     Text("\(progress.xpNeededForNextLevel) XP to Level \(progress.level + 1)")
                 }
-                .font(.caption.weight(.semibold))
+                .font(KoalaTypography.style(.caption, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
             }
         }
@@ -67,11 +67,10 @@ struct CompactProgressionStatus: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Level \(progress.level)")
-                        .font(.headline.weight(.heavy))
-                        .fontDesign(.rounded)
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("\(progress.totalXP) XP total")
-                        .font(.subheadline.weight(.bold))
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
                         .foregroundStyle(KoalaTheme.iris)
                 }
             }
@@ -82,7 +81,7 @@ struct CompactProgressionStatus: View {
                 Text("\(progress.xpIntoLevel) / \(levelXPGoal) XP in this level")
                 Text("\(progress.xpNeededForNextLevel) XP to Level \(progress.level + 1)")
             }
-            .font(.caption.weight(.semibold))
+            .font(KoalaTypography.style(.caption, weight: .semibold))
             .foregroundStyle(KoalaTheme.inkSub)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -93,7 +92,7 @@ struct CompactProgressionStatus: View {
             Circle()
                 .fill(KoalaTheme.iris.opacity(0.14))
             Image(systemName: "sparkles")
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
         }
         .frame(width: 42, height: 42)
@@ -103,12 +102,11 @@ struct CompactProgressionStatus: View {
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("Level \(progress.level)")
-                .font(.headline.weight(.heavy))
-                .fontDesign(.rounded)
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
             Spacer(minLength: 8)
             Text("\(progress.totalXP) XP total")
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
         }
     }
@@ -136,24 +134,24 @@ struct ProgressionCard: View {
                         Circle()
                             .fill(KoalaTheme.iris.opacity(0.14))
                         Image(systemName: "sparkles")
-                            .font(.system(size: 20, weight: .heavy))
+                            .font(KoalaTypography.system(size: 20, weight: .heavy))
                             .foregroundStyle(KoalaTheme.iris)
                     }
                     .frame(width: 46, height: 46)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Level \(level.level)")
-                            .font(.system(size: 22, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(size: 22, weight: .heavy, design: .rounded))
                             .foregroundStyle(KoalaTheme.ink)
                         Text("\(level.totalXP) XP total")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(KoalaTypography.system(size: 14, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                     }
 
                     Spacer(minLength: 8)
 
                     Text("\(level.xpNeededForNextLevel) XP to go")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(KoalaTypography.system(size: 13, weight: .bold))
                         .foregroundStyle(KoalaTheme.iris)
                 }
 
@@ -162,7 +160,7 @@ struct ProgressionCard: View {
                     .background(KoalaTheme.cardTrack, in: Capsule())
 
                 Text("Complete your wake quest and morning routine to level up your Koala.")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }

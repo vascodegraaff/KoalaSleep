@@ -161,6 +161,7 @@ final class AlarmPlayer: ObservableObject {
 }
 
 enum AlarmToneGenerator {
+    static let soundResourceVersion = 3
     private static let sampleRate = 44_100.0
 
     static func playerURL(for sound: AlarmSound) -> URL? {
@@ -385,14 +386,25 @@ enum AlarmToneGenerator {
             )
         }
 
-        return wavData(samples: normalizedPCMSamples(from: samples), sampleRate: Int(sampleRate))
+        return wavData(samples: masteredPCMSamples(from: samples), sampleRate: Int(sampleRate))
     }
 
-    private static func normalizedPCMSamples(from samples: [Double]) -> [Int16] {
+    /// AlarmKit respects the user's device alarm volume, which apps cannot raise.
+    /// Master the source close to full scale and gently compress its dynamics so the
+    /// selected tone makes effective use of that volume without digital clipping.
+    private static func masteredPCMSamples(from samples: [Double]) -> [Int16] {
         let peak = samples.reduce(0) { max($0, abs($1)) }
-        let scale = peak > 0.92 ? 0.92 / peak : 1
+        guard peak > 0 else {
+            return samples.map { _ in 0 }
+        }
+
+        let peakScale = 1 / peak
+        let drive = 1.6
+        let compressionCeiling = tanh(drive)
         return samples.map { sample in
-            let clamped = max(-1, min(1, sample * scale))
+            let normalized = max(-1, min(1, sample * peakScale))
+            let mastered = tanh(normalized * drive) / compressionCeiling * 0.98
+            let clamped = max(-0.98, min(0.98, mastered))
             return Int16(clamped * 32_767)
         }
     }

@@ -42,7 +42,7 @@ struct AlarmChimePickerView: View {
 
             if previewFailed {
                 Label("Preview unavailable. Check your audio output and try again.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.amber)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("alarm-chime.preview-error")
@@ -54,11 +54,11 @@ struct AlarmChimePickerView: View {
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Alarm chime")
-                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.primaryText)
 
             Text("Tap a sound to select it and hear a preview.")
-                .font(.system(size: 14, weight: .semibold))
+                .font(KoalaTypography.system(size: 14, weight: .semibold))
                 .foregroundStyle(KoalaTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -73,18 +73,18 @@ struct AlarmChimePickerView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: sound.symbol)
-                    .font(.system(size: 17, weight: .heavy))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy))
                     .foregroundStyle(sound.tint)
                     .frame(width: 40, height: 40)
                     .background(sound.tint.opacity(0.15), in: Circle())
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(sound.title)
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
 
                     Text(sound.detail)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -93,7 +93,7 @@ struct AlarmChimePickerView: View {
                 Spacer(minLength: 4)
 
                 Image(systemName: trailingSymbol(isSelected: isSelected, isPreviewing: isPreviewing))
-                    .font(.system(size: 23, weight: .semibold))
+                    .font(KoalaTypography.system(size: 23, weight: .semibold))
                     .foregroundStyle(
                         isPreviewing
                             ? sound.tint
@@ -132,7 +132,7 @@ struct AlarmChimePickerView: View {
             Image(systemName: "speaker.wave.2.fill")
                 .foregroundStyle(KoalaTheme.teal)
         }
-        .font(.system(size: 13, weight: .semibold))
+        .font(KoalaTypography.system(size: 13, weight: .semibold))
         .foregroundStyle(KoalaTheme.secondaryText)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 4)

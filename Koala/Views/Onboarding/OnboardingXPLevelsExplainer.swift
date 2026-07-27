@@ -151,13 +151,13 @@ struct OnboardingXPLevelsExplainer: View {
     private var header: some View {
         VStack(spacing: 10) {
             Text("Actions earn XP")
-                .font(.system(size: 38, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 38, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
 
             Text("XP records the things you complete. It fills your level progress and can open optional challenges.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -169,14 +169,14 @@ struct OnboardingXPLevelsExplainer: View {
         VStack(spacing: 16) {
             HStack {
                 Text("ONE REAL EXAMPLE")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1)
                     .foregroundStyle(KoalaTheme.iris)
 
                 Spacer()
 
                 Text("Not your live balance")
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -198,7 +198,7 @@ struct OnboardingXPLevelsExplainer: View {
     private var actionAwardRow: some View {
         HStack(spacing: 13) {
             Image(systemName: exampleAction.systemImage)
-                .font(.title3.weight(.bold))
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(exampleAction.tint)
                 .frame(width: 46, height: 46)
                 .background(
@@ -208,18 +208,18 @@ struct OnboardingXPLevelsExplainer: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(exampleAction.title)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text("Completed")
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(KoalaTheme.goodGreen)
             }
 
             Spacer(minLength: 8)
 
             Label("+\(awardXP) XP", systemImage: "sparkles")
-                .font(.subheadline.weight(.black))
+                .font(KoalaTypography.style(.subheadline, weight: .black))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
@@ -255,8 +255,7 @@ struct OnboardingXPLevelsExplainer: View {
                     Circle()
                         .fill(KoalaTheme.iris.opacity(0.14))
                     Text("\(displayedLevel.level)")
-                        .font(.headline.weight(.black))
-                        .fontDesign(.rounded)
+                        .font(KoalaTypography.style(.headline, weight: .black))
                         .foregroundStyle(KoalaTheme.iris)
                         .contentTransition(.numericText())
                 }
@@ -264,11 +263,10 @@ struct OnboardingXPLevelsExplainer: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Level \(displayedLevel.level)")
-                        .font(.headline.weight(.heavy))
-                        .fontDesign(.rounded)
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("\(displayedLevel.totalXP) XP total")
-                        .font(.subheadline.weight(.bold))
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
                         .foregroundStyle(KoalaTheme.iris)
                         .contentTransition(.numericText())
                 }
@@ -276,7 +274,7 @@ struct OnboardingXPLevelsExplainer: View {
                 Spacer(minLength: 8)
 
                 Text("\(displayedLevel.xpNeededForNextLevel) to next level")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.trailing)
                     .contentTransition(.numericText())
@@ -292,7 +290,7 @@ struct OnboardingXPLevelsExplainer: View {
 
             if afterLevel.level > beforeLevel.level {
                 Text(phase.hasAppliedAward ? "Level \(afterLevel.level) reached" : "This award reaches the next level")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .contentTransition(.opacity)
             }
@@ -305,7 +303,7 @@ struct OnboardingXPLevelsExplainer: View {
     private var unlockProgress: some View {
         HStack(spacing: 14) {
             Image(systemName: unlockIsEarned ? "trophy.fill" : unlock.systemImage)
-                .font(.title3.weight(.bold))
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(unlockIsEarned ? KoalaTheme.amber : KoalaTheme.inkMuted)
                 .frame(width: 44, height: 44)
                 .background(
@@ -317,11 +315,11 @@ struct OnboardingXPLevelsExplainer: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(unlock.title)
-                        .font(.subheadline.weight(.bold))
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                     Spacer()
                     Text(unlockIsEarned ? "Unlocked" : "\(displayedUnlockXP) / \(max(1, unlock.requiredXP)) XP")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .foregroundStyle(unlockIsEarned ? KoalaTheme.goodGreen : KoalaTheme.inkSub)
                         .contentTransition(.numericText())
                 }
@@ -338,7 +336,7 @@ struct OnboardingXPLevelsExplainer: View {
                 )
 
                 Text(unlock.detail)
-                    .font(.caption.weight(.medium))
+                    .font(KoalaTypography.style(.caption, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -354,7 +352,7 @@ struct OnboardingXPLevelsExplainer: View {
     private var realRewardGrid: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WHAT EARNS XP")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1)
                 .foregroundStyle(KoalaTheme.inkSub)
 
@@ -373,11 +371,11 @@ struct OnboardingXPLevelsExplainer: View {
     private var rulesNote: some View {
         VStack(alignment: .leading, spacing: 9) {
             Label("Earned, never bought", systemImage: "checkmark.shield.fill")
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.goodGreen)
 
             Text("XP comes from completed actions—not purchases, hours slept, or a sleep-quality score. The daily limit is \(XPProgressionRules.maximumXPPerDay) XP.")
-                .font(.footnote.weight(.medium))
+                .font(KoalaTypography.style(.footnote, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -391,12 +389,12 @@ struct OnboardingXPLevelsExplainer: View {
         Button(action: onContinue) {
             HStack {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -468,7 +466,7 @@ struct OnboardingXPLevelsExplainer: View {
 
     private func rewardIcon(_ reward: OnboardingXPActionExample) -> some View {
         Image(systemName: reward.systemImage)
-            .font(.subheadline.weight(.bold))
+            .font(KoalaTypography.style(.subheadline, weight: .bold))
             .foregroundStyle(reward.tint)
             .frame(width: 34, height: 34)
             .background(reward.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -477,14 +475,14 @@ struct OnboardingXPLevelsExplainer: View {
 
     private func rewardTitle(_ reward: OnboardingXPActionExample) -> some View {
         Text(reward.title)
-            .font(.subheadline.weight(.bold))
+            .font(KoalaTypography.style(.subheadline, weight: .bold))
             .foregroundStyle(KoalaTheme.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func rewardXPText(_ reward: OnboardingXPActionExample) -> some View {
         Text("+\(reward.kind.xpValue) XP")
-            .font(.caption.weight(.black))
+            .font(KoalaTypography.style(.caption, weight: .black))
             .foregroundStyle(reward.tint)
     }
 
@@ -552,7 +550,7 @@ struct OnboardingLeagueProgressExplainer: View {
             VStack(spacing: 24) {
                 VStack(spacing: 10) {
                     Image(systemName: "trophy.fill")
-                        .font(.system(size: 54, weight: .black))
+                        .font(KoalaTypography.system(size: 54, weight: .black))
                         .foregroundStyle(KoalaTheme.amber)
                         .frame(width: 112, height: 112)
                         .background(KoalaTheme.amber.opacity(0.14), in: Circle())
@@ -560,7 +558,7 @@ struct OnboardingLeagueProgressExplainer: View {
                         .rotationEffect(.degrees(hasRevealedUnlock && !reduceMotion ? 0 : -8))
 
                     Text("Your first XP moves you up")
-                        .font(.system(size: 37, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .multilineTextAlignment(.center)
                 }
@@ -568,11 +566,11 @@ struct OnboardingLeagueProgressExplainer: View {
                 VStack(spacing: 14) {
                     HStack {
                         Text(KoalaLeagueRules.firstLeagueName)
-                            .font(.title3.weight(.heavy))
+                            .font(KoalaTypography.style(.title3, weight: .heavy))
                             .foregroundStyle(KoalaTheme.ink)
                         Spacer()
                         Text("\(Int((Double(currentXP) * displayedProgress / max(progress, 0.0001)).rounded())) / \(requiredXP) XP")
-                            .font(.headline.weight(.black))
+                            .font(KoalaTypography.style(.headline, weight: .black))
                             .foregroundStyle(KoalaTheme.goodGreen)
                             .monospacedDigit()
                             .contentTransition(.numericText())
@@ -583,7 +581,7 @@ struct OnboardingLeagueProgressExplainer: View {
                         .background(KoalaTheme.cardTrack, in: Capsule())
 
                     Label("Weekly league unlocked", systemImage: "checkmark.seal.fill")
-                        .font(.headline.weight(.bold))
+                        .font(KoalaTypography.style(.headline, weight: .bold))
                         .foregroundStyle(KoalaTheme.goodGreen)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(hasRevealedUnlock ? 1 : 0)
@@ -620,7 +618,7 @@ struct OnboardingLeagueProgressExplainer: View {
                         .frame(width: 42, height: 42)
                         .background(Color.white.opacity(0.12), in: Circle())
                 }
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 22)
                 .padding(.trailing, 10)

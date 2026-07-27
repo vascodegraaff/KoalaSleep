@@ -6,37 +6,52 @@ struct AccountSignInSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var accountSession: AccountSessionController
 
+    let authenticationMode: AccountAuthenticationMode
+    let onAuthenticated: () -> Void
+
+    init(
+        authenticationMode: AccountAuthenticationMode = .createIfNeeded,
+        onAuthenticated: @escaping () -> Void = {}
+    ) {
+        self.authenticationMode = authenticationMode
+        self.onAuthenticated = onAuthenticated
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 22) {
                 VStack(spacing: 8) {
-                    Text("Your Koala account")
-                        .font(.largeTitle.weight(.black))
+                    Text(title)
+                        .font(KoalaTypography.style(.largeTitle, weight: .black))
                         .foregroundStyle(KoalaTheme.ink)
 
-                    Text("Create an account or sign in with a secure identity provider.")
-                        .font(.subheadline.weight(.medium))
+                    Text(subtitle)
+                        .font(KoalaTypography.style(.subheadline, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .multilineTextAlignment(.center)
                 }
 
-                KoalaAccountProviderButtons()
+                KoalaAccountProviderButtons(
+                    authenticationMode: authenticationMode,
+                    onAuthenticationSucceeded: handleAuthenticationSucceeded,
+                    onUITestProviderSelection: uiTestProviderSelection
+                )
 
                 if accountSession.isWorking {
                     ProgressView("Signing in…")
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                 }
 
                 if let errorMessage = accountSession.errorMessage {
                     Text(errorMessage)
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.amber)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("Koala stores provider identity details and account sessions, never your Apple or Google password.")
-                    .font(.caption.weight(.medium))
+                Text(footer)
+                    .font(KoalaTypography.style(.caption, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .multilineTextAlignment(.center)
             }
@@ -54,19 +69,72 @@ struct AccountSignInSheet: View {
             .onAppear {
                 accountSession.clearError()
             }
-            .onChange(of: accountSession.user?.id) { _, userID in
-                if userID != nil {
-                    dismiss()
-                }
+        }
+    }
+
+    private var title: String {
+        switch authenticationMode {
+        case .existingAccount: "Welcome back"
+        case .createIfNeeded: "Your Koala account"
+        }
+    }
+
+    private var subtitle: String {
+        switch authenticationMode {
+        case .existingAccount:
+            "Use the Apple or Google account you previously used with Koala."
+        case .createIfNeeded:
+            "Create an account or sign in with a secure identity provider."
+        }
+    }
+
+    private var footer: String {
+        switch authenticationMode {
+        case .existingAccount:
+            "New to Koala? Close this and tap Get Started. Your account is created after onboarding."
+        case .createIfNeeded:
+            "Koala stores provider identity details and account sessions, never your Apple or Google password."
+        }
+    }
+
+    private var uiTestProviderSelection: ((AccountProvider) -> Void)? {
+        guard let result = AppConfiguration.accountAuthenticationUITestResult else {
+            return nil
+        }
+        return { _ in
+            accountSession.clearError()
+            switch result {
+            case .existingAccount:
+                handleAuthenticationSucceeded()
+            case .accountNotFound:
+                accountSession.errorMessage =
+                    "No Koala account found. Complete onboarding to create one."
             }
         }
+    }
+
+    private func handleAuthenticationSucceeded() {
+        dismiss()
+        onAuthenticated()
     }
 }
 
 struct KoalaAccountProviderButtons: View {
     @EnvironmentObject private var accountSession: AccountSessionController
 
-    var onUITestProviderSelection: ((AccountProvider) -> Void)? = nil
+    let authenticationMode: AccountAuthenticationMode
+    let onAuthenticationSucceeded: () -> Void
+    let onUITestProviderSelection: ((AccountProvider) -> Void)?
+
+    init(
+        authenticationMode: AccountAuthenticationMode = .createIfNeeded,
+        onAuthenticationSucceeded: @escaping () -> Void = {},
+        onUITestProviderSelection: ((AccountProvider) -> Void)? = nil
+    ) {
+        self.authenticationMode = authenticationMode
+        self.onAuthenticationSucceeded = onAuthenticationSucceeded
+        self.onUITestProviderSelection = onUITestProviderSelection
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -81,7 +149,12 @@ struct KoalaAccountProviderButtons: View {
                 .accessibilityIdentifier("account.signin.apple")
             } else {
                 SignInWithAppleButton(.continue) { request in
-                    request.requestedScopes = [.fullName, .email]
+                    // Existing-account lookup only needs Apple's stable subject.
+                    // Keep contact scopes for the account-creation step at the end
+                    // of onboarding, where Koala can actually use them.
+                    request.requestedScopes = authenticationMode == .existingAccount
+                        ? []
+                        : [.fullName, .email]
                     accountSession.clearError()
                 } onCompletion: { result in
                     switch result {
@@ -91,7 +164,13 @@ struct KoalaAccountProviderButtons: View {
                             return
                         }
                         Task {
-                            await accountSession.signInWithApple(credential: credential)
+                            let didAuthenticate = await accountSession.signInWithApple(
+                                credential: credential,
+                                mode: authenticationMode
+                            )
+                            if didAuthenticate {
+                                onAuthenticationSucceeded()
+                            }
                         }
                     case .failure(let error):
                         if (error as? ASAuthorizationError)?.code != .canceled {
@@ -113,7 +192,14 @@ struct KoalaAccountProviderButtons: View {
                     onUITestProviderSelection(.google)
                 } else {
                     accountSession.clearError()
-                    Task { await accountSession.signInWithGoogle() }
+                    Task {
+                        let didAuthenticate = await accountSession.signInWithGoogle(
+                            mode: authenticationMode
+                        )
+                        if didAuthenticate {
+                            onAuthenticationSucceeded()
+                        }
+                    }
                 }
             } label: {
                 KoalaProviderButtonLabel(provider: .google)
@@ -134,7 +220,7 @@ private struct KoalaProviderButtonLabel: View {
             providerMark
 
             Text(provider == .apple ? "Continue with Apple" : "Continue with Google")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
         }
         .foregroundStyle(provider == .apple ? Color.white : Color(hex: 0x1F1F1F))
         .frame(maxWidth: .infinity)
@@ -157,7 +243,7 @@ private struct KoalaProviderButtonLabel: View {
         switch provider {
         case .apple:
             Image(systemName: "apple.logo")
-                .font(.title3.weight(.semibold))
+                .font(KoalaTypography.style(.title3, weight: .semibold))
                 .frame(width: 22, height: 22)
                 .accessibilityHidden(true)
         case .google:
@@ -176,7 +262,7 @@ private struct GoogleBrandMark: View {
                 .accessibilityHidden(true)
         } else {
             Text("G")
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(Color(hex: 0x4285F4))
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)

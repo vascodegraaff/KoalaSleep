@@ -50,7 +50,7 @@ struct HomeStreakSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sleep rhythm")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 28,
                         relativeTo: .title,
                         weight: .heavy,
@@ -60,7 +60,7 @@ struct HomeStreakSheet: View {
 
                 Text("Your real tracked progress")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Medium",
+                        KoalaTypography.bodyFamilyName,
                         size: 14,
                         relativeTo: .subheadline,
                         weight: .medium
@@ -74,7 +74,7 @@ struct HomeStreakSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(KoalaTypography.system(size: 15, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.76), in: Circle())
@@ -90,7 +90,7 @@ struct HomeStreakSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(progress.weekStreak)")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 64,
                         relativeTo: .largeTitle,
                         weight: .heavy,
@@ -101,7 +101,7 @@ struct HomeStreakSheet: View {
 
                 Text("week streak")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 25,
                         relativeTo: .title2,
                         weight: .heavy,
@@ -111,7 +111,7 @@ struct HomeStreakSheet: View {
 
                 Text(streakSupportText)
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Medium",
+                        KoalaTypography.bodyFamilyName,
                         size: 14,
                         relativeTo: .subheadline,
                         weight: .medium
@@ -123,7 +123,7 @@ struct HomeStreakSheet: View {
             Spacer(minLength: 0)
 
             Image(systemName: "flame.fill")
-                .font(.system(size: 78, weight: .black))
+                .font(KoalaTypography.system(size: 78, weight: .black))
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Color(hex: 0xffb13b), Color(hex: 0xff5a3d)],
@@ -148,7 +148,7 @@ struct HomeStreakSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(progress.isWeeklyGoalComplete ? "Week complete" : "This week")
                         .font(KoalaTypography.replacingCustom(
-                            "AvenirNext-DemiBold",
+                            KoalaTypography.bodyFamilyName,
                             size: 19,
                             relativeTo: .headline,
                             weight: .semibold,
@@ -158,7 +158,7 @@ struct HomeStreakSheet: View {
 
                     Text(currentWeekDetail)
                         .font(KoalaTypography.replacingCustom(
-                            "AvenirNext-Medium",
+                            KoalaTypography.bodyFamilyName,
                             size: 14,
                             relativeTo: .subheadline,
                             weight: .medium
@@ -171,7 +171,7 @@ struct HomeStreakSheet: View {
 
                 Text("\(min(progress.currentWeekCount, RhythmProgress.weeklyGoal)) / \(RhythmProgress.weeklyGoal)")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 18,
                         relativeTo: .headline,
                         weight: .heavy,
@@ -188,7 +188,7 @@ struct HomeStreakSheet: View {
             HStack(spacing: 8) {
                 ForEach(0..<RhythmProgress.weeklyGoal, id: \.self) { index in
                     Image(systemName: index < progress.currentWeekCount ? "heart.fill" : "heart")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(KoalaTypography.system(size: 22, weight: .bold))
                         .foregroundStyle(
                             index < progress.currentWeekCount
                                 ? KoalaTheme.heart
@@ -214,7 +214,7 @@ struct HomeStreakSheet: View {
             HStack {
                 Text(visibleMonth.formatted(.dateTime.month(.wide).year()))
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Heavy",
+                        KoalaTypography.bodyFamilyName,
                         size: 22,
                         relativeTo: .title2,
                         weight: .heavy,
@@ -232,7 +232,7 @@ struct HomeStreakSheet: View {
                 ForEach(weekdayHeaders, id: \.self) { symbol in
                     Text(symbol)
                         .font(KoalaTypography.replacingCustom(
-                            "AvenirNext-DemiBold",
+                            KoalaTypography.bodyFamilyName,
                             size: 12,
                             relativeTo: .caption,
                             weight: .semibold
@@ -261,7 +261,7 @@ struct HomeStreakSheet: View {
     private var rhythmRuleCard: some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 21, weight: .bold))
+                .font(KoalaTypography.system(size: 21, weight: .bold))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .frame(width: 42, height: 42)
                 .background(KoalaTheme.goodGreen.opacity(0.12), in: Circle())
@@ -270,7 +270,7 @@ struct HomeStreakSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("What fills a heart?")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-DemiBold",
+                        KoalaTypography.bodyFamilyName,
                         size: 17,
                         relativeTo: .headline,
                         weight: .semibold,
@@ -280,7 +280,7 @@ struct HomeStreakSheet: View {
 
                 Text("Track sleep close to your plan or complete your scheduled wake-up alarm. Five rhythm nights complete a week.")
                     .font(KoalaTypography.replacingCustom(
-                        "AvenirNext-Medium",
+                        KoalaTypography.bodyFamilyName,
                         size: 14,
                         relativeTo: .subheadline,
                         weight: .medium
@@ -328,7 +328,7 @@ struct HomeStreakSheet: View {
             }
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .heavy))
+                .font(KoalaTypography.system(size: 14, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .frame(width: 42, height: 42)
                 .background(KoalaTheme.cardTrack, in: Circle())
@@ -343,7 +343,7 @@ struct HomeStreakSheet: View {
 
         return Text(day.formatted(.dateTime.day()))
             .font(KoalaTypography.replacingCustom(
-                "AvenirNext-DemiBold",
+                KoalaTypography.bodyFamilyName,
                 size: 14,
                 relativeTo: .body,
                 weight: .semibold
@@ -461,11 +461,11 @@ struct HomeXPSheet: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your XP")
-                    .font(.custom("AvenirNext-Heavy", size: 28, relativeTo: .title))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 28, relativeTo: .title, weight: .heavy, role: .display))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text("Progress from completed actions")
-                    .font(.custom("AvenirNext-Medium", size: 14, relativeTo: .subheadline))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -475,7 +475,7 @@ struct HomeXPSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(KoalaTypography.system(size: 15, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.76), in: Circle())
@@ -494,7 +494,7 @@ struct HomeXPSheet: View {
                         .fill(KoalaTheme.iris.opacity(0.12))
 
                     Image(systemName: "sparkles")
-                        .font(.system(size: 28, weight: .heavy))
+                        .font(KoalaTypography.system(size: 28, weight: .heavy))
                         .foregroundStyle(KoalaTheme.iris)
                 }
                 .frame(width: 64, height: 64)
@@ -502,12 +502,12 @@ struct HomeXPSheet: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(level.totalXP) XP")
-                        .font(.custom("AvenirNext-Heavy", size: 36, relativeTo: .largeTitle))
+                        .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 36, relativeTo: .largeTitle, weight: .heavy, role: .display))
                         .foregroundStyle(KoalaTheme.ink)
                         .monospacedDigit()
 
                     Text("Level \(level.level)")
-                        .font(.custom("AvenirNext-DemiBold", size: 17, relativeTo: .headline))
+                        .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 17, relativeTo: .headline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.iris)
                 }
 
@@ -528,7 +528,7 @@ struct HomeXPSheet: View {
                     Spacer()
                     Text("\(level.xpNeededForNextLevel) to level \(level.level + 1)")
                 }
-                .font(.custom("AvenirNext-DemiBold", size: 12, relativeTo: .caption))
+                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 12, relativeTo: .caption, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .monospacedDigit()
             }
@@ -547,7 +547,7 @@ struct HomeXPSheet: View {
         } label: {
             HStack(spacing: 13) {
                 Image(systemName: "trophy.fill")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(KoalaTypography.system(size: 19, weight: .bold))
                     .foregroundStyle(KoalaTheme.gold)
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
@@ -555,9 +555,9 @@ struct HomeXPSheet: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Open leaderboard")
-                        .font(.custom("AvenirNext-DemiBold", size: 17, relativeTo: .headline))
+                        .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 17, relativeTo: .headline, weight: .semibold))
                     Text("\(progression.currentWeekXP) XP earned this week")
-                        .font(.custom("AvenirNext-Medium", size: 13, relativeTo: .subheadline))
+                        .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 13, relativeTo: .subheadline, weight: .medium))
                         .opacity(0.78)
                         .monospacedDigit()
                 }
@@ -565,7 +565,7 @@ struct HomeXPSheet: View {
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 15, weight: .black))
+                    .font(KoalaTypography.system(size: 15, weight: .black))
                     .accessibilityHidden(true)
             }
             .foregroundStyle(.white)
@@ -582,7 +582,7 @@ struct HomeXPSheet: View {
     private var earningActionsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WAYS TO EARN XP")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1)
                 .foregroundStyle(KoalaTheme.inkSub)
 
@@ -603,7 +603,7 @@ struct HomeXPSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: rewardKind.homeSymbol)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(KoalaTypography.system(size: 17, weight: .bold))
                     .foregroundStyle(rewardKind.homeTint)
                     .frame(width: 38, height: 38)
                     .background(
@@ -615,13 +615,13 @@ struct HomeXPSheet: View {
                 Spacer()
 
                 Text("+\(rewardKind.xpValue)")
-                    .font(.custom("AvenirNext-Heavy", size: 14, relativeTo: .subheadline))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .heavy))
                     .foregroundStyle(rewardKind.homeTint)
                     .monospacedDigit()
             }
 
             Text(rewardKind.homeTitle)
-                .font(.custom("AvenirNext-DemiBold", size: 14, relativeTo: .subheadline))
+                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -638,7 +638,7 @@ struct HomeXPSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("RECENT XP")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1)
                     .foregroundStyle(KoalaTheme.inkSub)
 
@@ -646,7 +646,7 @@ struct HomeXPSheet: View {
 
                 if !recentTransactions.isEmpty {
                     Text("\(recentTransactions.count) \(recentTransactions.count == 1 ? "action" : "actions")")
-                        .font(.caption.weight(.semibold))
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                 }
             }
@@ -667,7 +667,7 @@ struct HomeXPSheet: View {
     private var emptyHistory: some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: "sparkles")
-                .font(.system(size: 20, weight: .bold))
+                .font(KoalaTypography.system(size: 20, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 42, height: 42)
                 .background(KoalaTheme.iris.opacity(0.12), in: Circle())
@@ -675,11 +675,11 @@ struct HomeXPSheet: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Your first XP will appear here")
-                    .font(.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 16, relativeTo: .headline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text("Complete a quest, track sleep, or finish your wake-up routine.")
-                    .font(.custom("AvenirNext-Medium", size: 14, relativeTo: .subheadline))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -694,7 +694,7 @@ struct HomeXPSheet: View {
     private var earningRule: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "checkmark.shield.fill")
-                .font(.system(size: 18, weight: .bold))
+                .font(KoalaTypography.system(size: 18, weight: .bold))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .accessibilityHidden(true)
 
@@ -702,7 +702,7 @@ struct HomeXPSheet: View {
                 "XP comes from completed actions, with a daily limit of "
                     + "\(XPProgressionRules.maximumXPPerDay) XP."
             )
-                .font(.custom("AvenirNext-Medium", size: 13, relativeTo: .footnote))
+                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 13, relativeTo: .footnote, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -719,7 +719,7 @@ private struct XPTransactionRow: View {
     var body: some View {
         HStack(spacing: 13) {
             Image(systemName: transaction.rewardKind.homeSymbol)
-                .font(.system(size: 17, weight: .bold))
+                .font(KoalaTypography.system(size: 17, weight: .bold))
                 .foregroundStyle(transaction.rewardKind.homeTint)
                 .frame(width: 42, height: 42)
                 .background(
@@ -730,18 +730,18 @@ private struct XPTransactionRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(transaction.rewardKind.homeTitle)
-                    .font(.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 16, relativeTo: .headline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text(formattedDay)
-                    .font(.custom("AvenirNext-Medium", size: 12, relativeTo: .caption))
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 12, relativeTo: .caption, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
             Spacer(minLength: 8)
 
             Text(transaction.awardedXP > 0 ? "+\(transaction.awardedXP) XP" : "Daily cap")
-                .font(.custom("AvenirNext-Heavy", size: 14, relativeTo: .subheadline))
+                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .heavy))
                 .foregroundStyle(
                     transaction.awardedXP > 0
                         ? transaction.rewardKind.homeTint

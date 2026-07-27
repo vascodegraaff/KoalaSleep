@@ -73,14 +73,22 @@ final class ObjectHuntRecognitionTests: XCTestCase {
         XCTAssertFalse(result.questCompletionOutcome?.awardsQuestXP ?? true)
     }
 
-    func testMakeBedNeverTreatsUnavailableVerificationAsCorrect() throws {
+    func testMakeBedUnavailableCompletesSilentlyWithoutQuestXP() throws {
         let response = try responseData(
             status: "unavailable",
             reason: "Cloud verification is temporarily unavailable."
         )
         let result = try XCTUnwrap(CloudflareObjectHuntVerifier.parseResponse(response))
 
-        XCTAssertNil(result.questCompletionOutcome(for: .madeBed))
+        XCTAssertEqual(
+            result.questCompletionOutcome(for: .madeBed),
+            .bypassedUnavailable
+        )
+        XCTAssertFalse(
+            try XCTUnwrap(
+                result.questCompletionOutcome(for: .madeBed)
+            ).awardsQuestXP
+        )
         XCTAssertEqual(
             result.questCompletionOutcome(for: .book),
             .bypassedUnavailable

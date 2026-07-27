@@ -51,13 +51,18 @@ struct KoalaPaywallView: View {
                     if isPreparingPlans {
                         loadingPlans
                     } else if isShowingTrialTimeline {
+                        if context.personalization != nil {
+                            outcomeList
+                        }
                         trialTimeline
                         timelineContinueButton
                     } else {
                         planPicker
                         noPaymentDueNotice
                         actions
-                        featureList
+                        if context.personalization == nil {
+                            featureList
+                        }
                         legalLinks
                     }
                 }
@@ -106,7 +111,7 @@ struct KoalaPaywallView: View {
                     Haptics.impact(.light)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 38, height: 38)
                         .background(.white.opacity(0.10), in: Circle())
@@ -124,7 +129,7 @@ struct KoalaPaywallView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(KoalaTypography.system(size: 15, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 38, height: 38)
                         .background(.white.opacity(0.10), in: Circle())
@@ -138,8 +143,12 @@ struct KoalaPaywallView: View {
 
             Spacer()
 
-            Text(isShowingTrialTimeline ? "How your trial works" : "Koala Plus")
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
+            Text(
+                isShowingTrialTimeline
+                    ? (context.personalization == nil ? "How your trial works" : "Your personalized plan")
+                    : "Koala Plus"
+            )
+                .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.secondaryText)
                 .lineLimit(1)
         }
@@ -158,14 +167,14 @@ struct KoalaPaywallView: View {
 
             VStack(spacing: 8) {
                 Text(heroTitle)
-                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 36, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.78)
 
                 if let heroSubtitle {
                     Text(heroSubtitle)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(KoalaTypography.system(size: 17, weight: .semibold))
                         .foregroundStyle(KoalaTheme.secondaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -177,6 +186,11 @@ struct KoalaPaywallView: View {
     }
 
     private var heroTitle: String {
+        if context.personalization != nil {
+            return isShowingTrialTimeline
+                ? "Keep your 21-day sleep reset"
+                : "Choose how to keep your plan"
+        }
         if isShowingTrialTimeline, let duration = selectedPlan?.freeTrialDuration {
             return "Start your \(duration.adjectiveText) free trial"
         }
@@ -184,6 +198,12 @@ struct KoalaPaywallView: View {
     }
 
     private var heroSubtitle: String? {
+        if let personalization = context.personalization {
+            if isShowingTrialTimeline {
+                return "Built for your goal to \(personalization.goal.lowercased()), from \(personalization.bedtime) tonight to \(personalization.wakeTime) tomorrow."
+            }
+            return "Keep your routine, wake-up quest, and next step ready every night."
+        }
         if isShowingTrialTimeline {
             return nil
         }
@@ -207,7 +227,7 @@ struct KoalaPaywallView: View {
                 ProgressView()
                     .tint(KoalaTheme.iris)
                 Text("Checking your App Store offers…")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Spacer(minLength: 0)
             }
@@ -236,6 +256,7 @@ struct KoalaPaywallView: View {
                     KoalaPaywallPlanRow(plan: plan, isSelected: selectedPlanID == plan.id)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("paywall.plan.\(plan.id)")
             }
         }
     }
@@ -247,8 +268,8 @@ struct KoalaPaywallView: View {
             }
             Haptics.impact(.medium)
         } label: {
-            Text("See plans & pricing")
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
+            Text(context.personalization == nil ? "See plans & pricing" : "Choose my plan")
+                .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 17)
@@ -262,16 +283,81 @@ struct KoalaPaywallView: View {
         .accessibilityIdentifier("paywall.timeline.continue")
     }
 
+    private var outcomeList: some View {
+        HomeCard(padding: 18) {
+            VStack(spacing: 0) {
+                KoalaPaywallFeatureRow(
+                    symbol: "sunrise.fill",
+                    title: wakeOutcomeTitle,
+                    detail: wakeOutcomeDetail
+                )
+                paywallDivider
+                KoalaPaywallFeatureRow(
+                    symbol: "chart.xyaxis.line",
+                    title: "See which nights make mornings easier",
+                    detail: patternOutcomeDetail
+                )
+                paywallDivider
+                KoalaPaywallFeatureRow(
+                    symbol: "checkmark.seal.fill",
+                    title: "Know exactly what to do next",
+                    detail: nextStepOutcomeDetail
+                )
+            }
+        }
+        .accessibilityIdentifier("paywall.personalized-outcomes")
+    }
+
     private var featureList: some View {
         HomeCard(padding: 18) {
             VStack(spacing: 0) {
-                KoalaPaywallFeatureRow(symbol: "chart.xyaxis.line", title: "Complete sleep insights", detail: "Track your nights, sleep phases, patterns, and progress over time.")
+                KoalaPaywallFeatureRow(
+                    symbol: "chart.xyaxis.line",
+                    title: "Complete sleep insights",
+                    detail: "Track your nights, sleep phases, patterns, and progress over time."
+                )
                 paywallDivider
-                KoalaPaywallFeatureRow(symbol: "moon.stars.fill", title: "Every sleep tool", detail: "Use all calming sounds, Smart Wake controls, and guided challenges.")
+                KoalaPaywallFeatureRow(
+                    symbol: "moon.stars.fill",
+                    title: "Every sleep tool",
+                    detail: "Use all calming sounds, Smart Wake controls, and guided challenges."
+                )
                 paywallDivider
-                KoalaPaywallFeatureRow(symbol: "lock.shield.fill", title: "Private by design", detail: "Your sleep notes and recordings stay on this device.")
+                KoalaPaywallFeatureRow(
+                    symbol: "lock.shield.fill",
+                    title: "Private by design",
+                    detail: "Your sleep notes and recordings stay on this device."
+                )
             }
         }
+    }
+
+    private var wakeOutcomeTitle: String {
+        guard let personalization = context.personalization else {
+            return "Get out of bed without another snooze"
+        }
+        return "Get out of bed with \(personalization.wakeQuest)"
+    }
+
+    private var wakeOutcomeDetail: String {
+        guard let personalization = context.personalization else {
+            return "Finish a real-world wake-up quest so your alarm ends with you on your feet."
+        }
+        return "Your \(personalization.wakeTime) alarm ends with a real-world quest—not another snooze."
+    }
+
+    private var patternOutcomeDetail: String {
+        guard let personalization = context.personalization else {
+            return "Connect your tracked nights to the mornings that actually felt better."
+        }
+        return "Compare tracked nights against your \(personalization.bedtime)–\(personalization.wakeTime) routine."
+    }
+
+    private var nextStepOutcomeDetail: String {
+        guard let personalization = context.personalization else {
+            return "Turn your sleep patterns into one practical adjustment for the next night."
+        }
+        return "Start with “\(personalization.firstHabit),” then adjust as your sleep patterns become clear."
     }
 
     private var paywallDivider: some View {
@@ -284,7 +370,7 @@ struct KoalaPaywallView: View {
     private var noPaymentDueNotice: some View {
         if selectedPlan?.freeTrialDuration != nil {
             Label("No payment due today", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .accessibilityIdentifier("paywall.no-payment-today")
         }
@@ -309,7 +395,7 @@ struct KoalaPaywallView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 17)
@@ -329,7 +415,7 @@ struct KoalaPaywallView: View {
                     dismiss()
                 } label: {
                     Text("Continue free")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(KoalaTypography.system(size: 16, weight: .heavy))
                         .foregroundStyle(.white.opacity(0.82))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 13)
@@ -348,21 +434,21 @@ struct KoalaPaywallView: View {
                     }
                     Text("Restore purchases")
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(KoalaTypography.system(size: 14, weight: .semibold))
                 .foregroundStyle(KoalaTheme.secondaryText)
             }
             .buttonStyle(.plain)
             .disabled(subscriptions.isRestoring)
 
             Text(subscriptionTermsText)
-                .font(.system(size: 12, weight: .semibold))
+                .font(KoalaTypography.system(size: 12, weight: .semibold))
                 .foregroundStyle(KoalaTheme.mutedText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let message = paywallFeedbackMessage {
                 Text(message)
-                    .font(.footnote.weight(.semibold))
+                    .font(KoalaTypography.style(.footnote, weight: .semibold))
                     .foregroundStyle(KoalaTheme.amber)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -416,7 +502,7 @@ struct KoalaPaywallView: View {
                 openURL(URL(string: "https://vascodegraaff.github.io/KoalaSleep/privacy-policy.html")!)
             }
         }
-        .font(.footnote.weight(.semibold))
+        .font(KoalaTypography.style(.footnote, weight: .semibold))
         .foregroundStyle(KoalaTheme.secondaryText)
     }
 
@@ -685,7 +771,7 @@ private struct KoalaTrialTimelineStep: View {
         HStack(alignment: .top, spacing: 13) {
             VStack(spacing: 0) {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .heavy))
+                    .font(KoalaTypography.system(size: 15, weight: .heavy))
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(tint, in: Circle())
@@ -699,12 +785,12 @@ private struct KoalaTrialTimelineStep: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(detail)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -723,19 +809,19 @@ private struct KoalaPaywallPlanRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 24, weight: .heavy))
+                .font(KoalaTypography.system(size: 24, weight: .heavy))
                 .foregroundStyle(isSelected ? KoalaTheme.iris : KoalaTheme.inkMuted)
                 .frame(width: 30)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(plan.title)
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .lineLimit(1)
 
                 if let badge = plan.badge {
                     Text(badge)
-                        .font(.system(size: 11, weight: .heavy))
+                        .font(KoalaTypography.system(size: 11, weight: .heavy))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -744,7 +830,7 @@ private struct KoalaPaywallPlanRow: View {
                 }
 
                 Text(plan.detail)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -753,7 +839,7 @@ private struct KoalaPaywallPlanRow: View {
             Spacer(minLength: 8)
 
             Text(plan.price)
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2)
@@ -780,18 +866,18 @@ private struct KoalaPaywallFeatureRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 36, height: 36)
                 .background(KoalaTheme.iris.opacity(0.16), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(KoalaTypography.system(size: 14, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }

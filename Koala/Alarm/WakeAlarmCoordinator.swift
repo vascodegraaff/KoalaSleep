@@ -11,6 +11,9 @@ final class WakeAlarmCoordinator: ObservableObject {
     @Published private(set) var lastResyncReport: WakeAlarmResyncReport?
 
     private let scheduler: any WakeAlarmScheduling
+    private let missionGuardController: WakeMissionGuardController
+    private let defaults: UserDefaults
+    private let soundResourceVersionKey: String
     private let now: () -> Date
     private var isSchedulingOperationActive = false
     private var schedulingOperationWaiters: [CheckedContinuation<Void, Never>] = []
@@ -19,9 +22,15 @@ final class WakeAlarmCoordinator: ObservableObject {
 
     init(
         scheduler: any WakeAlarmScheduling = AlarmKitWakeAlarmAdapter(),
+        missionGuardController: WakeMissionGuardController = .shared,
+        defaults: UserDefaults = .standard,
+        soundResourceVersionKey: String = "koala.alarm-sound-resource-version",
         now: @escaping () -> Date = Date.init
     ) {
         self.scheduler = scheduler
+        self.missionGuardController = missionGuardController
+        self.defaults = defaults
+        self.soundResourceVersionKey = soundResourceVersionKey
         self.now = now
     }
 
@@ -67,10 +76,19 @@ final class WakeAlarmCoordinator: ObservableObject {
 
         do {
             let requests = alarms.compactMap(makeDesiredRequest)
-            let testAlarmIDs = activeOnboardingTestAlarmIDs()
+            if defaults.integer(forKey: soundResourceVersionKey)
+                < AlarmToneGenerator.soundResourceVersion,
+               try await refreshRegisteredSoundResourcesIfPossible(requests) {
+                defaults.set(
+                    AlarmToneGenerator.soundResourceVersion,
+                    forKey: soundResourceVersionKey
+                )
+            }
+            let preservedAlarmIDs = activeOnboardingTestAlarmIDs()
+                .union(await missionGuardController.registeredGuardAlarmIDs())
             let report = try await scheduler.resync(
                 desired: requests,
-                preserving: testAlarmIDs
+                preserving: preservedAlarmIDs
             )
             lastResyncReport = report
             if let firstFailure = report.failures.first {
@@ -237,6 +255,78 @@ final class WakeAlarmCoordinator: ObservableObject {
         }
     }
 
+    /// Starts a short system-owned lease while an app-owned quest is active. The
+    /// foreground watchdog renews it before it fires; if Koala is terminated, the
+    /// already-registered lease becomes the next system alarm.
+    @discardableResult
+    func ensureMissionGuard(for run: WakeRun) async -> Bool {
+        await renewMissionGuardLease(for: run)
+    }
+
+    @discardableResult
+    func renewMissionGuardLease(for run: WakeRun) async -> Bool {
+        await configureMissionGuard(
+            for: run,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.foregroundLeaseDuration
+        )
+    }
+
+    /// When the user leaves an unfinished quest, replace the normal safety guard
+    /// with a near-immediate system alarm. The guard is already registered before
+    /// iOS suspends or terminates the app, so force-quitting cannot create a quiet
+    /// multi-minute escape window.
+    @discardableResult
+    func expediteMissionGuard(for run: WakeRun) async -> Bool {
+        await configureMissionGuard(
+            for: run,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.dismissalRearmDelay
+        )
+    }
+
+    /// A brief inactive transition (Control Center, an incoming permission prompt,
+    /// or the app switcher) can return to Koala without ending the quest. Restore the
+    /// rolling foreground lease once the quest is visible again.
+    @discardableResult
+    func restoreMissionGuard(for run: WakeRun) async -> Bool {
+        await renewMissionGuardLease(for: run)
+    }
+
+    private func configureMissionGuard(
+        for run: WakeRun,
+        replacingCurrentGuard: Bool = false,
+        delay: TimeInterval? = nil
+    ) async -> Bool {
+        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+        let selection = WakeAlarmSoundSelection(
+            id: sound.id,
+            resourceName: AlarmToneGenerator.notificationSoundName(for: sound)
+        )
+
+        do {
+            _ = try await missionGuardController.arm(
+                sourceAlarmID: run.alarmID.rawValue,
+                missionID: Self.missionID(for: run.wakeMission),
+                sound: selection,
+                replacingCurrentGuard: replacingCurrentGuard,
+                delay: delay
+            )
+            return true
+        } catch {
+            capture(error)
+            return false
+        }
+    }
+
+    func endMissionGuard(for alarmID: AlarmID) async {
+        do {
+            try await missionGuardController.cancelGuard(for: alarmID.rawValue)
+        } catch {
+            capture(error)
+        }
+    }
+
     func clearError() {
         lastErrorMessage = nil
     }
@@ -259,6 +349,27 @@ final class WakeAlarmCoordinator: ObservableObject {
             return nil
         }
         return try? makeRequest(for: alarm)
+    }
+
+    /// AlarmKit snapshots don't expose the configured sound filename, so a resource
+    /// mastering upgrade needs an explicit one-time re-registration. Never replace an
+    /// alarm that is currently alerting; the migration retries on the next foreground.
+    private func refreshRegisteredSoundResourcesIfPossible(
+        _ requests: [WakeAlarmRequest]
+    ) async throws -> Bool {
+        let snapshots = try await scheduler.scheduledAlarms()
+        let desiredIDs = Set(requests.map(\.id))
+        guard !snapshots.contains(where: {
+            desiredIDs.contains($0.id) && $0.state == .alerting
+        }) else {
+            return false
+        }
+
+        let registeredIDs = Set(snapshots.map(\.id))
+        for request in requests where registeredIDs.contains(request.id) {
+            _ = try await scheduler.update(request)
+        }
+        return true
     }
 
     private func activeOnboardingTestAlarmIDs() -> Set<UUID> {
@@ -318,6 +429,17 @@ final class WakeAlarmCoordinator: ObservableObject {
     }
 
     private static func missionID(for mission: WakeMissionSelection) -> String {
+        switch mission {
+        case .objectHunt:
+            "object-hunt"
+        case .makeBed:
+            "make-bed"
+        case .handstand:
+            "handstand"
+        }
+    }
+
+    private static func missionID(for mission: WakeMissionOccurrence) -> String {
         switch mission {
         case .objectHunt:
             "object-hunt"

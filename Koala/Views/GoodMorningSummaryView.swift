@@ -142,20 +142,18 @@ struct GoodMorningSummaryView: View {
             .frame(maxWidth: .infinity)
 
             Text("Good morning!")
-                .font(.largeTitle.weight(.heavy))
-                .fontDesign(.rounded)
+                .font(KoalaTypography.style(.largeTitle, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
 
             Text(summary.reaction.title)
-                .font(.title3.weight(.bold))
-                .fontDesign(.rounded)
+                .font(KoalaTypography.style(.title3, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(summary.reaction.message)
-                .font(.body.weight(.medium))
+                .font(KoalaTypography.style(.body, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -200,12 +198,11 @@ struct GoodMorningSummaryView: View {
 
             VStack(spacing: 1) {
                 Text(scoreLabel)
-                    .font(.title.weight(.heavy))
-                    .fontDesign(.rounded)
+                    .font(KoalaTypography.style(.title, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .contentTransition(.numericText())
                 Text("SCORE")
-                    .font(.caption2.weight(.bold))
+                    .font(KoalaTypography.style(.caption2, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkMuted)
             }
         }
@@ -223,17 +220,16 @@ struct GoodMorningSummaryView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Last night")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .textCase(.uppercase)
                 Text(durationLabel)
-                    .font(.title2.weight(.heavy))
-                    .fontDesign(.rounded)
+                    .font(KoalaTypography.style(.title2, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("good-morning.duration")
                 Text("Time asleep")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -243,7 +239,7 @@ struct GoodMorningSummaryView: View {
             } icon: {
                 Image(systemName: "sparkles")
             }
-            .font(.headline.weight(.heavy))
+            .font(KoalaTypography.style(.headline, weight: .heavy))
             .foregroundStyle(KoalaTheme.iris)
             .padding(.horizontal, 13)
             .padding(.vertical, 10)
@@ -257,7 +253,7 @@ struct GoodMorningSummaryView: View {
         MorningSummaryCard {
             VStack(alignment: .leading, spacing: 16) {
                 Label("Your sleep window", systemImage: "moon.stars.fill")
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
 
                 ViewThatFits(in: .horizontal) {
@@ -296,10 +292,10 @@ struct GoodMorningSummaryView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("How do you feel this morning?")
-                        .font(.headline.weight(.bold))
+                        .font(KoalaTypography.style(.headline, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Choose the answer that feels closest.")
-                        .font(.subheadline)
+                        .font(KoalaTypography.style(.subheadline))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
 
@@ -320,7 +316,7 @@ struct GoodMorningSummaryView: View {
                     Image(systemName: "arrow.right")
                         .accessibilityHidden(true)
                 }
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -343,7 +339,7 @@ struct GoodMorningSummaryView: View {
     ) -> some View {
         HStack(spacing: 11) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 38, height: 38)
                 .background(KoalaTheme.iris.opacity(0.12), in: Circle())
@@ -351,11 +347,10 @@ struct GoodMorningSummaryView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                 Text(value)
-                    .font(.headline.weight(.heavy))
-                    .fontDesign(.rounded)
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -379,10 +374,10 @@ struct GoodMorningSummaryView: View {
         } label: {
             VStack(spacing: 7) {
                 Text(feeling.emoji)
-                    .font(.title)
+                    .font(KoalaTypography.style(.title))
                     .accessibilityHidden(true)
                 Text(feeling.title)
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -25,7 +25,7 @@ struct HandstandMissionView: View {
     @StateObject private var videoCapture = HandstandVideoCaptureService()
     @State private var hasReportedCompletion = false
     @State private var hasReportedFallback = false
-    @State private var hasReportedEmergencyExit = false
+    @State private var pendingCompletion: HandstandMissionCompletion?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
@@ -33,7 +33,6 @@ struct HandstandMissionView: View {
     private let snapshotState: HandstandMissionSnapshotState?
     private let onCompleted: (HandstandMissionCompletion) -> Void
     private let onSaferMissionRequested: () -> Void
-    private let onEmergencyExit: () -> Void
     private let onPreviewFinished: (() -> Void)?
 
     private var isPreview: Bool {
@@ -46,8 +45,7 @@ struct HandstandMissionView: View {
         videoVerifier: any HandstandVideoVerifying = CloudflareHandstandVerifier(),
         now: @escaping () -> Date = Date.init,
         onCompleted: @escaping (HandstandMissionCompletion) -> Void,
-        onSaferMissionRequested: @escaping () -> Void,
-        onEmergencyExit: @escaping () -> Void
+        onSaferMissionRequested: @escaping () -> Void
     ) {
         _session = State(
             initialValue: HandstandMissionSession(
@@ -60,7 +58,6 @@ struct HandstandMissionView: View {
         snapshotState = nil
         self.onCompleted = onCompleted
         self.onSaferMissionRequested = onSaferMissionRequested
-        self.onEmergencyExit = onEmergencyExit
         onPreviewFinished = nil
     }
 
@@ -78,7 +75,6 @@ struct HandstandMissionView: View {
         snapshotState = nil
         onCompleted = { _ in }
         onSaferMissionRequested = {}
-        onEmergencyExit = {}
         self.onPreviewFinished = onPreviewFinished
     }
 
@@ -92,7 +88,6 @@ struct HandstandMissionView: View {
         snapshotState = state
         onCompleted = { _ in }
         onSaferMissionRequested = {}
-        onEmergencyExit = {}
         onPreviewFinished = nil
     }
 
@@ -115,6 +110,13 @@ struct HandstandMissionView: View {
                         minimumHeight: geometry.size.height
                     )
                 }
+
+                if displayedPhase == .completed {
+                    WakeQuestCompletionAnimation(
+                        title: "Handstand complete!"
+                    )
+                    .zIndex(4)
+                }
             }
         }
         .background(KoalaTheme.gamifiedCanvas)
@@ -126,6 +128,18 @@ struct HandstandMissionView: View {
         .task(id: session.state) {
             guard snapshotState == nil else { return }
             await advanceCountdownAfterDelayIfNeeded()
+        }
+        .task(id: pendingCompletion) {
+            guard let pendingCompletion, !isPreview else { return }
+            do {
+                try await Task.sleep(
+                    for: WakeQuestCompletionAnimation.handoffDelay
+                )
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            onCompleted(pendingCompletion)
         }
         .animation(
             reduceMotion ? nil : .snappy(duration: 0.28),
@@ -183,7 +197,7 @@ struct HandstandMissionView: View {
                 .accessibilityHidden(true)
 
             Text("Koala Sleep")
-                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 24, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
 
             Spacer()
@@ -191,7 +205,7 @@ struct HandstandMissionView: View {
             if isPreview {
                 Button(action: finishPreview) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(KoalaTypography.system(size: 15, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                         .frame(width: 44, height: 44)
                         .background(Color.black.opacity(0.055), in: Circle())
@@ -253,7 +267,7 @@ struct HandstandMissionView: View {
 
             VStack(spacing: 12) {
                 Text("Do a handstand against a wall")
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(KoalaTypography.system(.title, design: .rounded, weight: .heavy))
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.72)
                     .lineLimit(2)
@@ -318,7 +332,7 @@ struct HandstandMissionView: View {
         switch phase {
         case .ready:
             Image(systemName: "figure.gymnastics")
-                .font(.system(size: 48, weight: .bold))
+                .font(KoalaTypography.system(size: 48, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 88, height: 88)
                 .background(.ultraThinMaterial, in: Circle())
@@ -445,11 +459,11 @@ struct HandstandMissionView: View {
                     .controlSize(.small)
             } else if let symbol {
                 Image(systemName: symbol)
-                    .font(.caption.weight(.heavy))
+                    .font(KoalaTypography.style(.caption, weight: .heavy))
             }
 
             Text(title)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 15)
@@ -468,7 +482,7 @@ struct HandstandMissionView: View {
                 .controlSize(.large)
 
             Text(phase == .processing ? "Saving your video…" : "Checking your handstand…")
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(KoalaTypography.system(.title2, design: .rounded, weight: .bold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
@@ -488,22 +502,16 @@ struct HandstandMissionView: View {
             }
             .frame(height: 88)
             .padding(.horizontal, 10)
-
-            if !isPreview {
-                HandstandEmergencyExitButton(duration: 3) {
-                    reportEmergencyExit()
-                }
-            }
         }
     }
 
     private var durationBadge: some View {
         VStack(spacing: 1) {
             Text("\(session.configuration.holdDurationSeconds)")
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .monospacedDigit()
             Text("SEC")
-                .font(.system(size: 8, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 8, weight: .black, design: .rounded))
                 .tracking(0.5)
         }
         .foregroundStyle(KoalaTheme.iris)
@@ -567,7 +575,7 @@ struct HandstandMissionView: View {
                         .frame(width: 22, height: 22)
                 } else {
                     Image(systemName: presentation.symbol)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(KoalaTypography.system(size: 24, weight: .bold))
                         .foregroundStyle(.white)
                 }
             }
@@ -781,24 +789,24 @@ struct HandstandMissionView: View {
 
         return VStack(spacing: 20) {
             Image(systemName: presentation.symbol)
-                .font(.system(size: 40, weight: .bold))
+                .font(KoalaTypography.system(size: 40, weight: .bold))
                 .foregroundStyle(presentation.tint)
                 .frame(width: 82, height: 82)
                 .background(presentation.tint.opacity(0.14), in: Circle())
 
             VStack(spacing: 8) {
                 Text(presentation.eyebrow)
-                    .font(.caption.weight(.heavy))
+                    .font(KoalaTypography.style(.caption, weight: .heavy))
                     .tracking(0.8)
                     .foregroundStyle(presentation.tint)
 
                 Text(presentation.title)
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(KoalaTypography.system(.title, design: .rounded, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .multilineTextAlignment(.center)
 
                 Text(presentation.detail)
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -813,7 +821,7 @@ struct HandstandMissionView: View {
                         finishPreview()
                     }
                 }
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
@@ -828,7 +836,7 @@ struct HandstandMissionView: View {
                             requestSaferMission()
                         }
                     }
-                    .font(.subheadline.weight(.heavy))
+                    .font(KoalaTypography.style(.subheadline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .buttonStyle(.plain)
                 }
@@ -881,19 +889,19 @@ struct HandstandMissionView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     Image(systemName: state.symbol)
-                        .font(.system(size: 34, weight: .bold))
+                        .font(KoalaTypography.system(size: 34, weight: .bold))
                         .foregroundStyle(state.tint)
                         .frame(width: 70, height: 70)
                         .background(state.tint.opacity(0.14), in: Circle())
 
                     VStack(spacing: 8) {
                         Text(state.title)
-                            .font(.system(.title2, design: .rounded, weight: .heavy))
+                            .font(KoalaTypography.system(.title2, design: .rounded, weight: .heavy))
                             .foregroundStyle(KoalaTheme.ink)
                             .multilineTextAlignment(.center)
 
                         Text(state.message)
-                            .font(.subheadline.weight(.medium))
+                            .font(KoalaTypography.style(.subheadline, weight: .medium))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -906,12 +914,6 @@ struct HandstandMissionView: View {
 
                         missionActionButton("Close Preview", symbol: "xmark") {
                             finishPreview()
-                        }
-                    } else if state.allowsEmergencyExit {
-                        Divider()
-
-                        HandstandEmergencyExitButton(duration: 3) {
-                            reportEmergencyExit()
                         }
                     }
                 }
@@ -971,7 +973,7 @@ struct HandstandMissionView: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
@@ -1051,18 +1053,14 @@ struct HandstandMissionView: View {
                 videoData: videoData
             ),
             !hasReportedCompletion,
-            !hasReportedFallback,
-            !hasReportedEmergencyExit else {
+            !hasReportedFallback else {
                 return
             }
 
             hasReportedCompletion = true
             videoCapture.stop()
             Haptics.success()
-
-            if !isPreview {
-                onCompleted(completion)
-            }
+            pendingCompletion = completion
         }
     }
 
@@ -1099,7 +1097,6 @@ struct HandstandMissionView: View {
         guard !isPreview,
               !hasReportedCompletion,
               !hasReportedFallback,
-              !hasReportedEmergencyExit,
               session.requestSaferMission() else {
             return
         }
@@ -1107,18 +1104,6 @@ struct HandstandMissionView: View {
         hasReportedFallback = true
         videoCapture.stop()
         onSaferMissionRequested()
-    }
-
-    private func reportEmergencyExit() {
-        guard !hasReportedCompletion,
-              !hasReportedEmergencyExit,
-              session.emergencyExit() else {
-            return
-        }
-
-        hasReportedEmergencyExit = true
-        videoCapture.stop()
-        onEmergencyExit()
     }
 
     private func finishPreview() {
@@ -1286,10 +1271,6 @@ private enum HandstandCameraBlockingState {
         }
     }
 
-    var allowsEmergencyExit: Bool {
-        if case .failed = self { return true }
-        return false
-    }
 }
 
 private struct HandstandBodyGuide: View {
@@ -1343,7 +1324,7 @@ private struct HandstandCountdownDisplay: View {
                     )
 
                 Text("\(secondsRemaining)")
-                    .font(.system(size: 68, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 68, weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .contentTransition(.numericText(countsDown: true))
@@ -1355,7 +1336,7 @@ private struct HandstandCountdownDisplay: View {
                 HandstandRecordingBadge()
             } else {
                 Text(title)
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1.2)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 13)
@@ -1386,7 +1367,7 @@ private struct HandstandRecordingBadge: View {
                 .opacity(isPulsing ? 1 : 0.68)
 
             Text("RECORDING")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1)
         }
         .foregroundStyle(.white)
@@ -1405,92 +1386,6 @@ private struct HandstandRecordingBadge: View {
                 isPulsing = true
             }
         }
-    }
-}
-
-private struct HandstandEmergencyExitButton: View {
-    let duration: TimeInterval
-    let onCompleted: () -> Void
-
-    @State private var progress = 0.0
-    @State private var didComplete = false
-    @State private var accessibilityTask: Task<Void, Never>?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(KoalaTheme.coral.opacity(0.13))
-
-            GeometryReader { geometry in
-                Capsule()
-                    .fill(KoalaTheme.coral.opacity(0.3))
-                    .frame(width: geometry.size.width * progress)
-            }
-            .clipShape(Capsule())
-
-            Label("Hold 3 seconds · end without XP", systemImage: "hand.tap.fill")
-                .font(.subheadline.weight(.heavy))
-                .foregroundStyle(KoalaTheme.coral)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-        }
-        .frame(height: 52)
-        .overlay {
-            Capsule().stroke(KoalaTheme.coral.opacity(0.42), lineWidth: 1)
-        }
-        .contentShape(Capsule())
-        .onLongPressGesture(minimumDuration: duration, maximumDistance: 44) {
-            finish()
-        } onPressingChanged: { isPressing in
-            guard !didComplete else { return }
-            withAnimation(
-                reduceMotion
-                    ? nil
-                    : (isPressing
-                        ? .linear(duration: duration)
-                        : .easeOut(duration: 0.18))
-            ) {
-                progress = isPressing ? 1 : 0
-            }
-        }
-        .accessibilityElement()
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Emergency exit. End Handstand quest without XP")
-        .accessibilityHint("Activate, then wait three seconds.")
-        .accessibilityAction {
-            beginAccessibilityHold()
-        }
-        .accessibilityIdentifier("handstand-emergency-exit")
-        .onDisappear {
-            accessibilityTask?.cancel()
-        }
-    }
-
-    private func beginAccessibilityHold() {
-        guard accessibilityTask == nil, !didComplete else { return }
-
-        withAnimation(reduceMotion ? nil : .linear(duration: duration)) {
-            progress = 1
-        }
-
-        accessibilityTask = Task { @MainActor in
-            do {
-                try await Task.sleep(for: .seconds(duration))
-            } catch {
-                return
-            }
-            finish()
-        }
-    }
-
-    private func finish() {
-        guard !didComplete else { return }
-        didComplete = true
-        accessibilityTask?.cancel()
-        accessibilityTask = nil
-        progress = 1
-        onCompleted()
     }
 }
 

@@ -2,6 +2,49 @@ import XCTest
 @testable import Koala
 
 final class OnboardingSleepProfileTests: XCTestCase {
+    @MainActor
+    func testNewUsersStartWithFiveLivesAndKeepThemAfterRelaunch() throws {
+        let suiteName = "NewUserLivesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = KoalaStore(defaults: defaults)
+
+        XCTAssertEqual(store.lives, KoalaStore.maximumLives)
+        XCTAssertEqual(store.lives, 5)
+
+        let reloadedStore = KoalaStore(defaults: defaults)
+        XCTAssertEqual(reloadedStore.lives, KoalaStore.maximumLives)
+    }
+
+    @MainActor
+    func testExistingUsersWithoutLivesAreMigratedToFiveLives() throws {
+        let suiteName = "ExistingUserLivesMigrationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let storageKey = "koala.persisted-state.v1"
+
+        _ = KoalaStore(defaults: defaults)
+        let currentData = try XCTUnwrap(defaults.data(forKey: storageKey))
+        var legacyState = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: currentData) as? [String: Any]
+        )
+        legacyState.removeValue(forKey: "lives")
+        defaults.set(
+            try JSONSerialization.data(withJSONObject: legacyState),
+            forKey: storageKey
+        )
+
+        let migratedStore = KoalaStore(defaults: defaults)
+
+        XCTAssertEqual(migratedStore.lives, KoalaStore.maximumLives)
+        let migratedData = try XCTUnwrap(defaults.data(forKey: storageKey))
+        let migratedState = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: migratedData) as? [String: Any]
+        )
+        XCTAssertEqual(migratedState["lives"] as? Int, KoalaStore.maximumLives)
+    }
+
     func testLegacyProfileWithoutBlockersDecodesWithSafeDefaults() throws {
         let data = try XCTUnwrap(#"{"primaryGoal":"fixSchedule"}"#.data(using: .utf8))
 
@@ -85,5 +128,262 @@ final class OnboardingSleepProfileTests: XCTestCase {
         let reloadedStore = KoalaStore(defaults: defaults)
         XCTAssertEqual(reloadedStore.sleepProfile, profile)
         XCTAssertEqual(reloadedStore.habits.first?.title, "Same wake time")
+    }
+
+    @MainActor
+    func testReturningAccountCompletionOnlyRemovesTheOnboardingGate() throws {
+        let suiteName = "OnboardingReturningAccountTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = KoalaStore(defaults: defaults)
+        let originalAlarmSettings = store.alarmSettings
+        let originalHabits = store.habits
+        let originalProfile = store.sleepProfile
+        let originalSoundID = store.selectedSoundID
+
+        store.completeOnboardingForReturningAccount()
+
+        XCTAssertTrue(store.onboardingComplete)
+        XCTAssertEqual(store.alarmSettings, originalAlarmSettings)
+        XCTAssertEqual(store.habits, originalHabits)
+        XCTAssertEqual(store.sleepProfile, originalProfile)
+        XCTAssertEqual(store.selectedSoundID, originalSoundID)
+
+        let reloadedStore = KoalaStore(defaults: defaults)
+        XCTAssertTrue(reloadedStore.onboardingComplete)
+        XCTAssertEqual(reloadedStore.alarmSettings, originalAlarmSettings)
+        XCTAssertEqual(reloadedStore.habits, originalHabits)
+        XCTAssertEqual(reloadedStore.sleepProfile, originalProfile)
+        XCTAssertEqual(reloadedStore.selectedSoundID, originalSoundID)
+    }
+}
+
+final class AccountSessionControllerTests: XCTestCase {
+    override func tearDown() {
+        AccountURLProtocolStub.handler = nil
+        super.tearDown()
+    }
+
+    @MainActor
+    func testExistingAccountAuthenticationSendsExistingOnlyAndAppliesSession() async throws {
+        let userID = UUID()
+        let recorder = AccountRequestRecorder(
+            statusCode: 200,
+            responseBody: Self.authResponse(userID: userID)
+        )
+        AccountURLProtocolStub.handler = recorder.handle
+        let controller = makeAccountController()
+
+        let didAuthenticate = await controller.exchangeProviderToken(
+            provider: .apple,
+            identityToken: String(repeating: "a", count: 64),
+            displayName: nil,
+            mode: .existingAccount
+        )
+
+        XCTAssertTrue(didAuthenticate)
+        XCTAssertEqual(controller.user?.id, userID)
+        XCTAssertNil(controller.errorMessage)
+        XCTAssertEqual(try recorder.accountMode(), "existing_only")
+    }
+
+    @MainActor
+    func testMissingExistingAccountReturnsSmallErrorAndDoesNotCreateLocalSession() async throws {
+        let recorder = AccountRequestRecorder(
+            statusCode: 404,
+            responseBody: try JSONSerialization.data(withJSONObject: [
+                "error": "No Koala account was found. Complete onboarding to create one.",
+                "code": "account_not_found"
+            ])
+        )
+        AccountURLProtocolStub.handler = recorder.handle
+        let controller = makeAccountController()
+
+        let didAuthenticate = await controller.exchangeProviderToken(
+            provider: .apple,
+            identityToken: String(repeating: "a", count: 64),
+            displayName: nil,
+            mode: .existingAccount
+        )
+
+        XCTAssertFalse(didAuthenticate)
+        XCTAssertNil(controller.user)
+        XCTAssertEqual(
+            controller.errorMessage,
+            "No Koala account found. Complete onboarding to create one."
+        )
+        XCTAssertEqual(try recorder.accountMode(), "existing_only")
+    }
+
+    @MainActor
+    func testPostOnboardingAuthenticationAllowsAccountCreation() async throws {
+        let recorder = AccountRequestRecorder(
+            statusCode: 201,
+            responseBody: Self.authResponse(userID: UUID())
+        )
+        AccountURLProtocolStub.handler = recorder.handle
+        let controller = makeAccountController()
+
+        let didAuthenticate = await controller.exchangeProviderToken(
+            provider: .google,
+            identityToken: String(repeating: "g", count: 64),
+            displayName: "Ada",
+            mode: .createIfNeeded
+        )
+
+        XCTAssertTrue(didAuthenticate)
+        XCTAssertEqual(try recorder.accountMode(), "create_if_needed")
+    }
+
+    @MainActor
+    private func makeAccountController() -> AccountSessionController {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AccountURLProtocolStub.self]
+        return AccountSessionController(
+            configuration: AccountAPIConfiguration(
+                baseURL: URL(string: "https://accounts.example.test")!
+            ),
+            session: URLSession(configuration: configuration),
+            tokenStore: TestRefreshTokenStore(),
+            installationID: UUID(uuidString: "52caa773-9c0c-4d92-89ed-b60d793dc15c")!
+        )
+    }
+
+    private static func authResponse(userID: UUID) -> Data {
+        try! JSONSerialization.data(withJSONObject: [
+            "user": [
+                "id": userID.uuidString.lowercased(),
+                "email": "ada@example.test",
+                "display_name": "Ada Koala",
+                "created_at": "2026-07-26T00:00:00Z"
+            ],
+            "tokens": [
+                "access_token": "access-token",
+                "refresh_token": "refresh-token-with-more-than-thirty-two-characters",
+                "expires_in": 900
+            ]
+        ])
+    }
+}
+
+private final class AccountRequestRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private let statusCode: Int
+    private let responseBody: Data
+    private var requestBody: Data?
+
+    init(statusCode: Int, responseBody: Data) {
+        self.statusCode = statusCode
+        self.responseBody = responseBody
+    }
+
+    func handle(_ request: URLRequest) throws -> (HTTPURLResponse, Data) {
+        let body = try Self.bodyData(from: request)
+        lock.lock()
+        requestBody = body
+        lock.unlock()
+        let response = try XCTUnwrap(
+            HTTPURLResponse(
+                url: request.url!,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )
+        )
+        return (response, responseBody)
+    }
+
+    func accountMode() throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        let data = try XCTUnwrap(requestBody)
+        let body = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+        return try XCTUnwrap(body["account_mode"] as? String)
+    }
+
+    private static func bodyData(from request: URLRequest) throws -> Data {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else {
+            throw URLError(.cannotDecodeContentData)
+        }
+
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count < 0 {
+                throw stream.streamError ?? URLError(.cannotDecodeContentData)
+            }
+            if count == 0 {
+                return data
+            }
+            data.append(buffer, count: count)
+        }
+    }
+}
+
+private final class AccountURLProtocolStub: URLProtocol {
+    nonisolated(unsafe) static var handler:
+        ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let handler = Self.handler else {
+            client?.urlProtocol(
+                self,
+                didFailWithError: URLError(.badServerResponse)
+            )
+            return
+        }
+
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(
+                self,
+                didReceive: response,
+                cacheStoragePolicy: .notAllowed
+            )
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+private final class TestRefreshTokenStore: RefreshTokenStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: String?
+
+    func load() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return token
+    }
+
+    func save(_ token: String) {
+        lock.lock()
+        self.token = token
+        lock.unlock()
+    }
+
+    func delete() {
+        lock.lock()
+        token = nil
+        lock.unlock()
     }
 }

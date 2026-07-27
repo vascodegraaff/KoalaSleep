@@ -16,7 +16,6 @@ enum ObjectHuntMissionPresentationMode: Hashable {
     }
 
     var allowsInteractiveDismiss: Bool { isPreview }
-    var showsEmergencyExit: Bool { !isPreview }
 
     var completionDisposition: CompletionDisposition {
         isPreview ? .dismissPreview : .finishWakeRun
@@ -54,7 +53,6 @@ struct ObjectHuntMissionView: View {
     private let snapshotState: ObjectHuntMissionSnapshotState?
 
     private let onWakeMissionCompleted: ((WakeQuestVerificationOutcome) -> Void)?
-    private let onEmergencyExit: (() -> Void)?
     private let onPreviewFinished: (() -> Void)?
 
     @StateObject private var cameraService: ObjectHuntCameraService
@@ -64,11 +62,11 @@ struct ObjectHuntMissionView: View {
     @State private var hasReportedMissionCompletion = false
     @State private var hasReportedExit = false
     @State private var displayedScrollerTarget: ObjectHuntTarget?
+    @State private var pendingWakeCompletion: WakeQuestVerificationOutcome?
 
     init(
         wakeRun: WakeRun,
-        onMissionCompleted: @escaping (WakeQuestVerificationOutcome) -> Void,
-        onEmergencyExit: @escaping () -> Void
+        onMissionCompleted: @escaping (WakeQuestVerificationOutcome) -> Void
     ) {
         let selectedTarget: ObjectHuntTarget
         let configuredTargets: [ObjectHuntTarget]
@@ -95,26 +93,23 @@ struct ObjectHuntMissionView: View {
         presentationMode = .wakeRun(wakeRun.id)
         snapshotState = nil
         onWakeMissionCompleted = onMissionCompleted
-        self.onEmergencyExit = onEmergencyExit
         onPreviewFinished = nil
         _cameraService = StateObject(wrappedValue: ObjectHuntCameraService())
     }
 
     /// Presents a live Object Hunt as a safety handoff without rewriting the original
-    /// persisted mission occurrence. This remains a live route: success and the
-    /// deliberate emergency exit are reported to the owning wake flow.
+    /// persisted mission occurrence. This remains a live route: only successful
+    /// verification is reported to the owning wake flow.
     init(
         saferFallbackFor wakeRunID: WakeRunID,
         target: ObjectHuntTarget,
-        onMissionCompleted: @escaping (WakeQuestVerificationOutcome) -> Void,
-        onEmergencyExit: @escaping () -> Void
+        onMissionCompleted: @escaping (WakeQuestVerificationOutcome) -> Void
     ) {
         _target = State(initialValue: target)
         availableTargets = ObjectHuntTarget.objectHuntCases
         presentationMode = .wakeRun(wakeRunID)
         snapshotState = nil
         onWakeMissionCompleted = onMissionCompleted
-        self.onEmergencyExit = onEmergencyExit
         onPreviewFinished = nil
         _cameraService = StateObject(wrappedValue: ObjectHuntCameraService())
     }
@@ -128,7 +123,6 @@ struct ObjectHuntMissionView: View {
         presentationMode = .preview(target)
         snapshotState = nil
         onWakeMissionCompleted = nil
-        onEmergencyExit = nil
         self.onPreviewFinished = onPreviewFinished
         _cameraService = StateObject(wrappedValue: ObjectHuntCameraService())
     }
@@ -142,7 +136,6 @@ struct ObjectHuntMissionView: View {
         presentationMode = .preview(target)
         snapshotState = state
         onWakeMissionCompleted = nil
-        onEmergencyExit = nil
         onPreviewFinished = nil
         _cameraService = StateObject(wrappedValue: ObjectHuntCameraService())
     }
@@ -155,7 +148,8 @@ struct ObjectHuntMissionView: View {
 
                 missionContent(in: geometry.size)
 
-                if let displayedPreviewFeedback {
+                if let displayedPreviewFeedback,
+                   displayedPreviewFeedback.presentsAsOverlay {
                     previewFeedbackOverlay(
                         displayedPreviewFeedback,
                         minimumHeight: geometry.size.height
@@ -166,6 +160,11 @@ struct ObjectHuntMissionView: View {
                 if snapshotState == nil, let blockingState {
                     blockingOverlay(for: blockingState, minimumHeight: geometry.size.height)
                 }
+
+                if showsCompletionCelebration {
+                    WakeQuestCompletionAnimation(title: completionCelebrationTitle)
+                        .zIndex(4)
+                }
             }
         }
         .background(KoalaTheme.gamifiedCanvas)
@@ -173,6 +172,24 @@ struct ObjectHuntMissionView: View {
         .task(id: presentationMode) {
             guard snapshotState == nil else { return }
             prepareCameraIfNeeded()
+        }
+        .task(id: pendingWakeCompletion) {
+            guard let verificationOutcome = pendingWakeCompletion else { return }
+            do {
+                try await Task.sleep(
+                    for: WakeQuestCompletionAnimation.handoffDelay
+                )
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+
+            switch presentationMode.completionDisposition {
+            case .finishWakeRun:
+                onWakeMissionCompleted?(verificationOutcome)
+            case .dismissPreview:
+                onPreviewFinished?()
+            }
         }
         .onChange(of: cameraService.runState) { _, newState in
             reportMissionCompletionIfNeeded(for: newState)
@@ -205,6 +222,11 @@ struct ObjectHuntMissionView: View {
 
             cameraViewport(scanSize: scanSize)
 
+            if let displayedInlineFailure {
+                inlineFailureBanner(displayedInlineFailure)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
             cameraControls
         }
         .padding(.horizontal, 16)
@@ -212,6 +234,10 @@ struct ObjectHuntMissionView: View {
         .padding(.bottom, 6)
         .frame(maxWidth: 620)
         .frame(maxWidth: .infinity)
+        .animation(
+            .snappy(duration: 0.28),
+            value: displayedInlineFailure
+        )
     }
 
     private var brandHeader: some View {
@@ -228,7 +254,7 @@ struct ObjectHuntMissionView: View {
                 .accessibilityHidden(true)
 
             Text("Koala Sleep")
-                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 24, weight: .heavy, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
 
             Spacer()
@@ -236,7 +262,7 @@ struct ObjectHuntMissionView: View {
             if presentationMode.isPreview {
                 Button(action: reportExitIfNeeded) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(KoalaTypography.system(size: 15, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                         .frame(width: 44, height: 44)
                         .background(Color.black.opacity(0.055), in: Circle())
@@ -304,7 +330,7 @@ struct ObjectHuntMissionView: View {
 
             VStack {
                 Text((displayedScrollerTarget ?? target).questPrompt)
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(KoalaTypography.system(.title, design: .rounded, weight: .heavy))
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.72)
                     .lineLimit(2)
@@ -378,7 +404,7 @@ struct ObjectHuntMissionView: View {
             cameraService.setTorchEnabled(!isOn)
         } label: {
             Image(systemName: "bolt.fill")
-                .font(.system(size: 18, weight: .bold))
+                .font(KoalaTypography.system(size: 18, weight: .bold))
                 .foregroundStyle(isOn ? KoalaTheme.amber : KoalaTheme.inkMuted)
                 .frame(width: 56, height: 56)
                 .background(isOn ? KoalaTheme.amber.opacity(0.14) : Color.black.opacity(0.055), in: Circle())
@@ -410,19 +436,13 @@ struct ObjectHuntMissionView: View {
             }
             .frame(height: 88)
             .padding(.horizontal, 10)
-
-            if presentationMode.showsEmergencyExit {
-                HoldToEmergencyExitButton(duration: 3) {
-                    reportExitIfNeeded()
-                }
-            }
         }
     }
 
     private var shuffleButton: some View {
         Button(action: shuffleTarget) {
             Image(systemName: "shuffle")
-                .font(.system(size: 18, weight: .bold))
+                .font(KoalaTypography.system(size: 18, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 56, height: 56)
                 .background(Color.white.opacity(0.64), in: Circle())
@@ -514,11 +534,11 @@ struct ObjectHuntMissionView: View {
                     .controlSize(.small)
             } else if let symbol {
                 Image(systemName: symbol)
-                    .font(.caption.weight(.heavy))
+                    .font(KoalaTypography.style(.caption, weight: .heavy))
             }
 
             Text(title)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 15)
@@ -532,7 +552,7 @@ struct ObjectHuntMissionView: View {
 
     private var analysisOverlay: some View {
         Text("Checking \(target.displayName.lowercased())…")
-            .font(.system(.title2, design: .rounded, weight: .bold))
+            .font(KoalaTypography.system(.title2, design: .rounded, weight: .bold))
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 28)
@@ -594,6 +614,80 @@ struct ObjectHuntMissionView: View {
         }
     }
 
+    private var displayedInlineFailure: ObjectHuntInlineFailure? {
+        if snapshotState == .failure {
+            return ObjectHuntInlineFailure(
+                title: target.verificationFailureTitle,
+                detail: target.verificationRetryMessage
+            )
+        }
+
+        guard snapshotState == nil else { return nil }
+        switch cameraService.photoCaptureState {
+        case .noMatch:
+            return ObjectHuntInlineFailure(
+                title: target.verificationFailureTitle,
+                detail: target.verificationRetryMessage
+            )
+        case .failed(let message):
+            return ObjectHuntInlineFailure(
+                title: "Photo check failed",
+                detail: message
+            )
+        case .idle, .ready, .capturing, .matched:
+            return nil
+        }
+    }
+
+    private func inlineFailureBanner(
+        _ failure: ObjectHuntInlineFailure
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "arrow.clockwise.circle.fill")
+                .font(KoalaTypography.style(.title2, weight: .bold))
+                .foregroundStyle(KoalaTheme.coral)
+                .symbolEffect(.bounce, value: failure)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(failure.title)
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.ink)
+
+                Text(failure.detail)
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .background(
+            KoalaTheme.cardSurface,
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(KoalaTheme.coral.opacity(0.24), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.08), radius: 12, y: 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("quest-failure-inline")
+    }
+
+    private var showsCompletionCelebration: Bool {
+        if snapshotState == .success { return true }
+        if case .confirmed = cameraService.runState { return true }
+        return false
+    }
+
+    private var completionCelebrationTitle: String {
+        target == .madeBed
+            ? "Bed confirmed!"
+            : "\(target.displayName) found!"
+    }
+
     private func previewFeedbackOverlay(
         _ feedback: ObjectHuntPreviewFeedback,
         minimumHeight: CGFloat
@@ -615,24 +709,24 @@ struct ObjectHuntMissionView: View {
 
         return VStack(spacing: 20) {
             Image(systemName: presentation.symbol)
-                .font(.system(size: 40, weight: .bold))
+                .font(KoalaTypography.system(size: 40, weight: .bold))
                 .foregroundStyle(presentation.tint)
                 .frame(width: 82, height: 82)
                 .background(presentation.tint.opacity(0.14), in: Circle())
 
             VStack(spacing: 8) {
                 Text(presentation.eyebrow)
-                    .font(.caption.weight(.heavy))
+                    .font(KoalaTypography.style(.caption, weight: .heavy))
                     .tracking(0.8)
                     .foregroundStyle(presentation.tint)
 
                 Text(presentation.title)
-                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .font(KoalaTypography.system(.title, design: .rounded, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .multilineTextAlignment(.center)
 
                 Text(presentation.detail)
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -647,7 +741,7 @@ struct ObjectHuntMissionView: View {
                         reportExitIfNeeded()
                     }
                 }
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
@@ -662,7 +756,7 @@ struct ObjectHuntMissionView: View {
                         cameraService.start(target: target)
                     }
                 }
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .buttonStyle(.plain)
             }
@@ -722,19 +816,19 @@ struct ObjectHuntMissionView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     Image(systemName: state.symbol)
-                        .font(.system(size: 34, weight: .bold))
+                        .font(KoalaTypography.system(size: 34, weight: .bold))
                         .foregroundStyle(state.tint)
                         .frame(width: 70, height: 70)
                         .background(state.tint.opacity(0.14), in: Circle())
 
                     VStack(spacing: 8) {
                         Text(state.title)
-                            .font(.system(.title2, design: .rounded, weight: .heavy))
+                            .font(KoalaTypography.system(.title2, design: .rounded, weight: .heavy))
                             .foregroundStyle(KoalaTheme.ink)
                             .multilineTextAlignment(.center)
 
                         Text(state.message)
-                            .font(.subheadline.weight(.medium))
+                            .font(KoalaTypography.style(.subheadline, weight: .medium))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -747,18 +841,6 @@ struct ObjectHuntMissionView: View {
 
                         missionActionButton("Close Preview", symbol: "xmark") {
                             reportExitIfNeeded()
-                        }
-                    } else if presentationMode.showsEmergencyExit && state.allowsEmergencyExit {
-                        Divider()
-
-                        VStack(spacing: 9) {
-                            Text("Only use this if the camera cannot work.")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(KoalaTheme.inkSub)
-
-                            HoldToEmergencyExitButton(duration: 3) {
-                                reportExitIfNeeded()
-                            }
                         }
                     }
                 }
@@ -820,7 +902,7 @@ struct ObjectHuntMissionView: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
@@ -896,27 +978,195 @@ struct ObjectHuntMissionView: View {
         hasReportedMissionCompletion = true
         cameraService.stop()
         Haptics.success()
-
-        switch presentationMode.completionDisposition {
-        case .finishWakeRun:
-            onWakeMissionCompleted?(verificationOutcome)
-        case .dismissPreview:
-            onPreviewFinished?()
-        }
+        pendingWakeCompletion = verificationOutcome
     }
 
     private func reportExitIfNeeded() {
-        guard !hasReportedMissionCompletion, !hasReportedExit else { return }
+        guard presentationMode.isPreview,
+              !hasReportedMissionCompletion,
+              !hasReportedExit else {
+            return
+        }
 
         hasReportedExit = true
         cameraService.stop()
+        onPreviewFinished?()
+    }
+}
 
-        if presentationMode.isPreview {
-            onPreviewFinished?()
-        } else {
-            onEmergencyExit?()
+struct WakeQuestCompletionAnimation: View {
+    static let handoffDelay: Duration = .milliseconds(1_150)
+
+    let title: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var landed = false
+    @State private var faded = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(landed ? 0.52 : 0)
+                    .ignoresSafeArea()
+
+                RadialGradient(
+                    colors: [
+                        KoalaTheme.goodGreen.opacity(landed ? 0.42 : 0),
+                        KoalaTheme.teal.opacity(landed ? 0.12 : 0),
+                        .clear,
+                    ],
+                    center: .center,
+                    startRadius: 8,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.58
+                )
+                .ignoresSafeArea()
+
+                ForEach(Self.sparks) { spark in
+                    Image(systemName: spark.symbol)
+                        .font(KoalaTypography.system(size: spark.size, weight: .black))
+                        .foregroundStyle(
+                            spark.usesGreen
+                                ? KoalaTheme.goodGreen
+                                : Color.white
+                        )
+                        .position(
+                            x: geometry.size.width * spark.x,
+                            y: geometry.size.height * spark.y
+                        )
+                        .offset(y: landed ? spark.rise : 18)
+                        .scaleEffect(landed ? 1 : 0.2)
+                        .opacity(landed ? spark.opacity : 0)
+                        .animation(
+                            reduceMotion
+                                ? nil
+                                : .spring(
+                                    response: 0.52,
+                                    dampingFraction: 0.62
+                                )
+                                .delay(spark.delay),
+                            value: landed
+                        )
+                }
+
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 116, height: 116)
+                            .shadow(
+                                color: KoalaTheme.goodGreen.opacity(0.34),
+                                radius: 28,
+                                y: 12
+                            )
+
+                        Image(systemName: "checkmark")
+                            .font(KoalaTypography.system(size: 54, weight: .black))
+                            .foregroundStyle(KoalaTheme.goodGreen)
+                    }
+                    .scaleEffect(
+                        reduceMotion ? 1 : (landed ? 1 : 0.42)
+                    )
+                    .rotationEffect(
+                        .degrees(
+                            reduceMotion ? 0 : (landed ? 0 : -14)
+                        )
+                    )
+
+                    VStack(spacing: 5) {
+                        Text("QUEST COMPLETE")
+                            .font(
+                                KoalaTypography.system(
+                                    size: 13,
+                                    weight: .black,
+                                    design: .rounded
+                                )
+                            )
+                            .tracking(1.4)
+                            .foregroundStyle(
+                                Color.white.opacity(0.78)
+                            )
+
+                        Text(title)
+                            .font(
+                                KoalaTypography.system(
+                                    .largeTitle,
+                                    design: .rounded,
+                                    weight: .heavy,
+                                    role: .display
+                                )
+                            )
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.72)
+                            .lineLimit(2)
+                    }
+                    .offset(y: reduceMotion ? 0 : (landed ? 0 : 18))
+                    .opacity(landed ? 1 : 0)
+                }
+                .padding(.horizontal, 28)
+            }
+            .frame(
+                width: geometry.size.width,
+                height: geometry.size.height
+            )
+        }
+        .opacity(faded ? 0 : 1)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Quest complete. \(title)")
+        .task {
+            if reduceMotion {
+                landed = true
+            } else {
+                withAnimation(
+                    .spring(response: 0.46, dampingFraction: 0.68)
+                ) {
+                    landed = true
+                }
+            }
+
+            do {
+                try await Task.sleep(for: .milliseconds(900))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+
+            if reduceMotion {
+                faded = true
+            } else {
+                withAnimation(.easeIn(duration: 0.2)) {
+                    faded = true
+                }
+            }
         }
     }
+
+    private static let sparks: [WakeQuestCompletionSpark] = [
+        .init(id: 0, x: 0.16, y: 0.22, size: 18, delay: 0.02, rise: -30, opacity: 0.82, symbol: "sparkle", usesGreen: false),
+        .init(id: 1, x: 0.82, y: 0.19, size: 22, delay: 0.08, rise: -38, opacity: 0.78, symbol: "star.fill", usesGreen: true),
+        .init(id: 2, x: 0.10, y: 0.48, size: 13, delay: 0.14, rise: -24, opacity: 0.68, symbol: "star.fill", usesGreen: true),
+        .init(id: 3, x: 0.90, y: 0.46, size: 15, delay: 0.18, rise: -28, opacity: 0.76, symbol: "sparkle", usesGreen: false),
+        .init(id: 4, x: 0.22, y: 0.75, size: 15, delay: 0.24, rise: -26, opacity: 0.64, symbol: "sparkle", usesGreen: true),
+        .init(id: 5, x: 0.78, y: 0.78, size: 18, delay: 0.30, rise: -34, opacity: 0.70, symbol: "star.fill", usesGreen: false),
+    ]
+}
+
+private struct WakeQuestCompletionSpark: Identifiable {
+    let id: Int
+    let x: CGFloat
+    let y: CGFloat
+    let size: CGFloat
+    let delay: Double
+    let rise: CGFloat
+    let opacity: Double
+    let symbol: String
+    let usesGreen: Bool
+}
+
+private struct ObjectHuntInlineFailure: Equatable {
+    let title: String
+    let detail: String
 }
 
 private enum ObjectHuntMissionBlockingState: Equatable {
@@ -993,19 +1243,16 @@ private enum ObjectHuntMissionBlockingState: Equatable {
         }
     }
 
-    var allowsEmergencyExit: Bool {
-        switch self {
-        case .denied, .restricted, .unavailable, .interrupted, .failed:
-            true
-        case .checking, .needsPermission, .requestingPermission:
-            false
-        }
-    }
 }
 
 private enum ObjectHuntPreviewFeedback: Equatable {
     case failure(title: String, detail: String)
     case success(usedOfflineFallback: Bool)
+
+    var presentsAsOverlay: Bool {
+        if case .success = self { return true }
+        return false
+    }
 
     func resultPresentation(for target: ObjectHuntTarget) -> ObjectHuntPreviewResultPresentation {
         switch self {
@@ -1129,7 +1376,7 @@ private struct ObjectHuntTargetScroller: View {
         isSelected: Bool
     ) -> some View {
         Text(item.emoji)
-            .font(.system(size: isSelected ? 52 : 34))
+            .font(KoalaTypography.system(size: isSelected ? 52 : 34))
             .frame(
                 width: isSelected ? 78 : 54,
                 height: isSelected ? 78 : 54
@@ -1205,89 +1452,5 @@ private struct ObjectHuntTargetScroller: View {
         let currentIndex = targets.firstIndex(of: displayedTarget) ?? targets.startIndex
         let wrappedIndex = (currentIndex + offset + targets.count) % targets.count
         return targets[wrappedIndex]
-    }
-}
-
-private struct HoldToEmergencyExitButton: View {
-    let duration: TimeInterval
-    let onCompleted: () -> Void
-
-    @State private var holdProgress = 0.0
-    @State private var didComplete = false
-    @State private var accessibilityHoldTask: Task<Void, Never>?
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(KoalaTheme.coral.opacity(0.13))
-
-            GeometryReader { geometry in
-                Capsule()
-                    .fill(KoalaTheme.coral.opacity(0.3))
-                    .frame(width: geometry.size.width * holdProgress)
-            }
-            .clipShape(Capsule())
-
-            Label("Hold 3 seconds · end without XP", systemImage: "hand.tap.fill")
-                .font(.subheadline.weight(.heavy))
-                .foregroundStyle(KoalaTheme.coral)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-        }
-        .frame(height: 52)
-        .overlay {
-            Capsule().stroke(KoalaTheme.coral.opacity(0.42), lineWidth: 1)
-        }
-        .contentShape(Capsule())
-        .onLongPressGesture(minimumDuration: duration, maximumDistance: 44) {
-            finishHold()
-        } onPressingChanged: { isPressing in
-            guard !didComplete else { return }
-            if isPressing {
-                withAnimation(.linear(duration: duration)) {
-                    holdProgress = 1
-                }
-            } else {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    holdProgress = 0
-                }
-            }
-        }
-        .accessibilityElement()
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Emergency exit. End quest without XP")
-        .accessibilityHint("Activate, then wait three seconds. Use only when the camera cannot work.")
-        .accessibilityAction {
-            beginAccessibilityHold()
-        }
-        .onDisappear {
-            accessibilityHoldTask?.cancel()
-        }
-    }
-
-    private func beginAccessibilityHold() {
-        guard accessibilityHoldTask == nil, !didComplete else { return }
-
-        withAnimation(.linear(duration: duration)) {
-            holdProgress = 1
-        }
-
-        accessibilityHoldTask = Task { @MainActor in
-            do {
-                try await Task.sleep(for: .seconds(duration))
-            } catch {
-                return
-            }
-            finishHold()
-        }
-    }
-
-    private func finishHold() {
-        guard !didComplete else { return }
-        didComplete = true
-        accessibilityHoldTask?.cancel()
-        accessibilityHoldTask = nil
-        holdProgress = 1
-        onCompleted()
     }
 }

@@ -133,13 +133,13 @@ struct NotEnoughDataView: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "moon.zzz.fill")
-                .font(.system(size: 40, weight: .bold))
+                .font(KoalaTypography.system(size: 40, weight: .bold))
                 .foregroundStyle(KoalaTheme.lavender)
             Text(title)
-                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 22, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
             Text(message)
-                .font(.system(size: 15, weight: .semibold))
+                .font(KoalaTypography.system(size: 15, weight: .semibold))
                 .foregroundStyle(KoalaTheme.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -190,20 +190,20 @@ struct KoalaHeader: View {
                 Circle()
                     .fill(KoalaTheme.sleepGradient)
                 Image(systemName: symbol)
-                    .font(.title3.weight(.semibold))
+                    .font(KoalaTypography.style(.title3, weight: .semibold))
                     .foregroundStyle(.black.opacity(0.72))
             }
             .frame(width: 52, height: 52)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(eyebrow.uppercased())
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(KoalaTheme.teal)
                 Text(title)
-                    .font(.largeTitle.weight(.bold))
+                    .font(KoalaTypography.style(.largeTitle, weight: .bold))
                     .foregroundStyle(KoalaTheme.primaryText)
                 Text(subtitle)
-                    .font(.callout)
+                    .font(KoalaTypography.style(.callout))
                     .foregroundStyle(KoalaTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -223,21 +223,21 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: symbol)
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(tint)
                 Spacer()
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(value)
-                    .font(.title2.weight(.bold))
+                    .font(KoalaTypography.style(.title2, weight: .bold))
                     .foregroundStyle(KoalaTheme.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.secondaryText)
                 Text(detail)
-                    .font(.caption)
+                    .font(KoalaTypography.style(.caption))
                     .foregroundStyle(KoalaTheme.mutedText)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -259,7 +259,7 @@ struct FactorChip: View {
             Text(factor.label)
                 .lineLimit(1)
         }
-        .font(.caption.weight(.semibold))
+        .font(KoalaTypography.style(.caption, weight: .semibold))
         .foregroundStyle(isSelected ? Color.black.opacity(0.8) : KoalaTheme.secondaryText)
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
@@ -284,12 +284,12 @@ struct SectionTitle: View {
     var body: some View {
         HStack {
             Text(title)
-                .font(.headline.weight(.semibold))
+                .font(KoalaTypography.style(.headline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.primaryText)
             Spacer()
             if let action {
                 Text(action)
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(KoalaTheme.teal)
             }
         }
@@ -304,7 +304,7 @@ struct KoalaSheetDoneButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 22)
                 .padding(.vertical, 10)
@@ -329,11 +329,11 @@ struct KoalaStepperRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(KoalaTypography.system(size: 17, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -344,7 +344,7 @@ struct KoalaStepperRow: View {
             HStack(spacing: 12) {
                 stepButton("minus", enabled: canDecrement, action: onDecrement)
                 Text(value)
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .frame(minWidth: 66)
                     .multilineTextAlignment(.center)
@@ -360,7 +360,7 @@ struct KoalaStepperRow: View {
             action()
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(enabled ? KoalaTheme.iris : KoalaTheme.inkMuted.opacity(0.4))
                 .frame(width: 38, height: 38)
                 .background((enabled ? KoalaTheme.iris : KoalaTheme.inkMuted).opacity(0.14), in: Circle())

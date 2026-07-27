@@ -158,6 +158,29 @@ final class XPProgressionTests: XCTestCase {
         XCTAssertTrue(focused.contains(where: \.isUser))
     }
 
+    func testLiveLeaderboardConnectionLabelsDoNotCallFailuresPreview() {
+        XCTAssertEqual(LiveLeaderboardStore.ConnectionState.preview.label, "Preview")
+        XCTAssertEqual(LiveLeaderboardStore.ConnectionState.connecting.label, "Updating")
+        XCTAssertEqual(LiveLeaderboardStore.ConnectionState.live.label, "Live")
+        XCTAssertEqual(LiveLeaderboardStore.ConnectionState.offline.label, "Offline")
+    }
+
+    @MainActor
+    func testLiveLeaderboardSyncUsesTheServerWeekWindow() {
+        XCTAssertTrue(
+            LiveLeaderboardStore.isInWeek("2026-07-20", weekID: "2026-07-20")
+        )
+        XCTAssertTrue(
+            LiveLeaderboardStore.isInWeek("2026-07-26", weekID: "2026-07-20")
+        )
+        XCTAssertFalse(
+            LiveLeaderboardStore.isInWeek("2026-07-19", weekID: "2026-07-20")
+        )
+        XCTAssertFalse(
+            LiveLeaderboardStore.isInWeek("2026-07-27", weekID: "2026-07-20")
+        )
+    }
+
     @MainActor
     func testProgressionStoreReportsOnlyXPFromRequestedWeek() throws {
         var calendar = Calendar(identifier: .gregorian)

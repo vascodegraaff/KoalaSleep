@@ -5,6 +5,14 @@ private struct SaferObjectHuntHandoff: Equatable {
     let target: ObjectHuntTarget
 }
 
+enum WakeMissionAudioPolicy {
+    static let supervisionInterval: Duration = .milliseconds(750)
+
+    static func shouldRing(for state: WakeRunState) -> Bool {
+        state == .mission
+    }
+}
+
 extension WakeQuestVerificationOutcome {
     init(handstandCompletion: HandstandMissionCompletion) {
         switch handstandCompletion.verificationMethod {
@@ -31,7 +39,9 @@ struct ContentView: View {
 
     @StateObject private var wakeFlowRouter = WakeFlowRouter()
     @StateObject private var achievementPresentations = AchievementPresentationStore.makeForLaunch()
-    @State private var selectedTab: MainTab = .home
+    @State private var selectedTab: MainTab = AppConfiguration.typographyStudyScreen == .profile
+        ? .profile
+        : .home
     @State private var completedForcedOnboardingThisLaunch = false
     @State private var showingSplash = !AppConfiguration.skipSplash
     @State private var activeAchievementUnlock: Achievement?
@@ -39,10 +49,12 @@ struct ContentView: View {
     @State private var didPresentPaywallSnapshot = false
     @State private var activeWakeMission: WakeRun?
     @State private var saferObjectHuntHandoff: SaferObjectHuntHandoff?
-    @State private var wakeCompletionPrompt: WakeCompletionPrompt?
+    @State private var wakeCompletionPrompt: WakeCompletionPrompt? =
+        AppConfiguration.morningCheckInSnapshot ? .snapshot : nil
     @State private var wakeFlowErrorMessage: String?
     @State private var didPrepareWakeAlarms = false
     @State private var isHandlingWakeActivation = false
+    @State private var missionGuardWasExpedited = false
 
     private let subscriptionAccessContext = KoalaPaywallContext(
         source: .subscriptionAccess,
@@ -75,7 +87,6 @@ struct ContentView: View {
 
             if showingSplash {
                 SplashView()
-                    .transition(.opacity)
                     .zIndex(1)
             }
         }
@@ -88,6 +99,9 @@ struct ContentView: View {
         }
         .fullScreenCover(item: $activeWakeMission) { wakeRun in
             wakeMissionView(for: wakeRun)
+                .task(id: wakeRun.id) {
+                    await superviseWakeMissionAudio(for: wakeRun)
+                }
         }
         .sheet(item: $wakeCompletionPrompt) { prompt in
             MorningCheckInSheet(
@@ -131,9 +145,7 @@ struct ContentView: View {
             // take a deterministic screenshot. Production never receives this flag.
             guard !AppConfiguration.holdSplashForSnapshot else { return }
             try? await Task.sleep(for: .seconds(1.15))
-            withAnimation(.easeInOut(duration: 0.32)) {
-                showingSplash = false
-            }
+            showingSplash = false
             analyticsConsent.prepareForLaunch()
             presentPaywallSnapshotIfNeeded()
         }
@@ -163,6 +175,11 @@ struct ContentView: View {
             if phase == .active {
                 Task {
                     resumeActiveWakeMissionAlarmIfNeeded()
+                    if missionGuardWasExpedited,
+                       let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
+                        missionGuardWasExpedited = false
+                        await wakeAlarmCoordinator.restoreMissionGuard(for: run)
+                    }
                     await handleWakeActivation()
                     if activeWakeMission == nil {
                         let activeSessionStartedAt = store.activeSession?.startDate
@@ -182,11 +199,17 @@ struct ContentView: View {
                         await handleWakeActivation()
                     }
                 }
-            } else if activeWakeMission != nil {
+            } else if let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
                 // Reassert playback during the active-to-background transition. With
                 // Koala's audio background mode this keeps the alarm audible after the
                 // user leaves the app, while the persisted quest remains unfinished.
                 wakeMissionAlarmPlayer.resumeRingingIfNeeded()
+                if !missionGuardWasExpedited {
+                    missionGuardWasExpedited = true
+                    Task {
+                        await wakeAlarmCoordinator.expediteMissionGuard(for: run)
+                    }
+                }
             }
         }
         .onReceive(
@@ -253,6 +276,7 @@ struct ContentView: View {
 
         if let pendingRun = wakeAlarms.activeWakeRun {
             do {
+                await wakeAlarmCoordinator.ensureMissionGuard(for: pendingRun)
                 try presentWakeMission(for: pendingRun)
             } catch {
                 wakeFlowErrorMessage = error.localizedDescription
@@ -271,6 +295,7 @@ struct ContentView: View {
                     for: alarmID,
                     near: signal.createdAt
                 ) != nil {
+                    await wakeAlarmCoordinator.endMissionGuard(for: alarmID)
                     await wakeAlarmCoordinator.stopAlertingOccurrence(id: alarmID)
                     try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
                     continue
@@ -280,6 +305,7 @@ struct ContentView: View {
                     scheduledFor: signal.createdAt,
                     at: Date()
                 )
+                await wakeAlarmCoordinator.ensureMissionGuard(for: run)
                 try presentWakeMission(for: run)
                 try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
                 return
@@ -294,6 +320,7 @@ struct ContentView: View {
            wakeAlarms.alarm(withID: alertingAlarmID) != nil {
             do {
                 let run = try wakeAlarms.beginMission(for: alertingAlarmID)
+                await wakeAlarmCoordinator.ensureMissionGuard(for: run)
                 try presentWakeMission(for: run)
                 return
             } catch WakeAlarmStoreError.duplicateTerminalHandoff {
@@ -313,6 +340,44 @@ struct ContentView: View {
         guard let run = activeWakeMission ?? wakeAlarms.activeWakeRun else { return }
         let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
         wakeMissionAlarmPlayer.start(sound: sound)
+    }
+
+    /// The AlarmKit presentation hands audio ownership to Koala when the quest opens.
+    /// Keep checking the real AVAudioPlayer while that persisted run remains in
+    /// `.mission`; this recovers from an interruption or route reset that does not
+    /// deliver a usable resume notification. The task is cancelled with the cover.
+    private func superviseWakeMissionAudio(for wakeRun: WakeRun) async {
+        let sound = AlarmSound.option(for: wakeRun.sound.soundID.rawValue)
+        let clock = ContinuousClock()
+        let renewalInterval = Duration.seconds(
+            WakeMissionGuardController.foregroundLeaseRenewalInterval
+        )
+        var nextGuardRenewal = clock.now.advanced(by: renewalInterval)
+
+        while !Task.isCancelled {
+            guard let persistedRun = wakeAlarms.wakeRun(withID: wakeRun.id),
+                  WakeMissionAudioPolicy.shouldRing(for: persistedRun.state)
+            else {
+                return
+            }
+
+            wakeMissionAlarmPlayer.start(sound: sound)
+
+            if scenePhase == .active, clock.now >= nextGuardRenewal {
+                _ = await wakeAlarmCoordinator.renewMissionGuardLease(
+                    for: persistedRun
+                )
+                nextGuardRenewal = clock.now.advanced(by: renewalInterval)
+            }
+
+            do {
+                try await Task.sleep(
+                    for: WakeMissionAudioPolicy.supervisionInterval
+                )
+            } catch {
+                return
+            }
+        }
     }
 
     private func presentWakeMission(for pendingRun: WakeRun) throws {
@@ -350,9 +415,6 @@ struct ContentView: View {
                         runID: wakeRun.id,
                         verificationOutcome: verificationOutcome
                     )
-                },
-                onEmergencyExit: {
-                    endWakeMissionWithEmergency(runID: wakeRun.id)
                 }
             )
 
@@ -367,9 +429,6 @@ struct ContentView: View {
                             runID: wakeRun.id,
                             verificationOutcome: verificationOutcome
                         )
-                    },
-                    onEmergencyExit: {
-                        endWakeMissionWithEmergency(runID: wakeRun.id)
                     }
                 )
             } else {
@@ -385,9 +444,6 @@ struct ContentView: View {
                     },
                     onSaferMissionRequested: {
                         requestSaferObjectHunt(for: wakeRun)
-                    },
-                    onEmergencyExit: {
-                        endWakeMissionWithEmergency(runID: wakeRun.id)
                     }
                 )
             }
@@ -402,8 +458,7 @@ struct ContentView: View {
 
         // Product has not added a persisted handstand fallback pool yet. Keep this
         // provisional policy local: Book is stable and familiar, the original run
-        // remains in `.mission`, and its alarm continues until this fallback succeeds
-        // or the user deliberately takes the emergency exit.
+        // remains in `.mission`, and its alarm continues until this fallback succeeds.
         let sound = AlarmSound.option(for: wakeRun.sound.soundID.rawValue)
         wakeMissionAlarmPlayer.start(sound: sound)
         saferObjectHuntHandoff = SaferObjectHuntHandoff(
@@ -445,6 +500,7 @@ struct ContentView: View {
             )
 
             Task { @MainActor in
+                await wakeAlarmCoordinator.endMissionGuard(for: run.alarmID)
                 await wakeAlarmCoordinator.stopAlertingOccurrence(id: run.alarmID)
                 activeWakeMission = nil
                 try? await Task.sleep(for: .milliseconds(300))
@@ -452,25 +508,6 @@ struct ContentView: View {
                 // second simultaneous alarm immediately; reconciliation will restore
                 // this persisted prompt after all required missions are complete.
                 await handleWakeActivation()
-            }
-        } catch {
-            wakeFlowErrorMessage = error.localizedDescription
-        }
-    }
-
-    private func endWakeMissionWithEmergency(runID: WakeRunID) {
-        do {
-            let run = try wakeAlarms.endWithEmergency(runID: runID)
-            wakeMissionAlarmPlayer.stop()
-            saferObjectHuntHandoff = nil
-            activeWakeMission = nil
-            selectedTab = .home
-
-            Task { @MainActor in
-                await wakeAlarmCoordinator.stopAlertingOccurrence(id: run.alarmID)
-                await handleWakeActivation()
-                try? await Task.sleep(for: .milliseconds(300))
-                wakeFlowErrorMessage = "The alarm ended through the camera emergency exit. No quest XP was awarded."
             }
         } catch {
             wakeFlowErrorMessage = error.localizedDescription
@@ -649,7 +686,17 @@ struct ContentView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             if AppConfiguration.onboardingPaywallSnapshot {
-                paywalls.present(.onboarding, source: .onboarding)
+                paywalls.present(
+                    .onboarding,
+                    source: .onboarding,
+                    personalization: KoalaPaywallPersonalization(
+                        goal: "Wake up easier",
+                        bedtime: "11:15 PM",
+                        wakeTime: "7:15 AM",
+                        firstHabit: "Put my phone away before bed",
+                        wakeQuest: "Object Hunt · Book"
+                    )
+                )
             } else {
                 paywalls.present(nil, source: .profile)
             }
@@ -750,7 +797,7 @@ private struct SubscriptionAccessLoadingView: View {
                 ProgressView()
                     .tint(KoalaTheme.iris)
                 Text("Checking your Koala Plus access")
-                    .font(.headline.weight(.semibold))
+                    .font(KoalaTypography.style(.headline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
         }
@@ -799,7 +846,7 @@ private struct MainPillTabBar: View {
                 } label: {
                     Image(systemName: tab.systemImage)
                         .symbolRenderingMode(.monochrome)
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(KoalaTypography.system(size: 24, weight: .semibold))
                         .foregroundStyle(tab == selectedTab ? Color(hex: 0x202124) : Color(hex: 0xc3c4cb))
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .contentShape(Rectangle())
@@ -827,12 +874,13 @@ private struct MainPillTabBar: View {
 
 private struct SplashView: View {
     var body: some View {
-        GeometryReader { proxy in
+        ZStack {
+            Color("LaunchBackground")
+
             Image("SplashArtwork")
                 .resizable()
-                .scaledToFill()
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .clipped()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Koala Sleep")
         }
         .ignoresSafeArea()

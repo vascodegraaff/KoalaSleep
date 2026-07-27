@@ -56,19 +56,19 @@ struct OnboardingGoalPlanView: View {
     private var header: some View {
         VStack(spacing: 9) {
             Text("YOUR 21-DAY PRACTICE")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1.35)
                 .foregroundStyle(KoalaTheme.iris)
 
             Text("Your plan, phase by phase")
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                .font(KoalaTypography.system(.largeTitle, design: .rounded, weight: .heavy))
                 .tracking(-0.55)
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("These are practices and checkpoints—not predicted results. \(displayMascotName) will keep tonight’s next step clear.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -79,7 +79,7 @@ struct OnboardingGoalPlanView: View {
     private var planAtAGlance: some View {
         VStack(alignment: .leading, spacing: 15) {
             Text("YOUR STARTING SETUP")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1.0)
                 .foregroundStyle(KoalaTheme.iris)
 
@@ -178,12 +178,12 @@ struct OnboardingGoalPlanView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("WHAT KOALA CAN HELP YOU NOTICE")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.9)
                     .foregroundStyle(KoalaTheme.teal)
 
                 Text("Real records and clearly labeled estimates")
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -242,7 +242,7 @@ struct OnboardingGoalPlanView: View {
                     .foregroundStyle(KoalaTheme.teal)
                     .accessibilityHidden(true)
             }
-            .font(.footnote.weight(.semibold))
+            .font(KoalaTypography.style(.footnote, weight: .semibold))
             .foregroundStyle(KoalaTheme.inkSub)
         }
         .padding(20)
@@ -265,13 +265,13 @@ struct OnboardingGoalPlanView: View {
         Button(action: onContinue) {
             HStack(spacing: 10) {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -315,20 +315,20 @@ struct OnboardingGoalPlanView: View {
     ) -> some View {
         HStack(alignment: .center, spacing: 13) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 38, height: 38)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
 
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
 
             Spacer(minLength: 12)
 
             Text(value)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -351,13 +351,13 @@ struct OnboardingGoalPlanView: View {
                     .fill(tint.opacity(0.14))
 
                 Image(systemName: symbol)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(tint)
             }
             .frame(width: 50, height: 50)
             .overlay(alignment: .topLeading) {
                 Text("\(number)")
-                    .font(.caption2.weight(.black))
+                    .font(KoalaTypography.style(.caption2, weight: .black))
                     .foregroundStyle(.white)
                     .frame(width: 21, height: 21)
                     .background(tint, in: Circle())
@@ -368,24 +368,24 @@ struct OnboardingGoalPlanView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title)
-                        .font(.title3.weight(.bold))
+                        .font(KoalaTypography.style(.title3, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
 
                     Spacer(minLength: 8)
 
                     Text(dayRange)
-                        .font(.caption2.weight(.black))
+                        .font(KoalaTypography.style(.caption2, weight: .black))
                         .tracking(0.6)
                         .foregroundStyle(tint)
                 }
 
                 Text(focus)
-                    .font(.subheadline)
+                    .font(KoalaTypography.style(.subheadline))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Label(milestone, systemImage: "flag.fill")
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(tint)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -412,7 +412,7 @@ struct OnboardingGoalPlanView: View {
                 .fill(KoalaTheme.iris.opacity(0.23))
                 .frame(width: 3, height: 17)
             Image(systemName: "chevron.down")
-                .font(.caption2.weight(.black))
+                .font(KoalaTypography.style(.caption2, weight: .black))
                 .foregroundStyle(KoalaTheme.iris)
         }
         .frame(maxWidth: .infinity)
@@ -431,7 +431,7 @@ struct OnboardingGoalPlanView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 38, height: 38)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -439,11 +439,11 @@ struct OnboardingGoalPlanView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text(detail)
-                    .font(.subheadline)
+                    .font(KoalaTypography.style(.subheadline))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -451,7 +451,7 @@ struct OnboardingGoalPlanView: View {
             Spacer(minLength: 8)
 
             Text(method)
-                .font(.caption2.weight(.black))
+                .font(KoalaTypography.style(.caption2, weight: .black))
                 .tracking(0.45)
                 .foregroundStyle(tint)
                 .padding(.horizontal, 8)

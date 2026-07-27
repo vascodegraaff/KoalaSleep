@@ -50,19 +50,19 @@ struct PersonalizedPlanStoryView: View {
     private var header: some View {
         VStack(spacing: 9) {
             Text("YOUR PLAN STORY")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1.35)
                 .foregroundStyle(KoalaTheme.iris)
 
             Text("Here’s what \(displayMascotName) heard")
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                .font(KoalaTypography.system(.largeTitle, design: .rounded, weight: .heavy))
                 .tracking(-0.5)
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("Your answers shaped one realistic place to start—not a perfect-sleep promise.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -108,12 +108,12 @@ struct PersonalizedPlanStoryView: View {
     private var koalaMessage: some View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: "quote.opening")
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(KoalaTheme.iris)
                 .accessibilityHidden(true)
 
             Text("“We’ll start with \(firstHabit). Then we’ll learn from each night together.”")
-                .font(.headline.weight(.semibold))
+                .font(KoalaTypography.style(.headline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -164,12 +164,12 @@ struct PersonalizedPlanStoryView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("HOW THAT SHAPES YOUR START")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1.0)
                     .foregroundStyle(KoalaTheme.goodGreen)
 
                 Text("A plan built from the choices you made")
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -217,7 +217,7 @@ struct PersonalizedPlanStoryView: View {
             "This is a starting plan. You can adjust it as you learn what feels workable.",
             systemImage: "heart.fill"
         )
-        .font(.subheadline.weight(.semibold))
+        .font(KoalaTypography.style(.subheadline, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -228,13 +228,13 @@ struct PersonalizedPlanStoryView: View {
         Button(action: onContinue) {
             HStack(spacing: 10) {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -292,7 +292,7 @@ struct PersonalizedPlanStoryView: View {
 
     private func storyToken(symbol: String, tint: Color) -> some View {
         Image(systemName: symbol)
-            .font(.headline.weight(.bold))
+            .font(KoalaTypography.style(.headline, weight: .bold))
             .foregroundStyle(tint)
             .frame(width: 43, height: 43)
             .background(Color.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -310,7 +310,7 @@ struct PersonalizedPlanStoryView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -318,17 +318,17 @@ struct PersonalizedPlanStoryView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(eyebrow)
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(tint)
 
                 Text(title)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(detail)
-                    .font(.subheadline)
+                    .font(KoalaTypography.style(.subheadline))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -347,7 +347,7 @@ struct PersonalizedPlanStoryView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 36, height: 36)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -355,16 +355,16 @@ struct PersonalizedPlanStoryView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
 
                 Text(value)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(detail)
-                    .font(.caption)
+                    .font(KoalaTypography.style(.caption))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }

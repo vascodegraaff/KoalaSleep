@@ -101,13 +101,13 @@ struct OnboardingTwentyOneDayJourney: View {
     private var header: some View {
         VStack(spacing: 8) {
             Text("Your 21-day practice")
-                .font(.system(size: 38, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 38, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
 
             Text("Swipe through four simple checkpoints.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
         }
@@ -119,7 +119,7 @@ struct OnboardingTwentyOneDayJourney: View {
             Image(systemName: "scope")
                 .foregroundStyle(KoalaTheme.iris)
             Text(plan.selectedGoal)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -158,14 +158,14 @@ struct OnboardingTwentyOneDayJourney: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("DAY \(milestone.day)")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1)
                     .foregroundStyle(milestone.tint)
 
                 Spacer()
 
                 Image(systemName: milestone.systemImage)
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(milestone.tint)
                     .frame(width: 46, height: 46)
                     .background(milestone.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -173,11 +173,11 @@ struct OnboardingTwentyOneDayJourney: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(milestone.title)
-                    .font(.system(size: 27, weight: .black, design: .rounded))
+                    .font(KoalaTypography.system(size: 27, weight: .black, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text(milestone.detail)
-                    .font(.title3.weight(.medium))
+                    .font(KoalaTypography.style(.title3, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -188,7 +188,7 @@ struct OnboardingTwentyOneDayJourney: View {
                 Image(systemName: index == 0 ? "play.fill" : "arrow.right")
                 Text(index == 0 ? "Your first step" : "A planned check-in")
             }
-            .font(.caption.weight(.bold))
+            .font(KoalaTypography.style(.caption, weight: .bold))
             .foregroundStyle(milestone.tint)
         }
         .padding(22)
@@ -225,10 +225,10 @@ struct OnboardingTwentyOneDayJourney: View {
         Button(action: onContinue) {
             HStack {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                 Spacer()
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }

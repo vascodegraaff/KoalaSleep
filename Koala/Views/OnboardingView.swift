@@ -67,7 +67,7 @@ struct OnboardingView: View {
 
     let onFinish: () -> Void
 
-    @State private var step: OnboardingStep = .promise
+    @State private var step: OnboardingStep
     @State private var koalaName = "Kobi"
     @State private var selectedMorningPersonIdentity: MorningPersonIdentity?
     @State private var selectedAgeRange: OnboardingAgeRange?
@@ -114,6 +114,20 @@ struct OnboardingView: View {
     @State private var profileDisplayName = ""
     @AppStorage("koala.community.display-name.v1") private var savedCommunityDisplayName = ""
     @AppStorage("koala.league.opted-in.v1") private var hasJoinedWeeklyLeague = false
+
+    init(onFinish: @escaping () -> Void) {
+        self.onFinish = onFinish
+        let initialStep: OnboardingStep
+        switch AppConfiguration.typographyStudyScreen {
+        case .onboardingExplainer:
+            initialStep = .sleepPattern
+        case .onboardingQuestion:
+            initialStep = .ageRange
+        case .home, .profile, .streaks, .none:
+            initialStep = .promise
+        }
+        _step = State(initialValue: initialStep)
+    }
 
     var body: some View {
         Group {
@@ -170,14 +184,27 @@ struct OnboardingView: View {
         }
         .sheet(item: $entrySheet) { destination in
             switch destination {
-            case .signIn:
-                AccountSignInSheet()
+            case .existingAccount:
+                AccountSignInSheet(
+                    authenticationMode: .existingAccount,
+                    onAuthenticated: completeOnboardingForReturningAccount
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            case .createAccount:
+                AccountSignInSheet(
+                    authenticationMode: .createIfNeeded,
+                    onAuthenticated: {
+                        move(to: .profileIdentity)
+                    }
+                )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
         }
         .onAppear {
             seedFromStore()
+            presentAlarmRehearsalSnapshotIfNeeded()
             trackOnboardingStartIfNeeded()
         }
         .onChange(of: step) { _, newStep in
@@ -191,11 +218,6 @@ struct OnboardingView: View {
                 isWaitingForOnboardingPurchase = false
                 move(to: .purchaseSuccess)
             }
-        }
-        .onChange(of: accountSession.user?.id) { _, userID in
-            guard userID != nil, step == .accountProvider else { return }
-            entrySheet = nil
-            move(to: .profileIdentity)
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
@@ -395,10 +417,10 @@ struct OnboardingView: View {
             }
         case .premiumBridge:
             OnboardingKoalaPlusValueBridgeView(
-                title: "Keep your whole plan working together",
-                subtitle: "Your tracking, alarm, insights, and challenges—together.",
-                features: OnboardingPremiumValueItem.koalaPlusDefaults,
-                primaryActionTitle: "See plans & pricing"
+                title: "Your plan for \(goalLabel.lowercased()) is ready",
+                subtitle: "Built around the routine and wake-up quest you just chose.",
+                features: personalizedPremiumValueItems,
+                primaryActionTitle: "Keep my plan"
             ) {
                 handleCheckoutAction()
             }
@@ -414,12 +436,8 @@ struct OnboardingView: View {
             }
         case .accountProvider:
             OnboardingAccountProviderChoiceView(
-                onSelectProvider: { _ in
-                    if AppConfiguration.isUITest {
-                        move(to: .profileIdentity)
-                    } else {
-                        entrySheet = .signIn
-                    }
+                onAuthenticated: {
+                    move(to: .profileIdentity)
                 }
             )
         case .profileIdentity:
@@ -488,8 +506,10 @@ struct OnboardingView: View {
             },
             onExistingAccount: {
                 Haptics.impact(.light)
-                entrySheet = .signIn
+                accountSession.clearError()
+                entrySheet = .existingAccount
             },
+            existingAccountTitle: "Sign in to an existing account",
             onOpenTerms: {
                 openURL(URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
             },
@@ -733,7 +753,7 @@ struct OnboardingView: View {
             OnboardingLoopCard()
 
             Text("Sleep pressure, body-clock timing, and morning grogginess all affect how alert you feel. Koala changes the cues around the loop so getting up asks less from willpower.")
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -784,10 +804,10 @@ struct OnboardingView: View {
                             .foregroundStyle(index < 3 ? KoalaTheme.heart : KoalaTheme.cardTrack)
                     }
                 }
-                .font(.title3)
+                .font(KoalaTypography.style(.title3))
 
                 Text("Fill five rhythm hearts each week through sleep tracking or your wake-up alarm.")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -808,7 +828,7 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 TextField("Koala’s name", text: $koalaName)
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
@@ -836,10 +856,10 @@ struct OnboardingView: View {
     private func desiredMorningChip(_ title: String, symbol: String, tint: Color) -> some View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(tint)
             Text(title)
-                .font(.caption.weight(.heavy))
+                .font(KoalaTypography.style(.caption, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
         }
         .frame(maxWidth: .infinity)
@@ -1017,7 +1037,7 @@ struct OnboardingView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Which nights should the alarm go off?")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .foregroundStyle(.white)
 
                     alarmWeekdayPicker
@@ -1077,18 +1097,18 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: alarmTestStatusSymbol)
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(alarmTestStatusTint)
                     .frame(width: 44, height: 44)
                     .background(alarmTestStatusTint.opacity(0.14), in: Circle())
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(alarmTestStatusTitle)
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
 
                     Text(alarmTestStatusDetail)
-                        .font(.caption.weight(.semibold))
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1103,7 +1123,7 @@ struct OnboardingView: View {
                         remaining > 0 ? "Rings in \(remaining) seconds" : "Your test alarm should be ringing",
                         systemImage: remaining > 0 ? "timer" : "bell.and.waves.left.and.right.fill"
                     )
-                    .font(.subheadline.weight(.heavy))
+                    .font(KoalaTypography.style(.subheadline, weight: .heavy))
                     .foregroundStyle(remaining > 0 ? KoalaTheme.teal : KoalaTheme.coral)
                     .contentTransition(.numericText())
                 }
@@ -1113,7 +1133,7 @@ struct OnboardingView: View {
                     Task { await cancelOnboardingAlarmTest() }
                 } label: {
                     Label("Cancel test", systemImage: "xmark.circle.fill")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.coral)
                 }
                 .buttonStyle(.plain)
@@ -1122,7 +1142,7 @@ struct OnboardingView: View {
 
             #if targetEnvironment(simulator)
             Text("AlarmKit’s full Lock Screen presentation is best verified on a physical iPhone.")
-                .font(.caption2.weight(.semibold))
+                .font(KoalaTypography.style(.caption2, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
             #endif
@@ -1219,7 +1239,7 @@ struct OnboardingView: View {
                 Image(systemName: "lock.shield.fill")
                     .foregroundStyle(KoalaTheme.teal)
                 Text("Sleep audio stays private and is processed for your own nightly insights.")
-                    .font(.footnote.weight(.semibold))
+                    .font(KoalaTypography.style(.footnote, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1253,7 +1273,7 @@ struct OnboardingView: View {
             }
 
             Label("You will choose permissions at the moment each feature needs them.", systemImage: "hand.raised.fill")
-                .font(.footnote.weight(.semibold))
+                .font(KoalaTypography.style(.footnote, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .padding(15)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1317,11 +1337,11 @@ struct OnboardingView: View {
                     .frame(width: 186, height: 186)
 
                 Image(systemName: "eye.fill")
-                    .font(.system(size: 72, weight: .bold))
+                    .font(KoalaTypography.system(size: 72, weight: .bold))
                     .foregroundStyle(KoalaTheme.coral)
 
                 Image(systemName: "viewfinder")
-                    .font(.system(size: 148, weight: .light))
+                    .font(KoalaTypography.system(size: 148, weight: .light))
                     .foregroundStyle(KoalaTheme.ink.opacity(0.72))
             }
 
@@ -1368,7 +1388,7 @@ struct OnboardingView: View {
                                     .frame(width: 82, height: 82)
 
                                 Image(systemName: questType.symbol)
-                                    .font(.system(size: 32, weight: .bold))
+                                    .font(KoalaTypography.system(size: 32, weight: .bold))
                                     .foregroundStyle(questType.tint)
                             }
 
@@ -1387,7 +1407,7 @@ struct OnboardingView: View {
                                 selectedQuestType == questType ? "Selected" : "Choose",
                                 systemImage: selectedQuestType == questType ? "checkmark.circle.fill" : "circle"
                             )
-                            .font(.caption.weight(.heavy))
+                            .font(KoalaTypography.style(.caption, weight: .heavy))
                             .foregroundStyle(selectedQuestType == questType ? KoalaTheme.goodGreen : KoalaTheme.inkSub)
                         }
                         .padding(16)
@@ -1455,7 +1475,7 @@ struct OnboardingView: View {
                     Image(systemName: "camera.fill")
                         .foregroundStyle(KoalaTheme.coral)
                     Text("Camera access is required for wake-up quests. Enable it in Settings to continue.")
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -1472,7 +1492,7 @@ struct OnboardingView: View {
                     move(to: .firstAchievement)
                 } label: {
                     Text("Continue without the alarm test")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -1522,7 +1542,7 @@ struct OnboardingView: View {
                     Image(systemName: "lock.shield.fill")
                         .foregroundStyle(KoalaTheme.teal)
                     Text("Your sleep data stays private. You stay in control of every permission in Settings.")
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -1546,17 +1566,17 @@ struct OnboardingView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.headline.weight(.heavy))
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.subheadline.weight(.medium))
+                    .font(KoalaTypography.style(.subheadline, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1605,13 +1625,13 @@ struct OnboardingView: View {
 
             VStack(spacing: 10) {
                 Text("I commit to improving my sleep routines in the next 21 days")
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text("MY 21-DAY SLEEP PROMISE")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1.4)
                     .foregroundStyle(KoalaTheme.iris)
             }
@@ -1633,16 +1653,16 @@ struct OnboardingView: View {
 
             VStack(spacing: 16) {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 54, weight: .bold))
+                    .font(KoalaTypography.system(size: 54, weight: .bold))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .symbolEffect(.bounce, value: reduceMotion ? false : hasLockedCommitment)
 
                 Text("21 days with \(displayName)")
-                    .font(.title2.weight(.heavy))
+                    .font(KoalaTypography.style(.title2, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Text(commitmentStyle?.confirmationMessage ?? "Gentle accountability, one night at a time.")
-                    .font(.callout.weight(.semibold))
+                    .font(KoalaTypography.style(.callout, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1713,11 +1733,11 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 15) {
                 HStack {
                     Text("Tonight’s plan")
-                        .font(.title3.weight(.heavy))
+                        .font(KoalaTypography.style(.title3, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Spacer()
                     Text("READY")
-                        .font(.caption2.weight(.black))
+                        .font(KoalaTypography.style(.caption2, weight: .black))
                         .foregroundStyle(KoalaTheme.goodGreen)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 6)
@@ -1740,7 +1760,7 @@ struct OnboardingView: View {
                 }
 
                 Label(selectedQuestSummary, systemImage: "figure.run")
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1748,7 +1768,7 @@ struct OnboardingView: View {
 
                 if let windDown = recommendedWindDownTitle {
                     Label(windDown, systemImage: "sparkles")
-                        .font(.subheadline.weight(.bold))
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
             }
@@ -1770,11 +1790,11 @@ struct OnboardingView: View {
             Image(systemName: symbol)
                 .foregroundStyle(tint)
             Text(label.uppercased())
-                .font(.caption2.weight(.black))
+                .font(KoalaTypography.style(.caption2, weight: .black))
                 .tracking(0.7)
                 .foregroundStyle(KoalaTheme.inkMuted)
             Text(value)
-                .font(.headline.weight(.black))
+                .font(KoalaTypography.style(.headline, weight: .black))
                 .foregroundStyle(KoalaTheme.ink)
         }
         .padding(14)
@@ -1790,7 +1810,7 @@ struct OnboardingView: View {
                 moveBack()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .heavy))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                     .frame(width: 44, height: 44)
                     .background(Color.white.opacity(0.74), in: Circle())
@@ -1839,7 +1859,7 @@ struct OnboardingView: View {
                 }
                 Spacer()
                 Image(systemName: primaryCTAIcon)
-                    .font(.subheadline.weight(.black))
+                    .font(KoalaTypography.style(.subheadline, weight: .black))
                     .frame(width: 36, height: 36)
                     .background(Color.white.opacity(0.13), in: Circle())
             }
@@ -2235,7 +2255,7 @@ struct OnboardingView: View {
         case .purchaseSuccess:
             move(to: .accountProvider)
         case .accountProvider:
-            entrySheet = .signIn
+            entrySheet = .createAccount
         case .profileIdentity:
             move(to: .notificationEducation)
         case .privacy:
@@ -2275,13 +2295,63 @@ struct OnboardingView: View {
         onFinish()
     }
 
+    private func completeOnboardingForReturningAccount() {
+        guard !didCompleteOnboarding else { return }
+
+        didCompleteOnboarding = true
+        entrySheet = nil
+        isWaitingForOnboardingPurchase = false
+        store.completeOnboardingForReturningAccount()
+        onFinish()
+    }
+
     private func handleCheckoutAction() {
         if subscriptions.hasKoalaPlus || AppConfiguration.isUITest {
             move(to: .purchaseSuccess)
         } else {
             isWaitingForOnboardingPurchase = true
-            paywalls.present(.onboarding, source: .onboarding)
+            paywalls.present(
+                .onboarding,
+                source: .onboarding,
+                personalization: paywallPersonalization
+            )
         }
+    }
+
+    private var paywallPersonalization: KoalaPaywallPersonalization {
+        KoalaPaywallPersonalization(
+            goal: goalLabel,
+            bedtime: timeText(bedtime),
+            wakeTime: timeText(wakeTime),
+            firstHabit: recommendedWindDownTitle ?? "Start bedtime on time",
+            wakeQuest: selectedQuestSummary
+        )
+    }
+
+    private var personalizedPremiumValueItems: [OnboardingPremiumValueItem] {
+        [
+            OnboardingPremiumValueItem(
+                id: "routine",
+                title: "\(timeText(bedtime)) bedtime · \(timeText(wakeTime)) wake-up",
+                detail: "A realistic sleep window built around the schedule you chose.",
+                systemImage: "clock.fill",
+                tint: KoalaTheme.lavender
+            ),
+            OnboardingPremiumValueItem(
+                id: "wake-quest",
+                title: selectedQuestSummary,
+                detail: "Your first wake-up quest gets you moving before you can snooze again.",
+                systemImage: "sunrise.fill",
+                tint: KoalaTheme.amber
+            ),
+            OnboardingPremiumValueItem(
+                id: "first-habit",
+                title: recommendedWindDownTitle ?? "Start bedtime on time",
+                detail: "Your first step toward \(goalLabel.lowercased()).",
+                systemImage: "checkmark.seal.fill",
+                tint: KoalaTheme.teal
+            )
+        ]
     }
 
     private func saveAlarmSchedule() {
@@ -2566,7 +2636,21 @@ struct OnboardingView: View {
     }
 
     @MainActor
+    private func presentAlarmRehearsalSnapshotIfNeeded() {
+        guard AppConfiguration.onboardingAlarmRehearsalSnapshot else { return }
+        step = .questPreview
+        cameraPermissionGranted = true
+        selectedQuestType = .objectHunt
+        selectedQuestTarget = .book
+        presentOnboardingAlarmRehearsal()
+    }
+
+    @MainActor
     private func prepareOnboardingQuestFromRingingAlarm() async -> Bool {
+        if AppConfiguration.onboardingAlarmRehearsalSnapshot {
+            return true
+        }
+
         let authorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
         if authorizationStatus == .denied || authorizationStatus == .restricted {
             cameraPermissionGranted = false
@@ -2735,7 +2819,7 @@ struct OnboardingView: View {
                     Haptics.impact(.light)
                 } label: {
                     Text(WakeAlarmPresentation.veryShortWeekdayName(for: weekday))
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(isSelected ? KoalaTheme.nightDeep : .white.opacity(0.72))
                         .frame(maxWidth: .infinity)
                         .frame(height: 38)
@@ -2755,18 +2839,18 @@ struct OnboardingView: View {
     private func scheduleTimeSummary(title: String, value: String, symbol: String, tint: Color) -> some View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 25, weight: .heavy))
+                .font(KoalaTypography.system(size: 25, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(height: 28)
 
             Text(value)
-                .font(.title3.weight(.heavy))
+                .font(KoalaTypography.style(.title3, weight: .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
 
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.secondaryText)
         }
         .frame(maxWidth: .infinity)
@@ -2777,11 +2861,11 @@ struct OnboardingView: View {
     private func summaryRow(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkMuted)
             Spacer()
             Text(value)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.trailing)
         }
@@ -2808,7 +2892,8 @@ struct OnboardingView: View {
 }
 
 private enum OnboardingEntrySheet: String, Identifiable {
-    case signIn
+    case existingAccount
+    case createAccount
 
     var id: String { rawValue }
 }
@@ -2818,6 +2903,7 @@ private struct OnboardingOutcomeHeroView: View {
 
     let onGetStarted: () -> Void
     let onExistingAccount: () -> Void
+    let existingAccountTitle: String
     let onOpenTerms: () -> Void
     let onOpenPrivacy: () -> Void
 
@@ -2853,7 +2939,7 @@ private struct OnboardingOutcomeHeroView: View {
                 VStack(spacing: 14) {
                     Button(action: onGetStarted) {
                         Text("Get Started")
-                            .font(.headline.weight(.bold))
+                            .font(KoalaTypography.style(.headline, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 62)
@@ -2864,8 +2950,8 @@ private struct OnboardingOutcomeHeroView: View {
                     .accessibilityIdentifier("onboarding.primary-action")
 
                     Button(action: onExistingAccount) {
-                        Text("Sign in or create an account")
-                            .font(.subheadline.weight(.bold))
+                        Text(existingAccountTitle)
+                            .font(KoalaTypography.style(.subheadline, weight: .bold))
                             .foregroundStyle(Color(hex: 0x242326))
                             .frame(minHeight: 28)
                     }
@@ -2884,7 +2970,7 @@ private struct OnboardingOutcomeHeroView: View {
                         }
                         .foregroundStyle(Color.black.opacity(0.72))
                     }
-                    .font(.caption.weight(.medium))
+                    .font(KoalaTypography.style(.caption, weight: .medium))
                 }
                 .frame(maxWidth: 330)
                 .padding(.horizontal, 28)
@@ -3509,7 +3595,7 @@ private struct OnboardingAlarmRehearsalView: View {
 
             VStack(spacing: 0) {
                 Text("Koala")
-                    .font(.system(size: 34, weight: .black, design: .rounded))
+                    .font(KoalaTypography.system(size: 34, weight: .black, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .padding(.top, 20)
 
@@ -3528,7 +3614,7 @@ private struct OnboardingAlarmRehearsalView: View {
                         .frame(width: 154, height: 154)
 
                     Image(systemName: "sun.max.fill")
-                        .font(.system(size: 78, weight: .black))
+                        .font(KoalaTypography.system(size: 78, weight: .black))
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(KoalaTheme.amber, KoalaTheme.coral)
                         .symbolEffect(
@@ -3539,17 +3625,17 @@ private struct OnboardingAlarmRehearsalView: View {
 
                 VStack(spacing: 12) {
                     Text("Time to wake up!")
-                        .font(.system(size: 36, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 36, weight: .black, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .multilineTextAlignment(.center)
 
                     Text("\(configuration.questTitle) will finish this alarm rehearsal.")
-                        .font(.title3.weight(.semibold))
+                        .font(KoalaTypography.style(.title3, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .multilineTextAlignment(.center)
 
                     Label(configuration.alarmSound.title, systemImage: configuration.alarmSound.symbol)
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .foregroundStyle(configuration.alarmSound.tint)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
@@ -3561,7 +3647,7 @@ private struct OnboardingAlarmRehearsalView: View {
 
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold))
+                        .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.coral)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
@@ -3580,7 +3666,7 @@ private struct OnboardingAlarmRehearsalView: View {
                         }
                         Text(phase == .preparingQuest ? "Preparing Quest" : "Start Quest")
                     }
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
@@ -3594,7 +3680,7 @@ private struct OnboardingAlarmRehearsalView: View {
                     endTest()
                 } label: {
                     Text("End onboarding test")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .padding(.vertical, 12)
                 }
@@ -3617,18 +3703,18 @@ private struct OnboardingAlarmRehearsalView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "speaker.wave.2.fill")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(configuration.alarmSound.tint)
                     .frame(width: 38, height: 38)
                     .background(configuration.alarmSound.tint.opacity(0.14), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("ALARM ACTIVE · \(configuration.alarmSound.title.uppercased())")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .tracking(0.45)
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Complete \(configuration.questTitle) to finish the rehearsal.")
-                        .font(.caption2.weight(.semibold))
+                        .font(KoalaTypography.style(.caption2, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
 
@@ -3715,18 +3801,18 @@ struct SafeTestAlarmExperienceView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: playbackSymbol)
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .foregroundStyle(playbackTint)
                     .frame(width: 38, height: 38)
                     .background(playbackTint.opacity(0.14), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("SAFE TEST · \(configuration.alarmSound.title.uppercased())")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .tracking(0.5)
                         .foregroundStyle(KoalaTheme.ink)
                     Text(playbackDetail)
-                        .font(.caption2.weight(.semibold))
+                        .font(KoalaTypography.style(.caption2, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3743,7 +3829,7 @@ struct SafeTestAlarmExperienceView: View {
                     }
                 } label: {
                     Label(playbackActionTitle, systemImage: playbackState == .playing ? "stop.fill" : "play.fill")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .foregroundStyle(playbackState == .playing ? .white : KoalaTheme.ink)
@@ -3760,7 +3846,7 @@ struct SafeTestAlarmExperienceView: View {
                     finishPreview()
                 } label: {
                     Label("Exit test", systemImage: "xmark")
-                        .font(.subheadline.weight(.heavy))
+                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 11)
                         .foregroundStyle(KoalaTheme.ink)
@@ -3772,7 +3858,7 @@ struct SafeTestAlarmExperienceView: View {
 
             if let simulatorGuidance {
                 Text(simulatorGuidance)
-                    .font(.caption2.weight(.semibold))
+                    .font(KoalaTypography.style(.caption2, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -3917,17 +4003,17 @@ private struct OnboardingQuestTargetChip: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(target.emoji)
-                    .font(.title2)
+                    .font(KoalaTypography.style(.title2))
                 Spacer(minLength: 10)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.headline.weight(.heavy))
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(
                         isSelected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5)
                     )
             }
 
             Text(target.displayName)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -4004,10 +4090,28 @@ enum KoalaCharacterMood: String {
         case .sleeping: "Koala sleeping peacefully"
         }
     }
+
+    /// The Rive artboards contain different amounts of transparent canvas around
+    /// the visible character. Keep these proportional optical-center corrections
+    /// with the artboard metadata so layouts align the koala, not its canvas.
+    var visualCenterCorrection: CGSize {
+        switch self {
+        case .talking:
+            // The head sits high in its native artboard. This places the visible
+            // face on the artboard centerline used by conversation layouts.
+            CGSize(width: 0.02, height: 0.08)
+        case .idle, .proud, .wakeUp, .victory:
+            CGSize(width: 0.037, height: 0)
+        case .sleeping:
+            CGSize(width: 0.008, height: 0)
+        case .sleepy, .tired, .crying:
+            CGSize(width: 0.037, height: 0)
+        }
+    }
 }
 
 @MainActor
-private final class KoalaRiveDriver: ObservableObject {
+final class KoalaRiveDriver: ObservableObject {
     let viewModel: RiveViewModel?
 
     init(mood: KoalaCharacterMood) {
@@ -4038,50 +4142,36 @@ struct KoalaRiveCharacter: View {
     let mood: KoalaCharacterMood
 
     @StateObject private var driver: KoalaRiveDriver
-    @State private var isReady = false
-    @State private var isFallbackBreathing = false
 
-    init(mood: KoalaCharacterMood) {
+    init(mood: KoalaCharacterMood, driver: KoalaRiveDriver? = nil) {
         self.mood = mood
-        _driver = StateObject(wrappedValue: KoalaRiveDriver(mood: mood))
+        _driver = StateObject(
+            wrappedValue: driver ?? KoalaRiveDriver(mood: mood)
+        )
     }
 
     var body: some View {
-        ZStack {
-            Image("KoalaCharacter")
-                .resizable()
-                .scaledToFit()
-                .padding(18)
-                .scaleEffect(reduceMotion ? 1 : (isFallbackBreathing ? 1.015 : 0.985))
-                .opacity(isReady ? 0 : 0.72)
-                .accessibilityHidden(true)
-
-            if let viewModel = driver.viewModel {
-                TransparentRiveView(
-                    viewModel: viewModel,
-                    mood: mood,
-                    reduceMotion: reduceMotion,
-                    onReady: {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                            isReady = true
-                        }
-                    }
-                )
-                .opacity(isReady ? 1 : 0)
+        GeometryReader { geometry in
+            Group {
+                if let viewModel = driver.viewModel {
+                    TransparentRiveView(
+                        viewModel: viewModel,
+                        mood: mood,
+                        reduceMotion: reduceMotion
+                    )
+                } else {
+                    Color.clear
+                }
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .offset(
+                x: geometry.size.width * mood.visualCenterCorrection.width,
+                y: geometry.size.height * mood.visualCenterCorrection.height
+            )
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mood.accessibilityLabel)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                isFallbackBreathing = true
-            }
-        }
-        .onChange(of: mood) {
-            isReady = false
-        }
     }
 }
 
@@ -4089,10 +4179,9 @@ private struct TransparentRiveView: UIViewRepresentable {
     let viewModel: RiveViewModel
     let mood: KoalaCharacterMood
     let reduceMotion: Bool
-    let onReady: @MainActor () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(viewModel: viewModel, onReady: onReady)
+        Coordinator(viewModel: viewModel)
     }
 
     func makeUIView(context: Context) -> RiveView {
@@ -4127,21 +4216,33 @@ private struct TransparentRiveView: UIViewRepresentable {
     @MainActor
     final class Coordinator {
         private let viewModel: RiveViewModel
-        private let onReady: @MainActor () -> Void
         private var activeMood: KoalaCharacterMood?
         private var activeReduceMotion: Bool?
         private var activationTask: Task<Void, Never>?
 
-        init(viewModel: RiveViewModel, onReady: @escaping @MainActor () -> Void) {
+        init(viewModel: RiveViewModel) {
             self.viewModel = viewModel
-            self.onReady = onReady
         }
 
         func play(_ mood: KoalaCharacterMood, reduceMotion: Bool) {
             guard mood != activeMood || reduceMotion != activeReduceMotion else { return }
+            let isInitialActivation = activeMood == nil
             activeMood = mood
             activeReduceMotion = reduceMotion
             activationTask?.cancel()
+
+            // The driver constructs its view model with the initial artboard and
+            // animation already selected. Start that first frame synchronously so
+            // callers never need a static character while Rive catches up.
+            if isInitialActivation {
+                if reduceMotion {
+                    viewModel.pause()
+                } else {
+                    viewModel.play(loop: .loop)
+                }
+                return
+            }
+
             activationTask = Task { @MainActor in
                 await Task.yield()
                 guard !Task.isCancelled else { return }
@@ -4158,13 +4259,6 @@ private struct TransparentRiveView: UIViewRepresentable {
                 } else {
                     viewModel.play(loop: .loop)
                 }
-                try? await Task.sleep(for: .milliseconds(50))
-                guard
-                    !Task.isCancelled,
-                    activeMood == mood,
-                    activeReduceMotion == reduceMotion
-                else { return }
-                onReady()
             }
         }
 
@@ -4223,14 +4317,14 @@ private struct OnboardingMascotStage: View {
             .shadow(color: Color.black.opacity(0.13), radius: max(7, size * 0.055), y: max(5, size * 0.035))
 
             Image(systemName: "sparkles")
-                .font(.system(size: max(13, size * 0.08), weight: .bold))
+                .font(KoalaTypography.system(size: max(13, size * 0.08), weight: .bold))
                 .foregroundStyle(accent)
                 .offset(x: size * 0.55, y: -size * 0.27)
                 .scaleEffect(reduceMotion ? 1 : (isGlimmering ? 1.08 : 0.82))
                 .opacity(reduceMotion ? 0.78 : (isGlimmering ? 1 : 0.58))
 
             Image(systemName: "sparkle")
-                .font(.system(size: max(8, size * 0.045), weight: .bold))
+                .font(KoalaTypography.system(size: max(8, size * 0.045), weight: .bold))
                 .foregroundStyle(secondaryAccent.opacity(0.82))
                 .offset(x: -size * 0.53, y: size * 0.08)
                 .scaleEffect(reduceMotion ? 1 : (isGlimmering ? 0.80 : 1.12))
@@ -4283,9 +4377,6 @@ private struct OnboardingPlanBuildHero: View {
                 KoalaRiveCharacter(mood: .talking)
                     .frame(width: 154, height: 132)
                     .scaleEffect(1.70)
-                    // The talking artboard includes extra transparent space on its
-                    // leading/top edges. Counter that framing so Kobi's visible body
-                    // sits at the ring's actual center.
                     .offset(x: 10, y: 12)
             }
             .frame(width: 160, height: 138)
@@ -4293,7 +4384,7 @@ private struct OnboardingPlanBuildHero: View {
             .shadow(color: Color.black.opacity(0.12), radius: 8, y: 6)
 
             Text("\(Int(progress * 100))%")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: progress))
                 .foregroundStyle(.white)
@@ -4340,9 +4431,9 @@ private struct OnboardingTwentyOneDayHero: View {
 
                 VStack(spacing: -5) {
                     Text("21")
-                        .font(.system(size: 40, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 40, weight: .black, design: .rounded))
                     Text("DAYS")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .tracking(1.2)
                 }
                 .foregroundStyle(.white)
@@ -4352,7 +4443,7 @@ private struct OnboardingTwentyOneDayHero: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("YOUR SLEEP RESET")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1.1)
                     .foregroundStyle(KoalaTheme.iris)
 
@@ -4384,14 +4475,14 @@ private struct OnboardingPhaseChip: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(dayRange)
-                .font(.caption2.weight(.black))
+                .font(KoalaTypography.style(.caption2, weight: .black))
                 .foregroundStyle(KoalaTheme.teal)
                 .frame(width: 38)
                 .padding(.vertical, 5)
                 .background(KoalaTheme.teal.opacity(0.13), in: Capsule())
 
             Text(title)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
         }
     }
@@ -4409,21 +4500,21 @@ private struct OnboardingRoadmapCard: View {
             ForEach(Array(phases.enumerated()), id: \.offset) { index, phase in
                 HStack(alignment: .top, spacing: 14) {
                     Image(systemName: phase.3)
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(phase.4)
                         .frame(width: 40, height: 40)
                         .background(phase.4.opacity(0.13), in: Circle())
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(phase.0.uppercased())
-                            .font(.caption2.weight(.black))
+                            .font(KoalaTypography.style(.caption2, weight: .black))
                             .tracking(0.9)
                             .foregroundStyle(phase.4)
                         Text(phase.1)
-                            .font(.headline.weight(.heavy))
+                            .font(KoalaTypography.style(.headline, weight: .heavy))
                             .foregroundStyle(KoalaTheme.ink)
                         Text(phase.2)
-                            .font(.subheadline.weight(.semibold))
+                            .font(KoalaTypography.style(.subheadline, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -4470,7 +4561,7 @@ private struct CommitmentSignaturePad: View {
 
                 if strokes.isEmpty && activePoints.isEmpty {
                     Text("Sign here")
-                        .font(.title3.weight(.bold))
+                        .font(KoalaTypography.style(.title3, weight: .bold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .allowsHitTesting(false)
                 }
@@ -4511,7 +4602,7 @@ private struct CommitmentSignaturePad: View {
                     isSigned ? "Promise signed" : "Draw your signature",
                     systemImage: isSigned ? "checkmark.seal.fill" : "pencil.line"
                 )
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(isSigned ? KoalaTheme.goodGreen : KoalaTheme.inkSub)
 
                 Spacer()
@@ -4523,7 +4614,7 @@ private struct CommitmentSignaturePad: View {
                         isSigned = false
                         Haptics.impact(.light)
                     }
-                    .font(.subheadline.weight(.bold))
+                    .font(KoalaTypography.style(.subheadline, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                 }
             }
@@ -4556,16 +4647,16 @@ private struct OnboardingPlanRevealCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("YOUR 21-DAY PLAN")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .tracking(1.1)
                         .foregroundStyle(KoalaTheme.iris)
                     Text("\(bedtime) → \(wakeTime)")
-                        .font(.title3.weight(.heavy))
+                        .font(KoalaTypography.style(.title3, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                 }
                 Spacer()
                 Text("READY")
-                    .font(.caption2.weight(.black))
+                    .font(KoalaTypography.style(.caption2, weight: .black))
                     .foregroundStyle(KoalaTheme.goodGreen)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
@@ -4612,21 +4703,21 @@ private struct OnboardingPlanPhaseRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(width: 40, height: 40)
                 .background(tint.opacity(0.13), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("DAYS \(dayRange)")
-                    .font(.caption2.weight(.black))
+                    .font(KoalaTypography.style(.caption2, weight: .black))
                     .tracking(0.7)
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.subheadline.weight(.heavy))
+                    .font(KoalaTypography.style(.subheadline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.caption.weight(.semibold))
+                    .font(KoalaTypography.style(.caption, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -4668,7 +4759,7 @@ private struct OnboardingAmbientBackground: View {
 
             ForEach(0..<7, id: \.self) { index in
                 Image(systemName: index.isMultiple(of: 2) ? "sparkle" : "circle.fill")
-                    .font(.system(size: index.isMultiple(of: 2) ? 10 : 4, weight: .bold))
+                    .font(KoalaTypography.system(size: index.isMultiple(of: 2) ? 10 : 4, weight: .bold))
                     .foregroundStyle(index.isMultiple(of: 3) ? palette.accent.opacity(0.28) : palette.secondaryAccent.opacity(0.24))
                     .offset(
                         x: CGFloat((index * 67 + sceneID * 19) % 330) - 165,
@@ -4696,18 +4787,18 @@ private struct OnboardingQuoteCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
-                .font(.title3.weight(.heavy))
+                .font(KoalaTypography.style(.title3, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.14), in: Circle())
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.title3.weight(.heavy))
+                    .font(KoalaTypography.style(.title3, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                 if !detail.isEmpty {
                     Text(detail)
-                        .font(.subheadline.weight(.semibold))
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -4733,11 +4824,11 @@ private struct OnboardingLoopCard: View {
         VStack(spacing: 12) {
             HStack {
                 Text("THE OLD LOOP")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .foregroundStyle(KoalaTheme.inkMuted)
                 Spacer()
                 Text("Not a character flaw")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
             }
 
@@ -4745,12 +4836,12 @@ private struct OnboardingLoopCard: View {
                 ForEach(Array(stages.enumerated()), id: \.offset) { index, stage in
                     VStack(spacing: 7) {
                         Image(systemName: stage.0)
-                            .font(.subheadline.weight(.heavy))
+                            .font(KoalaTypography.style(.subheadline, weight: .heavy))
                             .foregroundStyle(stage.2)
                             .frame(width: 36, height: 36)
                             .background(stage.2.opacity(0.13), in: Circle())
                         Text(stage.1)
-                            .font(.caption2.weight(.bold))
+                            .font(KoalaTypography.style(.caption2, weight: .bold))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -4759,7 +4850,7 @@ private struct OnboardingLoopCard: View {
 
                     if index < stages.count - 1 {
                         Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.black))
+                            .font(KoalaTypography.style(.caption2, weight: .black))
                             .foregroundStyle(KoalaTheme.inkMuted)
                     }
                 }
@@ -4799,11 +4890,11 @@ private struct OnboardingSleepTrackingPreview: View {
 
                     VStack(spacing: 0) {
                         Text("84")
-                            .font(.system(size: 31, weight: .black, design: .rounded))
+                            .font(KoalaTypography.system(size: 31, weight: .black, design: .rounded))
                             .foregroundStyle(KoalaTheme.goodGreen)
                             .contentTransition(.numericText())
                         Text("REST")
-                            .font(.caption2.weight(.black))
+                            .font(KoalaTypography.style(.caption2, weight: .black))
                             .tracking(0.8)
                             .foregroundStyle(KoalaTheme.inkMuted)
                     }
@@ -4812,14 +4903,14 @@ private struct OnboardingSleepTrackingPreview: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("LAST NIGHT")
-                        .font(.caption.weight(.black))
+                        .font(KoalaTypography.style(.caption, weight: .black))
                         .tracking(0.8)
                         .foregroundStyle(KoalaTheme.inkMuted)
                     Text("7h 42m")
-                        .font(.system(size: 31, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 31, weight: .black, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Estimated asleep")
-                        .font(.subheadline.weight(.semibold))
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
 
@@ -4829,12 +4920,12 @@ private struct OnboardingSleepTrackingPreview: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("SLEEP RHYTHM")
-                        .font(.caption2.weight(.black))
+                        .font(KoalaTypography.style(.caption2, weight: .black))
                         .tracking(0.8)
                         .foregroundStyle(KoalaTheme.inkMuted)
                     Spacer()
                     Text("11:18 PM – 7:12 AM")
-                        .font(.caption.weight(.bold))
+                        .font(KoalaTypography.style(.caption, weight: .bold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }
 
@@ -4905,7 +4996,7 @@ private struct OnboardingSleepTrackingPreview: View {
                 .fill(tint)
                 .frame(width: 7, height: 7)
             Text(title)
-                .font(.caption2.weight(.bold))
+                .font(KoalaTypography.style(.caption2, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
         }
     }
@@ -4920,13 +5011,13 @@ private struct OnboardingMetricPill: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol)
-                .font(.caption.weight(.heavy))
+                .font(KoalaTypography.style(.caption, weight: .heavy))
                 .foregroundStyle(tint)
             Text(value)
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .foregroundStyle(KoalaTheme.ink)
             Text(label)
-                .font(.caption2.weight(.semibold))
+                .font(KoalaTypography.style(.caption2, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkMuted)
         }
         .frame(maxWidth: .infinity)
@@ -4944,17 +5035,17 @@ private struct OnboardingPromiseRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.headline.weight(.heavy))
+                .font(KoalaTypography.style(.headline, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.14), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.headline.weight(.heavy))
+                    .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -5012,7 +5103,7 @@ private struct OnboardingQuestPreview: View {
                     .opacity(reduceMotion ? 0.75 : (isScanning ? 1 : 0.55))
 
                 Text(target.emoji)
-                    .font(.system(size: 74))
+                    .font(KoalaTypography.system(size: 74))
                     .id(target)
                     .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
                     .animation(
@@ -5023,14 +5114,14 @@ private struct OnboardingQuestPreview: View {
                 VStack {
                     HStack {
                         Label("OBJECT HUNT", systemImage: "camera.viewfinder")
-                            .font(.caption.weight(.black))
+                            .font(KoalaTypography.style(.caption, weight: .black))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 7)
                             .background(.black.opacity(0.28), in: Capsule())
                         Spacer()
                         Text("ALARM ON")
-                            .font(.caption2.weight(.black))
+                            .font(KoalaTypography.style(.caption2, weight: .black))
                             .foregroundStyle(KoalaTheme.coral)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 7)
@@ -5048,17 +5139,17 @@ private struct OnboardingQuestPreview: View {
                         .fill(isMatched ? KoalaTheme.goodGreen.opacity(0.16) : KoalaTheme.teal.opacity(0.14))
                         .frame(width: 44, height: 44)
                     Image(systemName: isMatched ? "checkmark" : "viewfinder")
-                        .font(.headline.weight(.black))
+                        .font(KoalaTypography.style(.headline, weight: .black))
                         .foregroundStyle(isMatched ? KoalaTheme.goodGreen : KoalaTheme.teal)
                         .contentTransition(.symbolEffect(.replace))
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(isMatched ? "\(target.displayName) found" : target.questPrompt)
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(isMatched ? "Quest complete. Your alarm can stop." : "Point the camera at the object to prove you’re up.")
-                        .font(.caption.weight(.semibold))
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -5106,19 +5197,19 @@ private struct BuildingPlanRow: View {
     var body: some View {
         HStack(spacing: 13) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.iris)
                 .frame(width: 36, height: 36)
                 .background(KoalaTheme.iris.opacity(0.12), in: Circle())
 
             Text(title)
-                .font(.subheadline.weight(.heavy))
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
 
             Spacer()
 
             Image(systemName: "checkmark.circle.fill")
-                .font(.title3)
+                .font(KoalaTypography.style(.title3))
                 .foregroundStyle(KoalaTheme.goodGreen)
                 .scaleEffect(isVisible ? 1 : 0.35)
                 .opacity(isVisible ? 1 : 0)
@@ -5210,17 +5301,17 @@ struct SleepScheduleDial: View {
 
                 ForEach(Self.clockLabels) { label in
                     Text(label.title)
-                        .font(.system(size: label.isPrimary ? 15 : 13, weight: .semibold, design: .rounded))
+                        .font(KoalaTypography.system(size: label.isPrimary ? 15 : 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(label.isPrimary ? .white.opacity(0.86) : .white.opacity(0.68))
                         .position(point(for: label.minutes, center: center, radius: radius * 0.62))
                 }
 
                 VStack(spacing: 3) {
                     Text(sleepGoalText)
-                        .font(.title3.weight(.heavy))
+                        .font(KoalaTypography.style(.title3, weight: .heavy))
                         .foregroundStyle(.white)
                     Text("Total Sleep")
-                        .font(.subheadline.weight(.semibold))
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.secondaryText)
                 }
                 .position(x: center.x, y: 28)
@@ -5262,7 +5353,7 @@ struct SleepScheduleDial: View {
             Circle()
                 .stroke(Color.black.opacity(0.10), lineWidth: 1)
             Image(systemName: symbol)
-                .font(.system(size: 22, weight: .heavy))
+                .font(KoalaTypography.system(size: 22, weight: .heavy))
                 .foregroundStyle(tint)
         }
         .frame(width: 50, height: 50)
@@ -5406,13 +5497,50 @@ struct SleepScheduleArc: Shape {
 /// One switch point for the onboarding type direction. Avenir Next keeps the warmth of
 /// the rounded UI without the inflated, extra-heavy look of SF Rounded Black.
 private enum OnboardingTypography {
-    static let display = Font.custom("AvenirNext-Heavy", size: 34, relativeTo: .largeTitle)
-    static let question = Font.custom("AvenirNext-Bold", size: 20, relativeTo: .title3)
-    static let body = Font.custom("AvenirNext-Medium", size: 16, relativeTo: .body)
-    static let supporting = Font.custom("AvenirNext-Medium", size: 14, relativeTo: .subheadline)
-    static let answer = Font.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline)
-    static let answerDetail = Font.custom("AvenirNext-Medium", size: 14, relativeTo: .subheadline)
-    static let action = Font.custom("AvenirNext-DemiBold", size: 17, relativeTo: .headline)
+    static let display = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 34,
+        relativeTo: .largeTitle,
+        weight: .heavy,
+        role: .display
+    )
+    static let question = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 20,
+        relativeTo: .title3,
+        weight: .bold,
+        role: .display
+    )
+    static let body = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 16,
+        relativeTo: .body,
+        weight: .medium
+    )
+    static let supporting = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 14,
+        relativeTo: .subheadline,
+        weight: .medium
+    )
+    static let answer = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 16,
+        relativeTo: .headline,
+        weight: .semibold
+    )
+    static let answerDetail = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 14,
+        relativeTo: .subheadline,
+        weight: .medium
+    )
+    static let action = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 17,
+        relativeTo: .headline,
+        weight: .semibold
+    )
 }
 
 private enum OnboardingPromptStyle {
@@ -5479,17 +5607,29 @@ private struct OnboardingStepLayout<Content: View>: View {
 private struct OnboardingConversationPrompt: View {
     let title: String
 
+    private enum Metrics {
+        static let mascotViewportSize: CGFloat = 82
+
+        // Render Rive at the size needed to fill the cropped talking-head viewport.
+        // Giving the UIKit surface its final pixel density avoids magnifying an
+        // 82-point render with a SwiftUI transform.
+        static let talkingHeadArtboardScale: CGFloat = 2.5
+        static let mascotRenderSize = mascotViewportSize * talkingHeadArtboardScale
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            ZStack {
-                KoalaRiveCharacter(mood: .talking)
-                    .frame(width: 82, height: 82)
-                    .scaleEffect(2.5)
-                    .offset(x: 4)
-                    .accessibilityHidden(true)
-            }
-            .frame(width: 82, height: 82)
-            .clipped()
+        HStack(alignment: .center, spacing: 0) {
+            KoalaRiveCharacter(mood: .talking)
+                .frame(
+                    width: Metrics.mascotRenderSize,
+                    height: Metrics.mascotRenderSize
+                )
+                .frame(
+                    width: Metrics.mascotViewportSize,
+                    height: Metrics.mascotViewportSize
+                )
+                .accessibilityHidden(true)
+                .clipped()
 
             Text(title)
                 .font(OnboardingTypography.question)
@@ -5567,7 +5707,7 @@ private struct OnboardingSelectionRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -5612,7 +5752,7 @@ private struct OnboardingSelectionRow: View {
 
     private var indicatorImage: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.title3.weight(.semibold))
+            .font(KoalaTypography.style(.title3, weight: .semibold))
             .foregroundStyle(isSelected ? tint : KoalaTheme.inkMuted.opacity(0.70))
     }
 }
@@ -5627,21 +5767,21 @@ private struct OnboardingPermissionCard: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.headline)
+                .font(KoalaTypography.style(.headline))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.14), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                 if let caption {
                     Text(caption)
-                        .font(.caption.weight(.semibold))
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                 }
             }

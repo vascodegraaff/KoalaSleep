@@ -325,6 +325,42 @@ final class HandstandMissionSessionTests: XCTestCase {
             .videoNotMatched("The full hold was not visible.")
         )
     }
+
+    func testUnavailableVideoVerificationCompletesSilentlyWithoutQuestXP() async throws {
+        let completedAt = Date(timeIntervalSince1970: 1_721_715_400)
+        let configuration = try HandstandMissionConfiguration(
+            preparationDurationSeconds: 0,
+            holdDurationSeconds: 5
+        )
+        let session = HandstandMissionSession(
+            configuration: configuration,
+            videoVerifier: StubHandstandVideoVerifier(
+                result: .unavailable(reason: "The internet connection is offline.")
+            ),
+            now: { completedAt }
+        )
+
+        session.begin()
+        for _ in 0..<configuration.holdDurationSeconds {
+            session.advanceCountdown()
+        }
+
+        let completion = await session.confirmVideoCompletion(
+            videoData: Data(repeating: 0x42, count: 64)
+        )
+
+        XCTAssertEqual(completion?.verificationMethod, .manualAttestation)
+        XCTAssertNil(session.lastVerificationRejection)
+        guard let completion else {
+            return XCTFail("Expected offline manual completion")
+        }
+        XCTAssertEqual(session.state, .completed(completion))
+        XCTAssertFalse(
+            WakeQuestVerificationOutcome(
+                handstandCompletion: completion
+            ).awardsQuestXP
+        )
+    }
 }
 
 private struct StubHandstandVideoVerifier: HandstandVideoVerifying {

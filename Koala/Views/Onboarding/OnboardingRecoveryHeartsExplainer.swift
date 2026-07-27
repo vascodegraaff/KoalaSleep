@@ -48,13 +48,13 @@ struct OnboardingRecoveryHeartsExplainer: View {
     private var header: some View {
         VStack(spacing: 10) {
             Text("Five rhythm nights.\nOne weekly win.")
-                .font(.system(size: 37, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.78)
 
             Text("Fill five hearts in seven days to grow your rhythm streak.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -66,14 +66,14 @@ struct OnboardingRecoveryHeartsExplainer: View {
         VStack(spacing: 18) {
             HStack {
                 Text("THIS WEEK")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(1)
                     .foregroundStyle(KoalaTheme.heart)
 
                 Spacer()
 
                 Text("\(displayedHeartCount) of \(capacity)")
-                    .font(.subheadline.weight(.black))
+                    .font(KoalaTypography.style(.subheadline, weight: .black))
                     .foregroundStyle(KoalaTheme.heart)
                     .contentTransition(.numericText())
             }
@@ -87,7 +87,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
                             ? "heart.fill"
                             : "heart"
                     )
-                    .font(.system(size: 27, weight: .bold))
+                    .font(KoalaTypography.system(size: 27, weight: .bold))
                     .foregroundStyle(
                         index < displayedHeartCount
                             ? KoalaTheme.heart
@@ -113,7 +113,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
                     ? "Week complete — streak extended!"
                     : "Each steady night fills one heart"
             )
-            .font(.subheadline.weight(.bold))
+            .font(KoalaTypography.style(.subheadline, weight: .bold))
             .foregroundStyle(
                 displayedHeartCount >= capacity
                     ? KoalaTheme.goodGreen
@@ -174,7 +174,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
 
             if displayedHeartCount >= capacity {
                 Image(systemName: "sparkles")
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.amber)
                     .offset(x: mascotSize * 0.43, y: -mascotSize * 0.35)
                     .transition(.scale.combined(with: .opacity))
@@ -188,16 +188,16 @@ struct OnboardingRecoveryHeartsExplainer: View {
     private var mascotMessage: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text("\(mascotName) grows with your rhythm")
-                .font(.headline.weight(.bold))
+                .font(KoalaTypography.style(.headline, weight: .bold))
                 .foregroundStyle(KoalaTheme.ink)
 
             Text("No perfect seven-day streak needed.")
-                .font(.subheadline.weight(.medium))
+                .font(KoalaTypography.style(.subheadline, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
 
             Label("Two flexible days every week", systemImage: "calendar.badge.checkmark")
-                .font(.caption.weight(.bold))
+                .font(KoalaTypography.style(.caption, weight: .bold))
                 .foregroundStyle(KoalaTheme.goodGreen)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -211,7 +211,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
     private var waysToFillCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("TWO WAYS TO FILL A HEART")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1)
                 .foregroundStyle(KoalaTheme.iris)
 
@@ -244,7 +244,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
             Image(systemName: "checkmark.shield.fill")
                 .foregroundStyle(KoalaTheme.goodGreen)
         }
-        .font(.footnote.weight(.semibold))
+        .font(KoalaTypography.style(.footnote, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
@@ -254,12 +254,12 @@ struct OnboardingRecoveryHeartsExplainer: View {
         Button(action: onContinue) {
             HStack {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -301,7 +301,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
+                .font(KoalaTypography.style(.subheadline, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 13))
@@ -309,10 +309,10 @@ struct OnboardingRecoveryHeartsExplainer: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.subheadline.weight(.bold))
+                    .font(KoalaTypography.style(.subheadline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.caption.weight(.medium))
+                    .font(KoalaTypography.style(.caption, weight: .medium))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }

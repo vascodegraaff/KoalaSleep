@@ -18,7 +18,7 @@ struct SleepSessionOutcomeNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: outcome.systemImage)
-                .font(.system(size: 19, weight: .bold))
+                .font(KoalaTypography.system(size: 19, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 42, height: 42)
                 .background(tint.opacity(0.14), in: Circle())
@@ -27,10 +27,10 @@ struct SleepSessionOutcomeNotice: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(outcome.title)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .bold, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(outcome.message)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(KoalaTypography.system(size: 14, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -39,7 +39,7 @@ struct SleepSessionOutcomeNotice: View {
 
                 if let actionTitle, let onAction {
                     Button(actionTitle, action: onAction)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(KoalaTypography.system(size: 14, weight: .bold))
                         .foregroundStyle(tint)
                         .buttonStyle(.plain)
                         .padding(.top, 3)

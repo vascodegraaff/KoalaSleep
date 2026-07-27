@@ -45,19 +45,19 @@ struct PersonalizedTransformationView: View {
     private var header: some View {
         VStack(spacing: 9) {
             Text("YOUR DIRECTION")
-                .font(.caption.weight(.black))
+                .font(KoalaTypography.style(.caption, weight: .black))
                 .tracking(1.35)
                 .foregroundStyle(KoalaTheme.iris)
 
             Text("From today’s pattern to a rhythm you can practice")
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                .font(KoalaTypography.system(.largeTitle, design: .rounded, weight: .heavy))
                 .tracking(-0.55)
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("\(displayMascotName)’s plan doesn’t predict perfect mornings. It gives you repeatable steps toward what matters to you.")
-                .font(.title3.weight(.medium))
+                .font(KoalaTypography.style(.title3, weight: .medium))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -138,12 +138,12 @@ struct PersonalizedTransformationView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(displayMascotName.uppercased())’S ROLE")
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(KoalaTheme.iris)
 
                 Text("Keep the next step clear and help you begin again after a rough night.")
-                    .font(.subheadline.weight(.semibold))
+                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -164,7 +164,7 @@ struct PersonalizedTransformationView: View {
             Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
                 .accessibilityHidden(true)
         }
-        .font(.subheadline.weight(.semibold))
+        .font(KoalaTypography.style(.subheadline, weight: .semibold))
         .foregroundStyle(KoalaTheme.inkSub)
         .multilineTextAlignment(.center)
         .symbolRenderingMode(.hierarchical)
@@ -174,13 +174,13 @@ struct PersonalizedTransformationView: View {
         Button(action: onContinue) {
             HStack(spacing: 10) {
                 Text(continueTitle)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer()
 
                 Image(systemName: "arrow.right")
-                    .font(.headline.weight(.black))
+                    .font(KoalaTypography.style(.headline, weight: .black))
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
@@ -240,7 +240,7 @@ struct PersonalizedTransformationView: View {
                     .fill(tint.opacity(0.13))
 
                 Image(systemName: symbol)
-                    .font(.headline.weight(.bold))
+                    .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(tint)
             }
             .frame(width: 48, height: 48)
@@ -248,17 +248,17 @@ struct PersonalizedTransformationView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(eyebrow)
-                    .font(.caption.weight(.black))
+                    .font(KoalaTypography.style(.caption, weight: .black))
                     .tracking(0.75)
                     .foregroundStyle(tint)
 
                 Text(title)
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(detail)
-                    .font(.subheadline)
+                    .font(KoalaTypography.style(.subheadline))
                     .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -283,13 +283,13 @@ struct PersonalizedTransformationView: View {
                     .fill(KoalaTheme.iris.opacity(0.25))
                     .frame(width: 3, height: 17)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.black))
+                    .font(KoalaTypography.style(.caption2, weight: .black))
                     .foregroundStyle(KoalaTheme.iris)
             }
             .frame(width: 48)
 
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(KoalaTypography.style(.caption, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .fixedSize(horizontal: false, vertical: true)
 

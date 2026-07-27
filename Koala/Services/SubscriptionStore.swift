@@ -72,6 +72,7 @@ struct KoalaPaywallContext: Identifiable, Equatable {
     let id = UUID()
     var source: Source
     var feature: KoalaPlusFeature?
+    var personalization: KoalaPaywallPersonalization? = nil
 
     var title: String {
         feature?.title ?? "Koala Plus"
@@ -82,12 +83,28 @@ struct KoalaPaywallContext: Identifiable, Equatable {
     }
 }
 
+struct KoalaPaywallPersonalization: Equatable {
+    let goal: String
+    let bedtime: String
+    let wakeTime: String
+    let firstHabit: String
+    let wakeQuest: String
+}
+
 @MainActor
 final class PaywallCoordinator: ObservableObject {
     @Published var activePaywall: KoalaPaywallContext?
 
-    func present(_ feature: KoalaPlusFeature? = nil, source: KoalaPaywallContext.Source = .feature) {
-        activePaywall = KoalaPaywallContext(source: source, feature: feature)
+    func present(
+        _ feature: KoalaPlusFeature? = nil,
+        source: KoalaPaywallContext.Source = .feature,
+        personalization: KoalaPaywallPersonalization? = nil
+    ) {
+        activePaywall = KoalaPaywallContext(
+            source: source,
+            feature: feature,
+            personalization: personalization
+        )
     }
 
     func dismiss() {
@@ -112,12 +129,13 @@ final class SubscriptionStore: NSObject, ObservableObject {
     @Published private(set) var isLoadingPaywallPackages = false
     @Published private(set) var isPurchasing = false
     @Published private(set) var isRestoring = false
+    @Published private var didUnlockForcedFreeReplay = false
     @Published var errorMessage: String?
     private var identifiedAccountUserID: UUID?
 
     var hasKoalaPlus: Bool {
         if Self.forcePremiumForUITest { return true }
-        if Self.forceFreeForUITest { return false }
+        if Self.forceFreeForUITest && !didUnlockForcedFreeReplay { return false }
         return customerInfo?.entitlements[Self.entitlementID]?.isActive == true
     }
 
@@ -186,6 +204,7 @@ final class SubscriptionStore: NSObject, ObservableObject {
 
         do {
             updateCustomerInfo(try await Purchases.shared.restorePurchases())
+            unlockForcedFreeReplayIfEntitled()
             AnalyticsService.shared.trackRestoreOutcome(
                 outcome: hasKoalaPlus ? "restored" : "no_active_entitlement",
                 source: source,
@@ -279,6 +298,7 @@ final class SubscriptionStore: NSObject, ObservableObject {
         do {
             let result = try await Purchases.shared.purchase(package: package)
             updateCustomerInfo(result.customerInfo)
+            unlockForcedFreeReplayIfEntitled()
             if result.userCancelled {
                 errorMessage = nil
             }
@@ -331,6 +351,20 @@ final class SubscriptionStore: NSObject, ObservableObject {
         self.customerInfo = customerInfo
         hasCompletedAccessCheck = true
         errorMessage = nil
+    }
+
+    /// `-KOALA_FORCE_FREE` is also used for hands-on onboarding replays on a
+    /// subscribed development device. Keep the replay free until the tester
+    /// explicitly purchases or restores, then honor the entitlement returned by
+    /// RevenueCat so the real paywall-to-account transition can continue.
+    private func unlockForcedFreeReplayIfEntitled() {
+        guard
+            Self.forceFreeForUITest,
+            customerInfo?.entitlements[Self.entitlementID]?.isActive == true
+        else {
+            return
+        }
+        didUnlockForcedFreeReplay = true
     }
 
     private func refreshIntroductoryOfferEligibility(for packages: [Package]) async {

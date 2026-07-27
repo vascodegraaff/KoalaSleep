@@ -17,16 +17,22 @@ struct KoalaApp: App {
     @StateObject private var accountSession = AccountSessionController()
     @StateObject private var liveLeaderboard = LiveLeaderboardStore()
 
+    init() {
+        KoalaTypography.configureUIKitAppearance()
+    }
+
     var body: some Scene {
         WindowGroup {
             if let questSnapshot = AppConfiguration.questSnapshotRoute {
                 QuestSnapshotHost(route: questSnapshot)
+                    .environment(\.font, KoalaTypography.style(.body))
             } else if let achievement = AppConfiguration.achievementSnapshot(in: store) {
                 AchievementUnlockView(
                     achievement: achievement,
                     onClose: {},
                     onOpenChallenges: {}
                 )
+                .environment(\.font, KoalaTypography.style(.body))
                 .preferredColorScheme(.dark)
             } else {
                 ContentView()
@@ -44,10 +50,12 @@ struct KoalaApp: App {
                     .environmentObject(wakeCompletions)
                     .environmentObject(accountSession)
                     .environmentObject(liveLeaderboard)
+                    .environment(\.font, KoalaTypography.style(.body))
                     .preferredColorScheme(
                         !store.onboardingComplete || AppConfiguration.forceOnboarding ? .light : .dark
                     )
                     .task {
+                        KoalaTypography.verifyFontsAreRegistered()
                         AnalyticsService.shared.configureForLaunch()
                         subscriptions.configureForLaunch()
                         await accountSession.restoreSession()
@@ -163,6 +171,19 @@ private struct QuestSnapshotHost: View {
     }
 }
 
+enum AccountAuthenticationUITestResult: String {
+    case existingAccount = "existing"
+    case accountNotFound = "not-found"
+}
+
+enum TypographyStudyScreen: String {
+    case home
+    case onboardingExplainer = "onboarding-explainer"
+    case onboardingQuestion = "onboarding-question"
+    case profile
+    case streaks
+}
+
 enum AppConfiguration {
     static var forceOnboarding: Bool {
         if uiTestFlags.contains("-KOALA_FORCE_ONBOARDING") { return true }
@@ -201,6 +222,29 @@ enum AppConfiguration {
     /// Populate deterministic demo nights/habits so data-driven screens render full.
     static var seedDemo: Bool { isUITest && uiTestFlags.contains("-KOALA_SEED_DEMO") }
 
+    /// Opens the exact screen requested by the typography screenshot harness.
+    static var typographyStudyScreen: TypographyStudyScreen? {
+        guard isUITest,
+              let flagIndex = uiTestFlags.firstIndex(of: "-KOALA_TYPOGRAPHY_SCREEN"),
+              uiTestFlags.indices.contains(flagIndex + 1)
+        else {
+            return nil
+        }
+        return TypographyStudyScreen(rawValue: uiTestFlags[flagIndex + 1])
+    }
+
+    /// Deterministic account result for exercising the onboarding sign-in handoff
+    /// without presenting a real Apple or Google authorization controller.
+    static var accountAuthenticationUITestResult: AccountAuthenticationUITestResult? {
+        guard isUITest,
+              let flagIndex = uiTestFlags.firstIndex(of: "-KOALA_ACCOUNT_AUTH_RESULT"),
+              uiTestFlags.indices.contains(flagIndex + 1)
+        else {
+            return nil
+        }
+        return AccountAuthenticationUITestResult(rawValue: uiTestFlags[flagIndex + 1])
+    }
+
     /// Freezes Home's time-of-day presentation for deterministic app-flow captures.
     /// Production always returns `nil`, so `DashboardView` continues to follow real time.
     static func homeSnapshotDate(relativeTo date: Date) -> Date? {
@@ -235,6 +279,20 @@ enum AppConfiguration {
         isUITest && uiTestFlags.contains("-KOALA_SLEEP_JOURNEY")
     }
 
+    /// Opens a live sleep session immediately for deterministic visual QA.
+    /// This remains inert unless the isolated UI-test harness supplies the flag.
+    static var activeSleepSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_ACTIVE_SLEEP_SNAPSHOT")
+    }
+
+    static var morningSummarySnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_MORNING_SUMMARY_SNAPSHOT")
+    }
+
+    static var placementReminderSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_PLACEMENT_REMINDER_SNAPSHOT")
+    }
+
     static var sleepJourneySessionStart: Date {
         Date().addingTimeInterval(-8 * 60 * 60)
     }
@@ -250,6 +308,33 @@ enum AppConfiguration {
     /// Opens the non-dismissible onboarding paywall directly for UI verification.
     static var onboardingPaywallSnapshot: Bool {
         isUITest && uiTestFlags.contains("-KOALA_ONBOARDING_PAYWALL_SNAPSHOT")
+    }
+
+    /// Presents app-owned transient surfaces directly for the screenshot harness.
+    /// These flags are inert in production and avoid relying on timing, permissions,
+    /// or a completed overnight alarm flow to document the current UI.
+    static var morningCheckInSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_MORNING_CHECK_IN_SNAPSHOT")
+    }
+
+    static var microphonePermissionHelpSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_MICROPHONE_HELP_SNAPSHOT")
+    }
+
+    static var onboardingAlarmRehearsalSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_ONBOARDING_REHEARSAL_SNAPSHOT")
+    }
+
+    static var analyticsConsentSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_ANALYTICS_PROMPT_SNAPSHOT")
+    }
+
+    static var leagueJoinSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_LEAGUE_JOIN_SNAPSHOT")
+    }
+
+    static var leagueActiveSnapshot: Bool {
+        isUITest && uiTestFlags.contains("-KOALA_LEAGUE_ACTIVE_SNAPSHOT")
     }
 
     /// Exercises the production subscription-only root gate with deterministic free access.

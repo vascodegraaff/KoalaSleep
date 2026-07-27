@@ -235,15 +235,11 @@ final class ObjectHuntCameraService: ObservableObject {
             return
         }
 
-        if case .unavailable(let reason) = result {
-            latestAnalysisError = reason
-            if target == .madeBed {
-                // Make the Bed is a completed-task check, so failing open here makes
-                // an unreachable or stale Worker look like a successful result.
-                // Keep the quest open until Gemini explicitly confirms the bed.
-                photoCaptureState = .failed(reason)
-                return
-            }
+        if case .unavailable = result {
+            // Cloud verification is an enhancement, not an escape hatch from an
+            // unfinished alarm. The deliberate camera action still counts offline,
+            // but is persisted as bypassed so it never masquerades as AI-verified XP.
+            latestAnalysisError = nil
         }
 
         guard let completionOutcome = result.questCompletionOutcome(for: target) else {

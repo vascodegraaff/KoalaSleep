@@ -21,17 +21,17 @@ struct OnboardingSleepPatternExplainer: View {
         VStack(spacing: 16) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "waveform.path.ecg")
-                    .font(.title3.weight(.bold))
+                    .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                     .frame(width: 44, height: 44)
                     .background(KoalaTheme.iris.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("A rhythm starts to appear")
-                        .font(.headline.weight(.heavy))
+                        .font(KoalaTypography.style(.headline, weight: .heavy, role: .display))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Seven ordinary bedtimes tell a clearer story together.")
-                        .font(.subheadline.weight(.medium))
+                        .font(KoalaTypography.style(.subheadline, weight: .medium))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -45,7 +45,7 @@ struct OnboardingSleepPatternExplainer: View {
                 Image(systemName: "sparkles")
                     .foregroundStyle(KoalaTheme.goodGreen)
                 Text("Look for the repeatable window—not a perfect night.")
-                    .font(.subheadline.weight(.bold))
+                    .font(KoalaTypography.style(.subheadline, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                 Spacer(minLength: 0)
             }
@@ -70,12 +70,12 @@ struct OnboardingSleepPatternExplainer: View {
         VStack(spacing: 8) {
             HStack {
                 Label("EXAMPLE WEEK", systemImage: "moon.stars.fill")
-                    .font(.caption2.weight(.black))
+                    .font(KoalaTypography.style(.caption2, weight: .black))
                     .tracking(0.8)
                     .foregroundStyle(KoalaTheme.iris)
                 Spacer()
                 Text("11:30 PM window")
-                    .font(.caption.weight(.bold))
+                    .font(KoalaTypography.style(.caption, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
@@ -164,7 +164,7 @@ struct OnboardingSleepPatternExplainer: View {
             HStack {
                 ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
                     Text(example.day)
-                        .font(.caption2.weight(.bold))
+                        .font(KoalaTypography.style(.caption2, weight: .bold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .frame(maxWidth: .infinity)
                 }

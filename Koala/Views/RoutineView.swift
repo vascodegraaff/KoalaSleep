@@ -63,17 +63,17 @@ struct RoutineView: View {
             SectionTitle("Guided plan")
             HStack(spacing: 14) {
                 Image(systemName: "sparkles")
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(KoalaTheme.amber)
                     .frame(width: 42, height: 42)
                     .background(KoalaTheme.amber.opacity(0.14))
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text("7-night wind-down reset")
-                        .font(.headline)
+                        .font(KoalaTypography.style(.headline))
                         .foregroundStyle(KoalaTheme.primaryText)
                     Text("A gentle plan that adjusts one evening habit at a time.")
-                        .font(.subheadline)
+                        .font(KoalaTypography.style(.subheadline))
                         .foregroundStyle(KoalaTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -93,7 +93,7 @@ private struct HabitRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: habit.symbol)
-                    .font(.headline)
+                    .font(KoalaTypography.style(.headline))
                     .foregroundStyle(habit.tint)
                     .frame(width: 42, height: 42)
                     .background(habit.tint.opacity(0.14))
@@ -101,20 +101,20 @@ private struct HabitRow: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(habit.title)
-                        .font(.headline)
+                        .font(KoalaTypography.style(.headline))
                         .foregroundStyle(KoalaTheme.primaryText)
                     Text(habit.detail)
-                        .font(.subheadline)
+                        .font(KoalaTypography.style(.subheadline))
                         .foregroundStyle(KoalaTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 VStack(spacing: 5) {
                     Image(systemName: habit.isDone() ? "checkmark.circle.fill" : "circle")
-                        .font(.title3.weight(.semibold))
+                        .font(KoalaTypography.style(.title3, weight: .semibold))
                         .foregroundStyle(habit.isDone() ? KoalaTheme.moss : KoalaTheme.mutedText)
                     Text("\(habit.streak)d")
-                        .font(.caption.weight(.semibold))
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.mutedText)
                 }
             }

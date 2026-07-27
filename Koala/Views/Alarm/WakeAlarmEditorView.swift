@@ -47,7 +47,7 @@ struct WakeAlarmEditorView: View {
 
                         if let validationMessage {
                             Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(KoalaTypography.system(size: 13, weight: .semibold))
                                 .foregroundStyle(KoalaTheme.amber)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 8)
@@ -70,7 +70,7 @@ struct WakeAlarmEditorView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .fontWeight(.bold)
+                        .font(KoalaTypography.style(.body, weight: .bold))
                         .disabled(!canSave)
                 }
             }
@@ -97,10 +97,10 @@ struct WakeAlarmEditorView: View {
                 Toggle(isOn: $draft.isEnabled) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Alarm enabled")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(KoalaTypography.system(size: 17, weight: .bold))
                             .foregroundStyle(KoalaTheme.ink)
                         Text("You can turn it off later without deleting it.")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                     }
                 }
@@ -110,10 +110,10 @@ struct WakeAlarmEditorView: View {
 
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Label")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(KoalaTypography.system(size: 13, weight: .bold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                     TextField("Morning alarm", text: $draft.label)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(KoalaTypography.system(size: 17, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                         .textInputAutocapitalization(.sentences)
                         .padding(.horizontal, 13)
@@ -133,7 +133,7 @@ struct WakeAlarmEditorView: View {
                 if draft.scheduleKind == .oneTime {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Date & time")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(KoalaTypography.system(size: 13, weight: .bold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                         DatePicker(
                             "Date and time",
@@ -148,7 +148,7 @@ struct WakeAlarmEditorView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("Wake time")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(KoalaTypography.system(size: 13, weight: .bold))
                                 .foregroundStyle(KoalaTheme.inkMuted)
                             Spacer()
                             DatePicker(
@@ -163,7 +163,7 @@ struct WakeAlarmEditorView: View {
                         weekdayPicker
 
                         Text(WakeAlarmPresentation.weekdaySummary(for: draft.weekdays))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkSub)
                     }
                 }
@@ -207,14 +207,14 @@ struct WakeAlarmEditorView: View {
             Toggle(isOn: $draft.isSleepTrackingEnabled) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Sleep tracking")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(KoalaTypography.system(size: 17, weight: .bold))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(
                         draft.isSleepTrackingEnabled
                             ? "Show your sleep summary after the quest when a sleep session is active."
                             : "Optional — the alarm and quest work without tracking sleep."
                     )
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -226,17 +226,20 @@ struct WakeAlarmEditorView: View {
     private var noSnoozeCard: some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: "lock.fill")
-                .font(.system(size: 16, weight: .heavy))
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
                 .foregroundStyle(KoalaTheme.coral)
                 .frame(width: 36, height: 36)
                 .background(KoalaTheme.coral.opacity(0.13), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("No snooze")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
-                Text("The Koala alarm keeps going until you finish \(draft.missionKind.title).")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(
+                    "Finish \(draft.missionKind.title) to end the wake-up. "
+                        + "If you leave Koala, a system backup alarm rings again."
+                )
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -268,7 +271,7 @@ struct WakeAlarmEditorView: View {
                     Haptics.impact(.light)
                 } label: {
                     Text(WakeAlarmPresentation.veryShortWeekdayName(for: weekday))
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(isSelected ? .white : KoalaTheme.inkSub)
                         .frame(maxWidth: .infinity)
                         .frame(height: 38)
@@ -355,7 +358,7 @@ struct WakeAlarmSoundPickerView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Sound and quest are independent. Tap a sound to choose it for this alarm.")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(KoalaTypography.system(size: 14, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -383,17 +386,17 @@ struct WakeAlarmSoundPickerView: View {
         } label: {
             HStack(spacing: 13) {
                 Image(systemName: sound.symbol)
-                    .font(.system(size: 18, weight: .heavy))
+                    .font(KoalaTypography.system(size: 18, weight: .heavy))
                     .foregroundStyle(sound.tint)
                     .frame(width: 44, height: 44)
                     .background(sound.tint.opacity(0.14), in: Circle())
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(sound.title)
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text(sound.detail)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -401,7 +404,7 @@ struct WakeAlarmSoundPickerView: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 23, weight: .semibold))
+                    .font(KoalaTypography.system(size: 23, weight: .semibold))
                     .foregroundStyle(isSelected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5))
             }
             .padding(16)
@@ -517,17 +520,17 @@ struct WakeMissionConfigurationView: View {
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: kind.symbol)
-                        .font(.system(size: 21, weight: .heavy))
+                        .font(KoalaTypography.system(size: 21, weight: .heavy))
                         .foregroundStyle(KoalaTheme.teal)
                         .frame(width: 48, height: 48)
                         .background(KoalaTheme.teal.opacity(0.14), in: Circle())
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(kind.title)
-                            .font(.system(size: 18, weight: .heavy, design: .rounded))
+                            .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                             .foregroundStyle(KoalaTheme.ink)
                         Text(detail)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
                             .foregroundStyle(KoalaTheme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -535,7 +538,7 @@ struct WakeMissionConfigurationView: View {
                     Spacer(minLength: 8)
 
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(KoalaTypography.system(size: 24, weight: .semibold))
                         .foregroundStyle(isSelected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5))
                 }
                 .padding(18)
@@ -569,21 +572,21 @@ struct WakeMissionConfigurationView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "square.grid.2x2.fill")
-                    .font(.system(size: 14, weight: .heavy))
+                    .font(KoalaTypography.system(size: 14, weight: .heavy))
                     .foregroundStyle(KoalaTheme.teal)
 
                 Text("Objects")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
 
                 Spacer(minLength: 8)
 
                 Text(objectHuntSelectionSummary)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .heavy))
+                    .font(KoalaTypography.system(size: 12, weight: .heavy))
                     .foregroundStyle(KoalaTheme.teal)
             }
             .padding(.horizontal, 18)
@@ -621,7 +624,7 @@ struct WakeMissionConfigurationView: View {
             Haptics.impact(.medium)
         } label: {
             Label(previewButtonTitle, systemImage: previewButtonSymbol)
-                .font(.system(size: 17, weight: .heavy))
+                .font(KoalaTypography.system(size: 17, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
@@ -693,17 +696,17 @@ struct ObjectHuntMissionConfigurationView: View {
         HomeCard(padding: 20) {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "camera.viewfinder")
-                    .font(.system(size: 22, weight: .heavy))
+                    .font(KoalaTypography.system(size: 22, weight: .heavy))
                     .foregroundStyle(KoalaTheme.teal)
                     .frame(width: 50, height: 50)
                     .background(KoalaTheme.teal.opacity(0.14), in: Circle())
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Select your objects")
-                        .font(.system(size: 19, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("Choose the objects Koala can ask you to find each morning.")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -718,7 +721,7 @@ struct ObjectHuntMissionConfigurationView: View {
     private var selectionControls: some View {
         HStack {
             Text("\(selectedTargets.count) selected")
-                .font(.system(size: 15, weight: .bold))
+                .font(KoalaTypography.system(size: 15, weight: .bold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .accessibilityLabel("Selected objects")
                 .accessibilityValue(
@@ -735,7 +738,7 @@ struct ObjectHuntMissionConfigurationView: View {
                 }
                 Haptics.impact(.light)
             }
-            .font(.system(size: 15, weight: .bold))
+            .font(KoalaTypography.system(size: 15, weight: .bold))
             .foregroundStyle(KoalaTheme.teal)
             .frame(minHeight: 44)
             .accessibilityHint(
@@ -774,11 +777,11 @@ struct ObjectHuntMissionConfigurationView: View {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 8) {
                     Text(target.emoji)
-                        .font(.system(size: 35))
+                        .font(KoalaTypography.system(size: 35))
                         .frame(height: 45)
 
                     Text(target.displayName)
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                         .multilineTextAlignment(.center)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
@@ -804,7 +807,7 @@ struct ObjectHuntMissionConfigurationView: View {
 
                 if isSelected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .black))
+                        .font(KoalaTypography.system(size: 12, weight: .black))
                         .foregroundStyle(KoalaTheme.goodGreen)
                         .frame(width: 28, height: 28)
                         .background(KoalaTheme.goodGreen.opacity(0.14), in: Circle())
@@ -824,7 +827,7 @@ struct ObjectHuntMissionConfigurationView: View {
             dismiss()
         } label: {
             Text(selectedTargets.isEmpty ? "Select at least one object" : "Done")
-                .font(.system(size: 17, weight: .heavy))
+                .font(KoalaTypography.system(size: 17, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
@@ -1033,12 +1036,12 @@ private struct WakeAlarmEditorCard<Content: View>: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 9) {
                     Image(systemName: symbol)
-                        .font(.system(size: 14, weight: .heavy))
+                        .font(KoalaTypography.system(size: 14, weight: .heavy))
                         .foregroundStyle(tint)
                         .frame(width: 30, height: 30)
                         .background(tint.opacity(0.14), in: Circle())
                     Text(title)
-                        .font(.system(size: 18, weight: .heavy, design: .rounded))
+                        .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                 }
 
@@ -1059,27 +1062,27 @@ private struct WakeAlarmChoiceRow: View {
     var body: some View {
         HStack(spacing: 13) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .heavy))
+                .font(KoalaTypography.system(size: 17, weight: .heavy))
                 .foregroundStyle(tint)
                 .frame(width: 40, height: 40)
                 .background(tint.opacity(0.14), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(KoalaTypography.system(size: 13, weight: .bold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                 Text(value)
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                 Text(detail)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(KoalaTypography.system(size: 12, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkSub)
             }
 
             Spacer(minLength: 8)
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .heavy))
+                .font(KoalaTypography.system(size: 13, weight: .heavy))
                 .foregroundStyle(KoalaTheme.inkMuted)
         }
         .contentShape(Rectangle())
