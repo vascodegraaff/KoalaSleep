@@ -3,7 +3,7 @@
 import path from "node:path";
 import { cloudflareMedia } from "./cloudflare";
 
-export const MEDIA_BUCKETS = ["personas", "frames", "audio", "clips", "renders", "source-ads", "broll", "library", "blitz"];
+export const MEDIA_BUCKETS = ["personas", "frames", "audio", "clips", "renders", "source-ads", "broll", "library", "blitz", "app-flows"];
 
 export function publicMediaUrl(bucket, fileName) {
   assertBucket(bucket);
@@ -66,7 +66,8 @@ export async function listBucket(bucket, bindings) {
 const CONTENT_TYPE_EXTENSIONS = {
   "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm",
   "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".m4a", "audio/aac": ".aac",
-  "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"
+  "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
+  "text/html; charset=utf-8": ".html", "application/json; charset=utf-8": ".json"
 };
 
 export const MEDIA_CONTENT_TYPES = Object.fromEntries(Object.entries(CONTENT_TYPE_EXTENSIONS).map(([type, ext]) => [ext, type]));

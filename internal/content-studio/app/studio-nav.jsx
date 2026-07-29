@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/media", label: "Media" },
   { href: "/blitz", label: "Blitz" },
   { href: "/video-inbox", label: "Video Inbox" },
+  { href: "/flows", label: "App Flows" },
   { href: "/ideas", label: "Ideas" },
   { href: "/ads", label: "Ads" },
   { href: "/library", label: "Library" },

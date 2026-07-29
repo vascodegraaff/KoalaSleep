@@ -46,6 +46,12 @@ const TOOLS = [
     meta: "capture"
   },
   {
+    href: "/flows",
+    title: "App Flow Library",
+    description: "Study complete competitor and Koala screen maps, navigation paths, onboarding sequences, and UI states.",
+    meta: "research"
+  },
+  {
     href: "/ideas",
     title: "Ideas Board",
     description: "The persistent swipe file: saved references and accepted Blitz cards, dragged lane by lane toward filming.",

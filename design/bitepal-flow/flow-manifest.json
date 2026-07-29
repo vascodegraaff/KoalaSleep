@@ -1,0 +1,2284 @@
+{
+  "app": "BitePal — Product Flow Analysis",
+  "frameAspect": [
+    420,
+    952
+  ],
+  "layout": {
+    "frameWidth": 180,
+    "frameGap": 48,
+    "rowGap": 105,
+    "topPad": 170,
+    "leftPad": 90
+  },
+  "groups": [
+    {
+      "id": "onboarding",
+      "title": "1. Onboarding and personalization"
+    },
+    {
+      "id": "plan",
+      "title": "2. Plan, paywall, and account"
+    },
+    {
+      "id": "today",
+      "title": "3. Today dashboard, pet loop, and fasting runtime"
+    },
+    {
+      "id": "food",
+      "title": "4. Food logging and review"
+    },
+    {
+      "id": "water",
+      "title": "5. Water logging"
+    },
+    {
+      "id": "fasting",
+      "title": "6. Fasting setup and settings"
+    },
+    {
+      "id": "weight",
+      "title": "7. Weight and day navigation"
+    },
+    {
+      "id": "stats",
+      "title": "8. Statistics and settings"
+    }
+  ],
+  "nodes": {
+    "onboarding/screen-000": {
+      "title": "Splash",
+      "type": "screen",
+      "group": "onboarding",
+      "file": "screens/bitepal_000.jpg",
+      "note": "Brand mark only. Very low friction first frame."
+    },
+    "onboarding/screen-001": {
+      "title": "Landing",
+      "type": "screen",
+      "group": "onboarding",
+      "file": "screens/bitepal_001.jpg",
+      "primary": true,
+      "note": "Get started plus existing account path."
+    },
+    "onboarding/screen-002": {
+      "title": "Captured state 002",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_002.jpg"
+    },
+    "onboarding/screen-003": {
+      "title": "Source",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_003.jpg",
+      "note": "How did you hear about us?"
+    },
+    "onboarding/screen-004": {
+      "title": "Captured state 004",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_004.jpg"
+    },
+    "onboarding/screen-005": {
+      "title": "Captured state 005",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_005.jpg"
+    },
+    "onboarding/screen-006": {
+      "title": "Proof",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_006.jpg",
+      "note": "Long-term results promise."
+    },
+    "onboarding/screen-007": {
+      "title": "Approach",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_007.jpg",
+      "note": "Explains why calorie tracking plus pet works."
+    },
+    "onboarding/screen-008": {
+      "title": "Fasting Claim",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_008.jpg",
+      "note": "Research-backed weight loss message."
+    },
+    "onboarding/screen-009": {
+      "title": "Captured state 009",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_009.jpg"
+    },
+    "onboarding/screen-010": {
+      "title": "Meet Pet",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_010.jpg",
+      "note": "Virtual pet introduced as the accountability object."
+    },
+    "onboarding/screen-011": {
+      "title": "Captured state 011",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_011.jpg"
+    },
+    "onboarding/screen-012": {
+      "title": "Name Pet",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_012.jpg",
+      "note": "User names the pet before setup is complete."
+    },
+    "onboarding/screen-013": {
+      "title": "Rating Proof",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_013.jpg",
+      "note": "4.8 rating and testimonial cards."
+    },
+    "onboarding/screen-014": {
+      "title": "Captured state 014",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_014.jpg"
+    },
+    "onboarding/screen-015": {
+      "title": "Reminders",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_015.jpg",
+      "note": "Chooses reminder moments."
+    },
+    "onboarding/screen-016": {
+      "title": "Captured state 016",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_016.jpg"
+    },
+    "onboarding/screen-017": {
+      "title": "Eating Habits",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_017.jpg",
+      "note": "Starts habit survey."
+    },
+    "onboarding/screen-018": {
+      "title": "Meals Per Day",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_018.jpg",
+      "note": "Picker based input."
+    },
+    "onboarding/screen-019": {
+      "title": "Eating Window",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_019.jpg",
+      "note": "Time range picker with immediate fasting window."
+    },
+    "onboarding/screen-020": {
+      "title": "Captured state 020",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_020.jpg"
+    },
+    "onboarding/screen-021": {
+      "title": "Captured state 021",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_021.jpg"
+    },
+    "onboarding/screen-022": {
+      "title": "Eating Location",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_022.jpg",
+      "note": "Cook at home, delivery, eat out."
+    },
+    "onboarding/screen-023": {
+      "title": "Captured state 023",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_023.jpg"
+    },
+    "onboarding/screen-024": {
+      "title": "Food Limits",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_024.jpg",
+      "note": "Restrictions and allergies chips."
+    },
+    "onboarding/screen-025": {
+      "title": "Captured state 025",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_025.jpg"
+    },
+    "onboarding/screen-026": {
+      "title": "Hydration Education",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_026.jpg",
+      "note": "Water positioned as part of fat burn and energy."
+    },
+    "onboarding/screen-027": {
+      "title": "Safety Note",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_027.jpg",
+      "note": "Medical disclaimer before personalization."
+    },
+    "onboarding/screen-028": {
+      "title": "Goal Selection",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_028.jpg",
+      "note": "Multiple behavioral goals, not just weight."
+    },
+    "onboarding/screen-029": {
+      "title": "Captured state 029",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_029.jpg"
+    },
+    "onboarding/screen-030": {
+      "title": "Captured state 030",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_030.jpg"
+    },
+    "onboarding/screen-031": {
+      "title": "Captured state 031",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_031.jpg"
+    },
+    "onboarding/screen-032": {
+      "title": "Captured state 032",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_032.jpg"
+    },
+    "onboarding/screen-033": {
+      "title": "Captured state 033",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_033.jpg"
+    },
+    "onboarding/screen-034": {
+      "title": "Captured state 034",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_034.jpg"
+    },
+    "onboarding/screen-035": {
+      "title": "Gender",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_035.jpg",
+      "note": "Basic profile capture."
+    },
+    "onboarding/screen-036": {
+      "title": "Weight",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_036.jpg",
+      "note": "Current weight wheel picker."
+    },
+    "onboarding/screen-037": {
+      "title": "Summary",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_037.jpg",
+      "note": "Personal summary with BMI/activity context."
+    },
+    "onboarding/screen-038": {
+      "title": "Goal Pace",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_038.jpg",
+      "note": "Weight-loss pace slider with goal date."
+    },
+    "onboarding/screen-039": {
+      "title": "Captured state 039",
+      "type": "replace",
+      "group": "onboarding",
+      "file": "screens/bitepal_039.jpg"
+    },
+    "plan/screen-040": {
+      "title": "Realistic Target",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_040.jpg",
+      "primary": true,
+      "note": "Sets expectations around losing 3 kg."
+    },
+    "plan/screen-041": {
+      "title": "Plan Generation",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_041.jpg",
+      "note": "Progress loader lists plan calculation steps."
+    },
+    "plan/screen-042": {
+      "title": "Goal Plan",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_042.jpg",
+      "note": "Projected progress and milestone bullets."
+    },
+    "plan/screen-043": {
+      "title": "Nutrition Targets",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_043.jpg",
+      "note": "Calories, macros, and fasting schedule."
+    },
+    "plan/screen-044": {
+      "title": "Hydration Targets",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_044.jpg",
+      "note": "Daily hydration and plan fit."
+    },
+    "plan/screen-045": {
+      "title": "Social Proof",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_045.jpg",
+      "note": "Large user count and star rating."
+    },
+    "plan/screen-046": {
+      "title": "Trial Paywall",
+      "type": "cover",
+      "group": "plan",
+      "file": "screens/bitepal_046.jpg",
+      "note": "3-day trial with what-you-get comparison."
+    },
+    "plan/screen-047": {
+      "title": "Offer",
+      "type": "cover",
+      "group": "plan",
+      "file": "screens/bitepal_047.jpg",
+      "note": "One-time discount card."
+    },
+    "plan/screen-048": {
+      "title": "Exit Offer",
+      "type": "cover",
+      "group": "plan",
+      "file": "screens/bitepal_048.jpg",
+      "note": "Back to offer or skip forever."
+    },
+    "plan/screen-049": {
+      "title": "Create Account",
+      "type": "cover",
+      "group": "plan",
+      "file": "screens/bitepal_049.jpg",
+      "note": "Apple and Google account creation."
+    },
+    "plan/screen-050": {
+      "title": "Trial Proof",
+      "type": "cover",
+      "group": "plan",
+      "file": "screens/bitepal_050.jpg",
+      "note": "Benefit comparison plus stories."
+    },
+    "plan/screen-051": {
+      "title": "Captured state 051",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_051.jpg"
+    },
+    "plan/screen-052": {
+      "title": "Dashboard Load",
+      "type": "replace",
+      "group": "plan",
+      "file": "screens/bitepal_052.jpg",
+      "note": "Skeleton state after conversion path."
+    },
+    "today/screen-053": {
+      "title": "First Meal Coach",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_053.jpg",
+      "note": "Overlay asks for first meal with a plus target."
+    },
+    "today/screen-054": {
+      "title": "Empty Today",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_054.jpg",
+      "primary": true,
+      "note": "Pet, hearts, streak icons, start fasting, add meal."
+    },
+    "today/screen-055": {
+      "title": "Logged Day",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_055.jpg",
+      "note": "Calories card filled after food logging."
+    },
+    "today/screen-056": {
+      "title": "Captured state 056",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_056.jpg"
+    },
+    "today/screen-057": {
+      "title": "Captured state 057",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_057.jpg"
+    },
+    "today/screen-058": {
+      "title": "Water Empty",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_058.jpg",
+      "note": "Water card below calories."
+    },
+    "today/screen-059": {
+      "title": "Routine Stack",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_059.jpg",
+      "note": "Water, fasting, nutrition score, weight visible."
+    },
+    "today/screen-060": {
+      "title": "Captured state 060",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_060.jpg"
+    },
+    "today/screen-061": {
+      "title": "Nutrition Score",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_061.jpg",
+      "note": "Average/low score cards with educational tone."
+    },
+    "today/screen-062": {
+      "title": "Captured state 062",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_062.jpg"
+    },
+    "today/screen-063": {
+      "title": "Captured state 063",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_063.jpg"
+    },
+    "today/screen-064": {
+      "title": "Care Prompt",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_064.jpg",
+      "note": "Pet care prompt after routine actions."
+    },
+    "today/screen-065": {
+      "title": "Pet Care",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_065.jpg",
+      "note": "Encourages feeding and care of Caramel."
+    },
+    "today/screen-066": {
+      "title": "Streak",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_066.jpg",
+      "note": "Day streak celebration with share action."
+    },
+    "today/screen-067": {
+      "title": "Captured state 067",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_067.jpg"
+    },
+    "today/screen-068": {
+      "title": "Background Picker",
+      "type": "sheet",
+      "group": "today",
+      "file": "screens/bitepal_068.jpg",
+      "note": "Cosmetic customization for pet habitat."
+    },
+    "today/screen-069": {
+      "title": "Captured state 069",
+      "type": "sheet",
+      "group": "today",
+      "file": "screens/bitepal_069.jpg"
+    },
+    "today/screen-070": {
+      "title": "Captured state 070",
+      "type": "sheet",
+      "group": "today",
+      "file": "screens/bitepal_070.jpg"
+    },
+    "today/screen-071": {
+      "title": "Icon Picker",
+      "type": "sheet",
+      "group": "today",
+      "file": "screens/bitepal_071.jpg",
+      "note": "Cosmetic pet face variants."
+    },
+    "today/screen-072": {
+      "title": "Captured state 072",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_072.jpg"
+    },
+    "today/screen-073": {
+      "title": "Active Fast",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_073.jpg",
+      "note": "Timer state on Today dashboard."
+    },
+    "today/screen-074": {
+      "title": "Overrun Check",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_074.jpg",
+      "note": "Confirms fast lasting past 35 hours."
+    },
+    "today/screen-075": {
+      "title": "Completed Fast",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_075.jpg",
+      "note": "Celebration with share actions."
+    },
+    "today/screen-076": {
+      "title": "Fasting Screen",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_076.jpg",
+      "note": "Standalone fasting page."
+    },
+    "today/screen-077": {
+      "title": "Cancel Modal",
+      "type": "sheet",
+      "group": "today",
+      "file": "screens/bitepal_077.jpg",
+      "note": "Cancel current fast confirmation."
+    },
+    "today/screen-078": {
+      "title": "Captured state 078",
+      "type": "state",
+      "group": "today",
+      "file": "screens/bitepal_078.jpg"
+    },
+    "food/screen-079": {
+      "title": "Camera",
+      "type": "push",
+      "group": "food",
+      "file": "screens/bitepal_079.jpg",
+      "primary": true,
+      "note": "Meal scan camera with gallery and type controls."
+    },
+    "food/screen-080": {
+      "title": "Captured state 080",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_080.jpg"
+    },
+    "food/screen-081": {
+      "title": "Scanning",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_081.jpg",
+      "note": "Plate scan state with pet peeking."
+    },
+    "food/screen-082": {
+      "title": "Confirm Ingredients",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_082.jpg",
+      "note": "AI recognized meal with editable ingredients."
+    },
+    "food/screen-083": {
+      "title": "Pet Reaction",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_083.jpg",
+      "note": "Positive reinforcement while logging."
+    },
+    "food/screen-084": {
+      "title": "Meal Detail",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_084.jpg",
+      "note": "Calories, macros, serving, ingredients."
+    },
+    "food/screen-085": {
+      "title": "Recent Meals",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_085.jpg",
+      "note": "Camera entry point also offers recent meals."
+    },
+    "food/screen-086": {
+      "title": "Captured state 086",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_086.jpg"
+    },
+    "food/screen-087": {
+      "title": "Home Updated",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_087.jpg",
+      "note": "Daily calories updated with success toast."
+    },
+    "food/screen-088": {
+      "title": "Captured state 088",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_088.jpg"
+    },
+    "food/screen-089": {
+      "title": "Captured state 089",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_089.jpg"
+    },
+    "food/screen-090": {
+      "title": "Captured state 090",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_090.jpg"
+    },
+    "food/screen-091": {
+      "title": "Captured state 091",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_091.jpg"
+    },
+    "food/screen-092": {
+      "title": "Captured state 092",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_092.jpg"
+    },
+    "food/screen-093": {
+      "title": "Captured state 093",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_093.jpg"
+    },
+    "food/screen-094": {
+      "title": "Captured state 094",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_094.jpg"
+    },
+    "food/screen-095": {
+      "title": "Captured state 095",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_095.jpg"
+    },
+    "food/screen-096": {
+      "title": "Describe Mode",
+      "type": "push",
+      "group": "food",
+      "file": "screens/bitepal_096.jpg",
+      "note": "Text prompt for foods eaten."
+    },
+    "food/screen-097": {
+      "title": "Captured state 097",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_097.jpg"
+    },
+    "food/screen-098": {
+      "title": "Analyzing",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_098.jpg",
+      "note": "AI analysis loading state."
+    },
+    "food/screen-099": {
+      "title": "Captured state 099",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_099.jpg"
+    },
+    "food/screen-100": {
+      "title": "Meal Reaction",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_100.jpg",
+      "note": "Another pet reaction for text entry."
+    },
+    "food/screen-101": {
+      "title": "Logged Custom Meal",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_101.jpg",
+      "note": "Editable meal result."
+    },
+    "food/screen-102": {
+      "title": "Captured state 102",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_102.jpg"
+    },
+    "food/screen-103": {
+      "title": "Captured state 103",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_103.jpg"
+    },
+    "food/screen-104": {
+      "title": "Captured state 104",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_104.jpg"
+    },
+    "food/screen-105": {
+      "title": "Captured state 105",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_105.jpg"
+    },
+    "food/screen-106": {
+      "title": "Meal History",
+      "type": "sheet",
+      "group": "food",
+      "file": "screens/bitepal_106.jpg",
+      "note": "Today sheet with logged meals."
+    },
+    "food/screen-107": {
+      "title": "Meal Detail",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_107.jpg",
+      "note": "Food photo and macros detail page."
+    },
+    "food/screen-108": {
+      "title": "Nutrition Detail",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_108.jpg",
+      "note": "Ingredient and nutrition breakdown."
+    },
+    "food/screen-109": {
+      "title": "Captured state 109",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_109.jpg"
+    },
+    "food/screen-110": {
+      "title": "Captured state 110",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_110.jpg"
+    },
+    "food/screen-111": {
+      "title": "Captured state 111",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_111.jpg"
+    },
+    "food/screen-112": {
+      "title": "Meal Menu",
+      "type": "sheet",
+      "group": "food",
+      "file": "screens/bitepal_112.jpg",
+      "note": "Edit, copy, report, delete actions."
+    },
+    "food/screen-113": {
+      "title": "Captured state 113",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_113.jpg"
+    },
+    "food/screen-114": {
+      "title": "Captured state 114",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_114.jpg"
+    },
+    "food/screen-115": {
+      "title": "Captured state 115",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_115.jpg"
+    },
+    "food/screen-116": {
+      "title": "Captured state 116",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_116.jpg"
+    },
+    "food/screen-117": {
+      "title": "Report Issue",
+      "type": "sheet",
+      "group": "food",
+      "file": "screens/bitepal_117.jpg",
+      "note": "Inaccuracy category selection."
+    },
+    "food/screen-118": {
+      "title": "Captured state 118",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_118.jpg"
+    },
+    "food/screen-119": {
+      "title": "Captured state 119",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_119.jpg"
+    },
+    "food/screen-120": {
+      "title": "Captured state 120",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_120.jpg"
+    },
+    "food/screen-121": {
+      "title": "Captured state 121",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_121.jpg"
+    },
+    "food/screen-122": {
+      "title": "Delete Confirm",
+      "type": "sheet",
+      "group": "food",
+      "file": "screens/bitepal_122.jpg",
+      "note": "Destructive action confirmation."
+    },
+    "food/screen-123": {
+      "title": "Captured state 123",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_123.jpg"
+    },
+    "food/screen-124": {
+      "title": "Edit Calories",
+      "type": "sheet",
+      "group": "food",
+      "file": "screens/bitepal_124.jpg",
+      "note": "Manual correction with optional sync."
+    },
+    "food/screen-125": {
+      "title": "Captured state 125",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_125.jpg"
+    },
+    "food/screen-126": {
+      "title": "Captured state 126",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_126.jpg"
+    },
+    "food/screen-127": {
+      "title": "Captured state 127",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_127.jpg"
+    },
+    "food/screen-128": {
+      "title": "Captured state 128",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_128.jpg"
+    },
+    "food/screen-129": {
+      "title": "Captured state 129",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_129.jpg"
+    },
+    "food/screen-130": {
+      "title": "Ingredient Education",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_130.jpg",
+      "note": "Ingredient cards become nutrition lessons."
+    },
+    "food/screen-131": {
+      "title": "Captured state 131",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_131.jpg"
+    },
+    "food/screen-132": {
+      "title": "Captured state 132",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_132.jpg"
+    },
+    "food/screen-133": {
+      "title": "Captured state 133",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_133.jpg"
+    },
+    "food/screen-134": {
+      "title": "Captured state 134",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_134.jpg"
+    },
+    "food/screen-135": {
+      "title": "Captured state 135",
+      "type": "state",
+      "group": "food",
+      "file": "screens/bitepal_135.jpg"
+    },
+    "water/screen-136": {
+      "title": "Water Card",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_136.jpg",
+      "primary": true,
+      "note": "Empty water state in Today."
+    },
+    "water/screen-137": {
+      "title": "Log Water",
+      "type": "sheet",
+      "group": "water",
+      "file": "screens/bitepal_137.jpg",
+      "note": "Numeric bottom sheet."
+    },
+    "water/screen-138": {
+      "title": "Captured state 138",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_138.jpg"
+    },
+    "water/screen-139": {
+      "title": "Water Updated",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_139.jpg",
+      "note": "Success toast and filled cups."
+    },
+    "water/screen-140": {
+      "title": "Captured state 140",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_140.jpg"
+    },
+    "water/screen-141": {
+      "title": "Daily Goal",
+      "type": "sheet",
+      "group": "water",
+      "file": "screens/bitepal_141.jpg",
+      "note": "Slider for daily water target."
+    },
+    "water/screen-142": {
+      "title": "Captured state 142",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_142.jpg"
+    },
+    "water/screen-143": {
+      "title": "Goal Saved",
+      "type": "state",
+      "group": "water",
+      "file": "screens/bitepal_143.jpg",
+      "note": "Updated target reflected in card."
+    },
+    "fasting/screen-144": {
+      "title": "Fasting Intro",
+      "type": "push",
+      "group": "fasting",
+      "file": "screens/bitepal_144.jpg",
+      "primary": true,
+      "note": "Pet framed as making fasting easy and fun."
+    },
+    "fasting/screen-145": {
+      "title": "Focus Frame",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_145.jpg",
+      "note": "Eat window vs fasting window explanation."
+    },
+    "fasting/screen-146": {
+      "title": "Duration",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_146.jpg",
+      "note": "12h, 14h, 16h choices."
+    },
+    "fasting/screen-147": {
+      "title": "Start Time",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_147.jpg",
+      "note": "Time picker for 12h fasting."
+    },
+    "fasting/screen-148": {
+      "title": "Reminders",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_148.jpg",
+      "note": "Start support and notification reminder."
+    },
+    "fasting/screen-149": {
+      "title": "Ready",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_149.jpg",
+      "note": "Confirmation with start/end dates."
+    },
+    "fasting/screen-150": {
+      "title": "Fasting Card",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_150.jpg",
+      "note": "Home shows no fasting yet after setup."
+    },
+    "fasting/screen-151": {
+      "title": "Fasting Settings",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_151.jpg",
+      "note": "Enable toggle, duration, start time."
+    },
+    "fasting/screen-152": {
+      "title": "Captured state 152",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_152.jpg"
+    },
+    "fasting/screen-153": {
+      "title": "Captured state 153",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_153.jpg"
+    },
+    "fasting/screen-154": {
+      "title": "Start Time Edit",
+      "type": "sheet",
+      "group": "fasting",
+      "file": "screens/bitepal_154.jpg",
+      "note": "Bottom sheet time update."
+    },
+    "fasting/screen-155": {
+      "title": "Captured state 155",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_155.jpg"
+    },
+    "fasting/screen-156": {
+      "title": "Captured state 156",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_156.jpg"
+    },
+    "fasting/screen-157": {
+      "title": "Disabled",
+      "type": "state",
+      "group": "fasting",
+      "file": "screens/bitepal_157.jpg",
+      "note": "Settings state after cancelling fasting matching."
+    },
+    "weight/screen-158": {
+      "title": "Weight Card",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_158.jpg",
+      "primary": true,
+      "note": "No score/fiber with weight card visible."
+    },
+    "weight/screen-159": {
+      "title": "Log Weight",
+      "type": "sheet",
+      "group": "weight",
+      "file": "screens/bitepal_159.jpg",
+      "note": "Wheel picker bottom sheet."
+    },
+    "weight/screen-160": {
+      "title": "Captured state 160",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_160.jpg"
+    },
+    "weight/screen-161": {
+      "title": "Weight Updated",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_161.jpg",
+      "note": "Toast and updated card."
+    },
+    "weight/screen-162": {
+      "title": "Weight Card",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_162.jpg",
+      "note": "67 kg value persisted."
+    },
+    "weight/screen-163": {
+      "title": "Captured state 163",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_163.jpg"
+    },
+    "weight/screen-164": {
+      "title": "Date Picker",
+      "type": "sheet",
+      "group": "weight",
+      "file": "screens/bitepal_164.jpg",
+      "note": "Calendar overlay for reviewing prior days."
+    },
+    "weight/screen-165": {
+      "title": "Prior Day",
+      "type": "state",
+      "group": "weight",
+      "file": "screens/bitepal_165.jpg",
+      "note": "Previous day dashboard state."
+    },
+    "stats/screen-166": {
+      "title": "Stats Overview",
+      "type": "push",
+      "group": "stats",
+      "file": "screens/bitepal_166.jpg",
+      "primary": true,
+      "note": "Weekly donut and macro/card summary."
+    },
+    "stats/screen-167": {
+      "title": "Macros",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_167.jpg",
+      "note": "Macro distribution chart and recommendation."
+    },
+    "stats/screen-168": {
+      "title": "Captured state 168",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_168.jpg"
+    },
+    "stats/screen-169": {
+      "title": "Calories Trend",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_169.jpg",
+      "note": "Daily calorie bars and fasting average."
+    },
+    "stats/screen-170": {
+      "title": "Protein Trend",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_170.jpg",
+      "note": "Protein target against daily bars."
+    },
+    "stats/screen-171": {
+      "title": "Foods Ranking",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_171.jpg",
+      "note": "Ingredient frequency list."
+    },
+    "stats/screen-172": {
+      "title": "Weight Trend",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_172.jpg",
+      "note": "Current weight and weekly trend."
+    },
+    "stats/screen-173": {
+      "title": "Settings",
+      "type": "push",
+      "group": "stats",
+      "file": "screens/bitepal_173.jpg",
+      "note": "Goals, preferences, reminders, support."
+    },
+    "stats/screen-174": {
+      "title": "Captured state 174",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_174.jpg"
+    },
+    "stats/screen-175": {
+      "title": "Captured state 175",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_175.jpg"
+    },
+    "stats/screen-176": {
+      "title": "Captured state 176",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_176.jpg"
+    },
+    "stats/screen-177": {
+      "title": "Calories",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_177.jpg",
+      "note": "Daily calorie target editor."
+    },
+    "stats/screen-178": {
+      "title": "Captured state 178",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_178.jpg"
+    },
+    "stats/screen-179": {
+      "title": "Captured state 179",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_179.jpg"
+    },
+    "stats/screen-180": {
+      "title": "Captured state 180",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_180.jpg"
+    },
+    "stats/screen-181": {
+      "title": "Macro Balance",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_181.jpg",
+      "note": "Macro sliders with 100 percent ring."
+    },
+    "stats/screen-182": {
+      "title": "Captured state 182",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_182.jpg"
+    },
+    "stats/screen-183": {
+      "title": "Measurements",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_183.jpg",
+      "note": "Metric/imperial and unit toggles."
+    },
+    "stats/screen-184": {
+      "title": "Captured state 184",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_184.jpg"
+    },
+    "stats/screen-185": {
+      "title": "Eating Preferences",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_185.jpg",
+      "note": "Meal timing and restricted products."
+    },
+    "stats/screen-186": {
+      "title": "Language",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_186.jpg",
+      "note": "Language selector."
+    },
+    "stats/screen-187": {
+      "title": "Captured state 187",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_187.jpg"
+    },
+    "stats/screen-188": {
+      "title": "Captured state 188",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_188.jpg"
+    },
+    "stats/screen-189": {
+      "title": "Terminate",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_189.jpg",
+      "note": "Delete account confirmation."
+    },
+    "stats/screen-190": {
+      "title": "Log Out",
+      "type": "sheet",
+      "group": "stats",
+      "file": "screens/bitepal_190.jpg",
+      "note": "Log out confirmation."
+    },
+    "stats/screen-191": {
+      "title": "Captured state 191",
+      "type": "state",
+      "group": "stats",
+      "file": "screens/bitepal_191.jpg"
+    }
+  },
+  "edges": [
+    {
+      "from": "onboarding/screen-000",
+      "to": "onboarding/screen-001",
+      "type": "push"
+    },
+    {
+      "from": "onboarding/screen-001",
+      "to": "onboarding/screen-002",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-002",
+      "to": "onboarding/screen-003",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-003",
+      "to": "onboarding/screen-004",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-004",
+      "to": "onboarding/screen-005",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-005",
+      "to": "onboarding/screen-006",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-006",
+      "to": "onboarding/screen-007",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-007",
+      "to": "onboarding/screen-008",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-008",
+      "to": "onboarding/screen-009",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-009",
+      "to": "onboarding/screen-010",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-010",
+      "to": "onboarding/screen-011",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-011",
+      "to": "onboarding/screen-012",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-012",
+      "to": "onboarding/screen-013",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-013",
+      "to": "onboarding/screen-014",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-014",
+      "to": "onboarding/screen-015",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-015",
+      "to": "onboarding/screen-016",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-016",
+      "to": "onboarding/screen-017",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-017",
+      "to": "onboarding/screen-018",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-018",
+      "to": "onboarding/screen-019",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-019",
+      "to": "onboarding/screen-020",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-020",
+      "to": "onboarding/screen-021",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-021",
+      "to": "onboarding/screen-022",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-022",
+      "to": "onboarding/screen-023",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-023",
+      "to": "onboarding/screen-024",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-024",
+      "to": "onboarding/screen-025",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-025",
+      "to": "onboarding/screen-026",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-026",
+      "to": "onboarding/screen-027",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-027",
+      "to": "onboarding/screen-028",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-028",
+      "to": "onboarding/screen-029",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-029",
+      "to": "onboarding/screen-030",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-030",
+      "to": "onboarding/screen-031",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-031",
+      "to": "onboarding/screen-032",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-032",
+      "to": "onboarding/screen-033",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-033",
+      "to": "onboarding/screen-034",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-034",
+      "to": "onboarding/screen-035",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-035",
+      "to": "onboarding/screen-036",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-036",
+      "to": "onboarding/screen-037",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-037",
+      "to": "onboarding/screen-038",
+      "type": "replace"
+    },
+    {
+      "from": "onboarding/screen-038",
+      "to": "onboarding/screen-039",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-040",
+      "to": "plan/screen-041",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-041",
+      "to": "plan/screen-042",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-042",
+      "to": "plan/screen-043",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-043",
+      "to": "plan/screen-044",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-044",
+      "to": "plan/screen-045",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-045",
+      "to": "plan/screen-046",
+      "type": "cover"
+    },
+    {
+      "from": "plan/screen-046",
+      "to": "plan/screen-047",
+      "type": "cover"
+    },
+    {
+      "from": "plan/screen-047",
+      "to": "plan/screen-048",
+      "type": "cover"
+    },
+    {
+      "from": "plan/screen-048",
+      "to": "plan/screen-049",
+      "type": "cover"
+    },
+    {
+      "from": "plan/screen-049",
+      "to": "plan/screen-050",
+      "type": "cover"
+    },
+    {
+      "from": "plan/screen-050",
+      "to": "plan/screen-051",
+      "type": "replace"
+    },
+    {
+      "from": "plan/screen-051",
+      "to": "plan/screen-052",
+      "type": "replace"
+    },
+    {
+      "from": "today/screen-053",
+      "to": "today/screen-054",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-054",
+      "to": "today/screen-055",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-055",
+      "to": "today/screen-056",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-056",
+      "to": "today/screen-057",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-057",
+      "to": "today/screen-058",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-058",
+      "to": "today/screen-059",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-059",
+      "to": "today/screen-060",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-060",
+      "to": "today/screen-061",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-061",
+      "to": "today/screen-062",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-062",
+      "to": "today/screen-063",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-063",
+      "to": "today/screen-064",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-064",
+      "to": "today/screen-065",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-065",
+      "to": "today/screen-066",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-066",
+      "to": "today/screen-067",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-067",
+      "to": "today/screen-068",
+      "type": "sheet"
+    },
+    {
+      "from": "today/screen-068",
+      "to": "today/screen-069",
+      "type": "sheet"
+    },
+    {
+      "from": "today/screen-069",
+      "to": "today/screen-070",
+      "type": "sheet"
+    },
+    {
+      "from": "today/screen-070",
+      "to": "today/screen-071",
+      "type": "sheet"
+    },
+    {
+      "from": "today/screen-071",
+      "to": "today/screen-072",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-072",
+      "to": "today/screen-073",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-073",
+      "to": "today/screen-074",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-074",
+      "to": "today/screen-075",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-075",
+      "to": "today/screen-076",
+      "type": "state"
+    },
+    {
+      "from": "today/screen-076",
+      "to": "today/screen-077",
+      "type": "sheet"
+    },
+    {
+      "from": "today/screen-077",
+      "to": "today/screen-078",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-079",
+      "to": "food/screen-080",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-080",
+      "to": "food/screen-081",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-081",
+      "to": "food/screen-082",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-082",
+      "to": "food/screen-083",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-083",
+      "to": "food/screen-084",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-084",
+      "to": "food/screen-085",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-085",
+      "to": "food/screen-086",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-086",
+      "to": "food/screen-087",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-087",
+      "to": "food/screen-088",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-088",
+      "to": "food/screen-089",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-089",
+      "to": "food/screen-090",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-090",
+      "to": "food/screen-091",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-091",
+      "to": "food/screen-092",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-092",
+      "to": "food/screen-093",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-093",
+      "to": "food/screen-094",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-094",
+      "to": "food/screen-095",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-095",
+      "to": "food/screen-096",
+      "type": "push"
+    },
+    {
+      "from": "food/screen-096",
+      "to": "food/screen-097",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-097",
+      "to": "food/screen-098",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-098",
+      "to": "food/screen-099",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-099",
+      "to": "food/screen-100",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-100",
+      "to": "food/screen-101",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-101",
+      "to": "food/screen-102",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-102",
+      "to": "food/screen-103",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-103",
+      "to": "food/screen-104",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-104",
+      "to": "food/screen-105",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-105",
+      "to": "food/screen-106",
+      "type": "sheet"
+    },
+    {
+      "from": "food/screen-106",
+      "to": "food/screen-107",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-107",
+      "to": "food/screen-108",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-108",
+      "to": "food/screen-109",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-109",
+      "to": "food/screen-110",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-110",
+      "to": "food/screen-111",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-111",
+      "to": "food/screen-112",
+      "type": "sheet"
+    },
+    {
+      "from": "food/screen-112",
+      "to": "food/screen-113",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-113",
+      "to": "food/screen-114",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-114",
+      "to": "food/screen-115",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-115",
+      "to": "food/screen-116",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-116",
+      "to": "food/screen-117",
+      "type": "sheet"
+    },
+    {
+      "from": "food/screen-117",
+      "to": "food/screen-118",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-118",
+      "to": "food/screen-119",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-119",
+      "to": "food/screen-120",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-120",
+      "to": "food/screen-121",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-121",
+      "to": "food/screen-122",
+      "type": "sheet"
+    },
+    {
+      "from": "food/screen-122",
+      "to": "food/screen-123",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-123",
+      "to": "food/screen-124",
+      "type": "sheet"
+    },
+    {
+      "from": "food/screen-124",
+      "to": "food/screen-125",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-125",
+      "to": "food/screen-126",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-126",
+      "to": "food/screen-127",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-127",
+      "to": "food/screen-128",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-128",
+      "to": "food/screen-129",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-129",
+      "to": "food/screen-130",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-130",
+      "to": "food/screen-131",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-131",
+      "to": "food/screen-132",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-132",
+      "to": "food/screen-133",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-133",
+      "to": "food/screen-134",
+      "type": "state"
+    },
+    {
+      "from": "food/screen-134",
+      "to": "food/screen-135",
+      "type": "state"
+    },
+    {
+      "from": "water/screen-136",
+      "to": "water/screen-137",
+      "type": "sheet"
+    },
+    {
+      "from": "water/screen-137",
+      "to": "water/screen-138",
+      "type": "state"
+    },
+    {
+      "from": "water/screen-138",
+      "to": "water/screen-139",
+      "type": "state"
+    },
+    {
+      "from": "water/screen-139",
+      "to": "water/screen-140",
+      "type": "state"
+    },
+    {
+      "from": "water/screen-140",
+      "to": "water/screen-141",
+      "type": "sheet"
+    },
+    {
+      "from": "water/screen-141",
+      "to": "water/screen-142",
+      "type": "state"
+    },
+    {
+      "from": "water/screen-142",
+      "to": "water/screen-143",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-144",
+      "to": "fasting/screen-145",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-145",
+      "to": "fasting/screen-146",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-146",
+      "to": "fasting/screen-147",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-147",
+      "to": "fasting/screen-148",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-148",
+      "to": "fasting/screen-149",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-149",
+      "to": "fasting/screen-150",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-150",
+      "to": "fasting/screen-151",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-151",
+      "to": "fasting/screen-152",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-152",
+      "to": "fasting/screen-153",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-153",
+      "to": "fasting/screen-154",
+      "type": "sheet"
+    },
+    {
+      "from": "fasting/screen-154",
+      "to": "fasting/screen-155",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-155",
+      "to": "fasting/screen-156",
+      "type": "state"
+    },
+    {
+      "from": "fasting/screen-156",
+      "to": "fasting/screen-157",
+      "type": "state"
+    },
+    {
+      "from": "weight/screen-158",
+      "to": "weight/screen-159",
+      "type": "sheet"
+    },
+    {
+      "from": "weight/screen-159",
+      "to": "weight/screen-160",
+      "type": "state"
+    },
+    {
+      "from": "weight/screen-160",
+      "to": "weight/screen-161",
+      "type": "state"
+    },
+    {
+      "from": "weight/screen-161",
+      "to": "weight/screen-162",
+      "type": "state"
+    },
+    {
+      "from": "weight/screen-162",
+      "to": "weight/screen-163",
+      "type": "state"
+    },
+    {
+      "from": "weight/screen-163",
+      "to": "weight/screen-164",
+      "type": "sheet"
+    },
+    {
+      "from": "weight/screen-164",
+      "to": "weight/screen-165",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-166",
+      "to": "stats/screen-167",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-167",
+      "to": "stats/screen-168",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-168",
+      "to": "stats/screen-169",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-169",
+      "to": "stats/screen-170",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-170",
+      "to": "stats/screen-171",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-171",
+      "to": "stats/screen-172",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-172",
+      "to": "stats/screen-173",
+      "type": "push"
+    },
+    {
+      "from": "stats/screen-173",
+      "to": "stats/screen-174",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-174",
+      "to": "stats/screen-175",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-175",
+      "to": "stats/screen-176",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-176",
+      "to": "stats/screen-177",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-177",
+      "to": "stats/screen-178",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-178",
+      "to": "stats/screen-179",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-179",
+      "to": "stats/screen-180",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-180",
+      "to": "stats/screen-181",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-181",
+      "to": "stats/screen-182",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-182",
+      "to": "stats/screen-183",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-183",
+      "to": "stats/screen-184",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-184",
+      "to": "stats/screen-185",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-185",
+      "to": "stats/screen-186",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-186",
+      "to": "stats/screen-187",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-187",
+      "to": "stats/screen-188",
+      "type": "state"
+    },
+    {
+      "from": "stats/screen-188",
+      "to": "stats/screen-189",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-189",
+      "to": "stats/screen-190",
+      "type": "sheet"
+    },
+    {
+      "from": "stats/screen-190",
+      "to": "stats/screen-191",
+      "type": "state"
+    },
+    {
+      "from": "onboarding/screen-039",
+      "to": "plan/screen-040",
+      "type": "replace",
+      "label": "build plan"
+    },
+    {
+      "from": "plan/screen-052",
+      "to": "today/screen-053",
+      "type": "state",
+      "label": "enter app"
+    },
+    {
+      "from": "today/screen-054",
+      "to": "food/screen-079",
+      "type": "cover",
+      "label": "add meal"
+    },
+    {
+      "from": "today/screen-058",
+      "to": "water/screen-136",
+      "type": "sheet",
+      "label": "log water"
+    },
+    {
+      "from": "today/screen-059",
+      "to": "fasting/screen-144",
+      "type": "push",
+      "label": "set up fasting"
+    },
+    {
+      "from": "today/screen-059",
+      "to": "weight/screen-158",
+      "type": "sheet",
+      "label": "log weight"
+    },
+    {
+      "from": "today/screen-059",
+      "to": "stats/screen-166",
+      "type": "tab",
+      "label": "stats"
+    },
+    {
+      "from": "today/screen-059",
+      "to": "stats/screen-173",
+      "type": "tab",
+      "label": "settings"
+    }
+  ]
+}

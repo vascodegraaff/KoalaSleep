@@ -10,7 +10,27 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` — the studio home links every active tool (Growth `/growth`, Ads `/ads`, Ideas Canvas `/canvas`, App Flow `/flow/`, Tooling Plan `/wiki`).
+Open `http://localhost:3000` — the studio home links every active tool, including the App Flow Library at `/flows`.
+
+## App Flow Library
+
+Complete boards found under the repository's `design/` directory are stored in
+the existing Cloudflare R2 media bucket and streamed through authenticated
+Koala Studio routes. This keeps large, self-contained HTML boards out of the
+Worker bundle while preserving their zoom, scrolling, navigation arrows, and
+Copy-to-Figma controls.
+
+Refresh the production library after adding or rebuilding flows:
+
+```sh
+npm run flows:sync
+```
+
+To inspect the generated catalog without uploading:
+
+```sh
+npm run flows:catalog
+```
 
 ## Ad Studio
 

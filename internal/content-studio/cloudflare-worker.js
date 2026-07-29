@@ -15,16 +15,12 @@ export default {
       });
     }
 
-    const response = await handler.fetch(request, env, ctx);
-    if (!auth.refreshCookie) return response;
+    // App-flow boards can be well over 100 MB. Serve them straight from R2 so
+    // OpenNext never has to process or buffer the response body.
+    const appFlowAsset = await serveAppFlowAsset(request, env.MEDIA);
+    if (appFlowAsset) return withSessionCookie(appFlowAsset, auth);
 
-    const headers = new Headers(response.headers);
-    headers.append("Set-Cookie", sessionCookie(auth.sessionToken));
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers
-    });
+    return withSessionCookie(await handler.fetch(request, env, ctx), auth);
   }
 };
 
@@ -32,6 +28,90 @@ export { AdGenerationWorkflow } from "./lib/ad-workflow";
 
 const SESSION_COOKIE = "__Host-koala_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+const APP_FLOW_ASSETS = {
+  board: {
+    filename: "flow.html",
+    contentType: "text/html; charset=utf-8"
+  },
+  preview: {
+    filename: "preview.png",
+    contentType: "image/png"
+  },
+  manifest: {
+    filename: "manifest.json",
+    contentType: "application/json; charset=utf-8"
+  }
+};
+
+async function serveAppFlowAsset(request, media) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  const match = new URL(request.url).pathname.match(
+    /^\/api\/app-flows\/([a-z0-9][a-z0-9-]*)\/(board|preview|manifest)$/
+  );
+  if (!match) return null;
+
+  const [, slug, assetName] = match;
+  const asset = APP_FLOW_ASSETS[assetName];
+  const key = `app-flows/${slug}/${asset.filename}`;
+  const object = request.method === "HEAD"
+    ? await media.head(key)
+    : await media.get(key, { range: request.headers });
+
+  if (!object) {
+    return Response.json(
+      { ok: false, error: "App flow asset not found." },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", "private, max-age=3600");
+  headers.set("Content-Disposition", `inline; filename="${asset.filename}"`);
+  headers.set("Content-Type", asset.contentType);
+  if (assetName === "board") headers.set("X-Frame-Options", "SAMEORIGIN");
+
+  const returnedRange = normalizeR2Range(object.range, object.size);
+  if (returnedRange) {
+    const { offset, length } = returnedRange;
+    headers.set("Content-Range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
+    headers.set("Content-Length", String(length));
+  } else {
+    headers.set("Content-Length", String(object.size));
+  }
+
+  return new Response(request.method === "HEAD" ? null : object.body, {
+    status: returnedRange ? 206 : 200,
+    headers
+  });
+}
+
+function normalizeR2Range(range, size) {
+  if (!range) return null;
+  if (typeof range.suffix === "number") {
+    const length = Math.min(range.suffix, size);
+    return { offset: size - length, length };
+  }
+
+  const offset = typeof range.offset === "number" ? range.offset : 0;
+  const length = typeof range.length === "number" ? range.length : size - offset;
+  return { offset, length };
+}
+
+function withSessionCookie(response, auth) {
+  if (!auth.refreshCookie) return response;
+
+  const headers = new Headers(response.headers);
+  headers.append("Set-Cookie", sessionCookie(auth.sessionToken));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
 
 async function authorize(request, password) {
   if (!password) return { valid: false, refreshCookie: false, sessionToken: "" };
