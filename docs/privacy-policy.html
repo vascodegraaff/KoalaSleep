@@ -25,10 +25,10 @@
 <div class="wrap">
   <span class="badge">🐨 Koala Sleep</span>
   <h1>Privacy Policy</h1>
-  <p class="eff">Effective date: July 23, 2026</p>
+  <p class="eff">Effective date: August 4, 2026</p>
 
   <p class="lead">Koala Sleep is built to respect your privacy. The short version:
-  your sleep information stays on your device, an account is optional, and optional anonymous
+  your sleep information stays on your device, an account is optional, and optional
   product analytics are sent only if you choose to allow them.</p>
 
   <h2>Information the app processes</h2>
@@ -46,25 +46,47 @@
   and hashed session credentials in Cloudflare D1. Koala does not receive or store your Apple
   or Google password. Creating an account does not upload your sleep history, recordings,
   routines, notes, alarms, or onboarding answers.</p>
-  <p><strong>Anonymous product analytics (optional).</strong> If you tap Allow in the app's
+  <p><strong>Koala Plus purchases.</strong> Koala uses Apple and RevenueCat to offer, validate,
+  restore, and manage subscriptions. They process purchase history and a Koala-assigned user or
+  device identifier so the app can determine whether Koala Plus is active. Apple handles payment
+  details; Koala does not receive your card or bank information.</p>
+  <p><strong>Camera-based Morning Quests (optional).</strong> When you deliberately capture a
+  photo or silent Handstand clip for a Morning Quest, Koala sends that capture and a random
+  installation identifier through its Cloudflare verification service to Google's Gemini API.
+  The capture is used only to decide whether the quest was completed. Koala does not save the
+  photo or video to your photo library or account. Google may retain Gemini API prompts and
+  responses for a limited period for abuse monitoring under its paid-service terms.</p>
+  <p><strong>Service reliability data.</strong> Koala's account and quest services use a random
+  installation identifier for session security and rate limiting. Operational logs may include a
+  random request identifier, broad country-level location, result or error category, request
+  duration, and Cloudflare data-center code. These logs do not include sleep entries, recordings,
+  account names or email addresses, or the quest photo or video itself.</p>
+  <p><strong>Product analytics (optional).</strong> If you tap Allow in the app's
   analytics prompt, Koala uses Mixpanel to record product events such as onboarding steps viewed,
-  paywall views, and purchase or restore outcomes. These events help us understand where the app
-  is confusing or unreliable. Koala does not send your sleep notes, audio recordings, onboarding
-  answers, bedtime or wake time, name, email address, or account information to Mixpanel.</p>
+  paywall views, purchase or restore outcomes, and the schedule type and number of selected days
+  when an alarm is set. Koala also includes category-only onboarding attribution answers: how you
+  found Koala and, if provided, your optional gender selection. These events help us understand
+  which audiences Koala reaches and where the app is confusing or unreliable. Koala does not send
+  the alarm time, date, selected weekday names, label, sleep notes, audio recordings, bedtime or
+  wake time, free-text onboarding answers, name, email address, or account information to Mixpanel.</p>
   <p>If you tap Don’t Allow, Mixpanel remains opted out, analytics events waiting for your choice are
   discarded, and no product analytics are sent.</p>
 
   <h2>Information we do not collect</h2>
   <div class="note">
     We do not sell personal information, use third-party advertising, or require an account.
-    Optional product analytics do not include your sleep content, recordings, onboarding
+    Optional product analytics do not include your sleep content, recordings, free-text onboarding
     answers, email address, or provider identity.
   </div>
 
   <h2>Storage and deletion</h2>
   <p>Your sleep, routine, onboarding, and recording data lives on your device. Deleting the app
-  removes that local data. If you allow anonymous product analytics, Mixpanel processes those
-  limited events on our behalf.</p>
+  removes that local data. If you allow product analytics, Mixpanel processes those limited events
+  and category-only attribution answers on our behalf.</p>
+  <p>RevenueCat retains subscription records and Koala-assigned identifiers as needed to provide
+  purchase status and restoration. Koala's Cloudflare services retain limited account, session,
+  rate-limit, and operational data as described above. Quest captures are forwarded for real-time
+  verification and are not stored by Koala.</p>
   <p>You can delete an optional Koala account from the Profile screen. This removes the active
   account, linked provider identities, and saved server sessions. Cloudflare D1 provides
   short-window point-in-time recovery, and encrypted SQL backups are retained in a private
