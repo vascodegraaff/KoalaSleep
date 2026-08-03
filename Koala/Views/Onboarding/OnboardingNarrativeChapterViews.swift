@@ -64,11 +64,6 @@ struct OnboardingMorningPainAnimation: View {
                         isActive: snoozeCount > 1
                     )
                 }
-
-                Text("The morning gets shorter while the pressure gets louder.")
-                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -120,35 +115,8 @@ struct OnboardingMorningPainAnimation: View {
 /// Opening chapter visual: a compassionate, editorial illustration of the familiar
 /// snooze-and-rush loop. It represents a common experience, never user data.
 struct OnboardingCurrentMorningLoopChapter: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isRevealed = false
-
     var body: some View {
         NarrativeChapterCard(accent: KoalaTheme.coral) {
-            HStack(alignment: .center, spacing: 16) {
-                ZStack {
-                    Circle()
-                        .fill(KoalaTheme.coral.opacity(0.14))
-                        .frame(width: 112, height: 112)
-
-                    Image(systemName: "alarm.waves.left.and.right.fill")
-                        .font(KoalaTypography.system(size: 47, weight: .bold))
-                        .foregroundStyle(KoalaTheme.coral)
-                        .rotationEffect(.degrees(isRevealed && !reduceMotion ? -4 : 0))
-                }
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("The morning loop")
-                        .font(KoalaTypography.style(.headline, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text("Alarm. Snooze. Rush. Promise tomorrow will be different.")
-                        .font(KoalaTypography.style(.subheadline, weight: .medium))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
             HStack(spacing: 0) {
                 NarrativeLoopNode(symbol: "bed.double.fill", label: "Tired", tint: KoalaTheme.lavender)
                 NarrativeLoopConnector(tint: KoalaTheme.coral)
@@ -159,8 +127,6 @@ struct OnboardingCurrentMorningLoopChapter: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("The morning loop: tired, snooze, then rush. A common pattern, not a judgment.")
-        .onAppear { isRevealed = true }
-        .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.68), value: isRevealed)
     }
 }
 
@@ -204,9 +170,6 @@ struct OnboardingDesiredMorningChapter: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("A calmer first ten minutes")
                             .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                        Text("Light, water, and one clear next step")
-                            .font(KoalaTypography.style(.caption, weight: .medium))
-                            .foregroundStyle(KoalaTheme.inkSub)
                     }
                     Spacer(minLength: 0)
                 }

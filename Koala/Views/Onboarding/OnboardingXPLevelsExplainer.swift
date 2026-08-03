@@ -12,14 +12,14 @@ struct OnboardingXPActionExample: Identifiable {
         kind: .quest,
         title: "Routine habit",
         systemImage: "checklist.checked",
-        tint: KoalaTheme.rose
+        tint: OnboardingTheme.brand
     )
 
     static let sleepTracking = OnboardingXPActionExample(
         kind: .sleepTracking,
         title: "Track sleep",
         systemImage: "moon.stars.fill",
-        tint: KoalaTheme.lavender
+        tint: OnboardingTheme.brand
     )
 
     static let standard: [OnboardingXPActionExample] = [
@@ -27,21 +27,21 @@ struct OnboardingXPActionExample: Identifiable {
         sleepTracking,
         OnboardingXPActionExample(
             kind: .wakeMission,
-            title: "Wake mission",
+            title: "Morning Quest",
             systemImage: "sunrise.fill",
-            tint: KoalaTheme.amber
+            tint: OnboardingTheme.brand
         ),
         OnboardingXPActionExample(
             kind: .morningCheckIn,
             title: "Morning check-in",
             systemImage: "checkmark.bubble.fill",
-            tint: KoalaTheme.teal
+            tint: OnboardingTheme.brand
         ),
         OnboardingXPActionExample(
             kind: .completeNightBonus,
             title: "Complete night",
             systemImage: "sparkles",
-            tint: KoalaTheme.goodGreen
+            tint: OnboardingTheme.success
         )
     ]
 }
@@ -199,6 +199,7 @@ struct OnboardingXPLevelsExplainer: View {
         HStack(spacing: 13) {
             Image(systemName: exampleAction.systemImage)
                 .font(KoalaTypography.style(.title3, weight: .bold))
+                .symbolRenderingMode(.monochrome)
                 .foregroundStyle(exampleAction.tint)
                 .frame(width: 46, height: 46)
                 .background(
@@ -467,6 +468,7 @@ struct OnboardingXPLevelsExplainer: View {
     private func rewardIcon(_ reward: OnboardingXPActionExample) -> some View {
         Image(systemName: reward.systemImage)
             .font(KoalaTypography.style(.subheadline, weight: .bold))
+            .symbolRenderingMode(.monochrome)
             .foregroundStyle(reward.tint)
             .frame(width: 34, height: 34)
             .background(reward.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -662,7 +664,7 @@ struct OnboardingLeagueProgressExplainer: View {
         actionRewards: OnboardingXPActionExample.standard,
         startingTotalXP: 0,
         unlock: .weeklyLeague(currentXP: 0),
-        continueTitle: "Got it",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }
@@ -673,7 +675,7 @@ struct OnboardingLeagueProgressExplainer: View {
         actionRewards: OnboardingXPActionExample.standard,
         startingTotalXP: 0,
         unlock: .weeklyLeague(currentXP: 0),
-        continueTitle: "Got it",
+        continueTitle: "Continue",
         onContinue: {}
     )
     .environment(\.dynamicTypeSize, .accessibility3)

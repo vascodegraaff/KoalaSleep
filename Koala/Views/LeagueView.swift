@@ -14,6 +14,7 @@ enum KoalaLeagueRules {
     ]
 
     private static let previewBadgePool = [
+        "first-wake-quest",
         "first-night",
         "top-marks",
         "first-spark",
@@ -187,6 +188,7 @@ private enum KoalaLeagueTier: Int, CaseIterable, Identifiable {
 }
 
 private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
+    case firstWakeQuest = "first-wake-quest"
     case firstNight = "first-night"
     case topMarks = "top-marks"
     case firstSpark = "first-spark"
@@ -209,6 +211,7 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 
     init?(achievementID: String) {
         let badgeID = switch achievementID {
+        case "first-wake-quest": "first-wake-quest"
         case "first-night": "first-night"
         case "streak-3": "first-spark"
         case "streak-7": "week-streak"
@@ -242,6 +245,7 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .firstWakeQuest: "First wake quest"
         case .firstNight: "First night"
         case .topMarks: "Top marks"
         case .firstSpark: "First spark"
@@ -266,6 +270,7 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
+        case .firstWakeQuest: "Your first verified Morning Quest proved you were up."
         case .firstNight: "The first tracked night starts your sleep story."
         case .topMarks: "A sleep score of 90 or higher deserves a little gold."
         case .firstSpark: "Three tracked nights in a row lit your first spark."
@@ -290,6 +295,7 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 
     var eyebrow: String {
         switch self {
+        case .firstWakeQuest: "Morning quest"
         case .firstNight, .dedicated: "Sleep journey"
         case .firstSpark, .weekStreak, .rhythmKeeper, .moonKeeper, .routinePro, .consistentWakeTime: "Consistency"
         case .topMarks, .deepDiver, .wellRested, .marathon, .quietNight: "Night quality"
@@ -300,6 +306,7 @@ private enum LeagueCollectibleBadge: String, CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
+        case .firstWakeQuest: KoalaTheme.goodGreen
         case .firstNight, .dedicated: KoalaTheme.sky
         case .topMarks, .consistentWakeTime: KoalaTheme.gold
         case .firstSpark, .rhythmKeeper: KoalaTheme.coral
@@ -471,6 +478,7 @@ struct LeaguePreviewCard: View {
 struct KoalaLeagueView: View {
     @EnvironmentObject private var store: KoalaStore
     @EnvironmentObject private var progression: ProgressionStore
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
     @EnvironmentObject private var accountSession: AccountSessionController
     @EnvironmentObject private var liveLeaderboard: LiveLeaderboardStore
     @Environment(\.dismiss) private var dismiss
@@ -498,7 +506,7 @@ struct KoalaLeagueView: View {
         return "You"
     }
     private var unlockedBadgeIDs: [String] {
-        Achievement.all(for: store)
+        Achievement.all(for: store, wakeRuns: wakeAlarms.state.wakeRuns)
             .filter(\.isUnlocked)
             .compactMap { LeagueCollectibleBadge(achievementID: $0.id)?.rawValue }
     }
@@ -569,18 +577,22 @@ struct KoalaLeagueView: View {
             KoalaTheme.gamifiedCanvas.ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    header
-                    if hasActiveLeague {
-                        activeLeague
-                    } else {
-                        joinLeague
+                VStack(spacing: 0) {
+                    leagueHero
+
+                    VStack(spacing: 14) {
+                        if hasActiveLeague {
+                            activeLeague
+                        } else {
+                            joinLeague
+                        }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.top, -36)
+                    .padding(.bottom, 36)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 36)
             }
-            .safeAreaPadding(.top, 4)
+            .ignoresSafeArea(edges: .top)
             .blur(radius: selectedDestination == nil ? 0 : 2.5)
             .scaleEffect(selectedDestination == nil ? 1 : 0.985)
             .animation(.easeOut(duration: 0.22), value: selectedDestination?.id)
@@ -643,42 +655,105 @@ struct KoalaLeagueView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            if showsBackButton {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(KoalaTypography.system(size: 19, weight: .heavy))
-                        .foregroundStyle(Color(hex: 0x173e3b))
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.65), in: Circle())
+    private var leagueHero: some View {
+        ZStack {
+            Image("HomeBackgroundNight")
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity)
+                .frame(height: 356)
+                .clipped()
+
+            LinearGradient(
+                colors: [
+                    Color(hex: 0x081333).opacity(0.18),
+                    Color(hex: 0x101d4b).opacity(0.02),
+                    Color(hex: 0x111a3f).opacity(0.50),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    if showsBackButton {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(KoalaTypography.symbol(size: 17, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(.white.opacity(0.16), in: Circle())
+                                .overlay {
+                                    Circle().stroke(.white.opacity(0.28), lineWidth: 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Back to Profile")
+                    }
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("WEEKLY LEAGUE")
+                            .font(KoalaTypography.system(size: 10, weight: .semibold))
+                            .tracking(1.4)
+                            .foregroundStyle(.white.opacity(0.72))
+                        Text("\(tier.title) League")
+                            .font(KoalaTypography.system(size: 24, weight: .black, role: .display))
+                            .foregroundStyle(.white)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(daysLeft == 0 ? "Ends today" : "\(daysLeft)d left")
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 38)
+                        .background(.white.opacity(0.16), in: Capsule())
+                        .overlay {
+                            Capsule().stroke(.white.opacity(0.28), lineWidth: 1)
+                        }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back to Profile")
+                .padding(.horizontal, 18)
+                .padding(.top, 58)
+
+                Spacer(minLength: 4)
+
+                HStack(alignment: .bottom, spacing: 0) {
+                    Image("KoalaCharacterSitting")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 176, height: 176)
+                        .offset(x: -4, y: 12)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(hasActiveLeague ? "Keep climbing" : "Ready to play?")
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.74))
+
+                        Text(hasActiveLeague ? "#\(userRow.rank) this week" : "Your first\nleague awaits")
+                            .font(KoalaTypography.system(size: 28, weight: .black, role: .display))
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(
+                            hasActiveLeague
+                                ? "\(userRow.xp) Rest XP"
+                                : "\(KoalaLeagueRules.unlockXP) Rest XP unlocks the board"
+                        )
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 44)
+                }
+                .padding(.horizontal, 14)
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(hasActiveLeague ? "YOUR WEEKLY LEAGUE" : "WEEKLY LEAGUES")
-                    .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(Color(hex: 0x247e69))
-                Text(hasActiveLeague ? "\(tier.title) League" : "Climb with your rhythm")
-                    .font(KoalaTypography.system(size: hasActiveLeague ? 30 : 25, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x173e3b))
-                    .lineLimit(2)
-            }
-
-            Spacer(minLength: 4)
-
-            Text(daysLeft == 0 ? "Ends today" : "\(daysLeft)d left")
-                .font(KoalaTypography.system(size: 12, weight: .heavy))
-                .foregroundStyle(Color(hex: 0x173e3b))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.65), in: Capsule())
         }
+        .frame(height: 356)
+        .accessibilityElement(children: .contain)
     }
 
     private var joinLeague: some View {
@@ -686,30 +761,32 @@ struct KoalaLeagueView: View {
         let unlocked = remaining == 0
         let requiresAccount = !accountSession.isSignedIn && !isUITestPreview
 
-        return VStack(spacing: 18) {
-            VStack(spacing: 22) {
-                LeagueBadgePair(current: tier)
+        return VStack(spacing: 12) {
+            VStack(spacing: 18) {
+                HStack(alignment: .top, spacing: 15) {
+                    LeagueMiniBadge(tier: tier)
 
-                VStack(spacing: 8) {
-                    Text("\(tier.title.uppercased()) LEAGUE")
-                        .font(KoalaTypography.system(size: 11, weight: .black, design: .rounded))
-                        .tracking(1.3)
-                        .foregroundStyle(Color(hex: 0x247e69))
-                    Text(
-                        unlocked && requiresAccount
-                            ? "Sign in to join live"
-                            : unlocked
-                                ? "Your league is ready"
-                                : "Earn Rest XP to unlock"
-                    )
-                        .font(KoalaTypography.system(size: 28, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x173e3b))
-                        .multilineTextAlignment(.center)
-                    Text("Friendly competition for the habits you control. Your sleep score and hours are always private.")
-                        .font(KoalaTypography.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(hex: 0x5b7b77))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("\(tier.title.uppercased()) LEAGUE")
+                            .font(KoalaTypography.system(size: 10, weight: .semibold))
+                            .tracking(1.25)
+                            .foregroundStyle(KoalaTheme.iris)
+                        Text(
+                            unlocked && requiresAccount
+                                ? "Sign in to join live"
+                                : unlocked
+                                    ? "Your league is ready"
+                                    : "Earn Rest XP to unlock"
+                        )
+                        .font(KoalaTypography.system(size: 24, weight: .black, role: .display))
+                        .foregroundStyle(KoalaTheme.ink)
+                        Text("A friendly weekly boost for the habits you control.")
+                            .font(KoalaTypography.system(size: 14))
+                            .foregroundStyle(KoalaTheme.inkSub)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 0)
                 }
 
                 VStack(spacing: 9) {
@@ -726,17 +803,20 @@ struct KoalaLeagueView: View {
                             unlocked && requiresAccount
                                 ? "Private"
                                 : unlocked
-                                    ? "✓"
+                                    ? "Ready"
                                     : "\(remaining) to go"
                         )
-                            .foregroundStyle(Color(hex: 0x247e69))
+                        .foregroundStyle(KoalaTheme.iris)
                     }
-                    .font(KoalaTypography.system(size: 13, weight: .heavy))
-                    .foregroundStyle(Color(hex: 0x5b7b77))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
 
-                    ProgressView(value: Double(min(weeklyXP, KoalaLeagueRules.unlockXP)), total: Double(KoalaLeagueRules.unlockXP))
-                        .tint(Color(hex: 0x35c978))
-                        .background(Color(hex: 0xe1ece9), in: Capsule())
+                    ProgressView(
+                        value: Double(min(weeklyXP, KoalaLeagueRules.unlockXP)),
+                        total: Double(KoalaLeagueRules.unlockXP)
+                    )
+                    .tint(KoalaTheme.iris)
+                    .background(KoalaTheme.cardTrack, in: Capsule())
                 }
 
                 Button {
@@ -757,14 +837,14 @@ struct KoalaLeagueView: View {
                                         : "Earn \(remaining) XP tonight"
                         )
                     }
-                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(KoalaTypography.system(size: 16, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .foregroundStyle(.white)
                     .background {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color(hex: 0x173e3b))
-                            .shadow(color: Color(hex: 0x0c2927), radius: 0, y: 5)
+                            .fill(KoalaTheme.iris)
+                            .shadow(color: KoalaTheme.iris.opacity(0.28), radius: 0, y: 5)
                     }
                 }
                 .buttonStyle(.plain)
@@ -781,27 +861,67 @@ struct KoalaLeagueView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("Optional, positive, and never based on sleep quality.")
-                    .font(KoalaTypography.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color(hex: 0x5b7b77))
+                HStack(spacing: 7) {
+                    Image(systemName: "lock.fill")
+                        .font(KoalaTypography.symbol(size: 10, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.iris)
+                    Text("Sleep scores and hours always stay private.")
+                        .font(KoalaTypography.system(size: 11, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                }
             }
-            .padding(24)
-            .leagueSurface(radius: 28)
+            .padding(20)
+            .leagueSurface(radius: 30)
 
-            LeagueProgressionTrail(current: tier)
+            leagueRulesCard
         }
     }
 
+    private var leagueRulesCard: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("How leagues work")
+                    .font(KoalaTypography.system(size: 17, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.ink)
+                Spacer()
+                Text("Resets weekly")
+                    .font(KoalaTypography.system(size: 11, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.iris)
+            }
+
+            HStack(spacing: 8) {
+                leagueRule(symbol: "sparkles", title: "Earn XP")
+                leagueRule(symbol: "lock.fill", title: "Stay private")
+                leagueRule(symbol: "arrow.up", title: "Top 10 rise")
+            }
+        }
+        .padding(16)
+        .leagueSurface(radius: 26)
+    }
+
+    private func leagueRule(symbol: String, title: String) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(KoalaTypography.symbol(size: 14, weight: .semibold))
+                .foregroundStyle(KoalaTheme.iris)
+                .frame(width: 34, height: 34)
+                .background(KoalaTheme.iris.opacity(0.10), in: Circle())
+            Text(title)
+                .font(KoalaTypography.system(size: 10, weight: .semibold))
+                .foregroundStyle(KoalaTheme.inkSub)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private var activeLeague: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 12) {
             if hasLiveSnapshot || isUITestPreview {
                 leagueSummaryCard
-                LeagueProgressionTrail(current: tier)
                 standingsCard
-                kobiNote
             } else {
                 liveConnectionCard
-                LeagueProgressionTrail(current: tier)
             }
 
             Button("Leave weekly league") {
@@ -811,42 +931,56 @@ struct KoalaLeagueView: View {
                     await liveLeaderboard.leave(accountSession: accountSession)
                 }
             }
-            .font(KoalaTypography.system(size: 14, weight: .bold))
-            .foregroundStyle(Color(hex: 0x5b7b77))
+            .font(KoalaTypography.system(size: 13, weight: .semibold))
+            .foregroundStyle(KoalaTheme.inkSub)
             .padding(.vertical, 8)
         }
     }
 
     private var leagueSummaryCard: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 14) {
-                LeagueBadgePair(current: tier, compact: true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tier.next.map { "Next: \($0.title)" } ?? "Top league")
-                        .font(KoalaTypography.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color(hex: 0x5b7b77))
-                    Text(tier.next == nil ? "Keep your \(tier.title) place" : "Top \(KoalaLeagueRules.promotionRank) move up Sunday")
-                        .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x173e3b))
-                }
-                Spacer(minLength: 0)
+        HStack(spacing: 14) {
+            LeagueMiniBadge(tier: tier)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(tier.title.uppercased()) LEAGUE")
+                    .font(KoalaTypography.system(size: 10, weight: .semibold))
+                    .tracking(1.2)
+                    .foregroundStyle(KoalaTheme.iris)
+                Text(
+                    tier.next == nil
+                        ? "Keep your place at the top"
+                        : "Top \(KoalaLeagueRules.promotionRank) move up Sunday"
+                )
+                .font(KoalaTypography.system(size: 17, weight: .semibold))
+                .foregroundStyle(KoalaTheme.ink)
+                Text(tier.next.map { "Next stop: \($0.title)" } ?? "Koala’s top weekly league")
+                    .font(KoalaTypography.system(size: 12))
+                    .foregroundStyle(KoalaTheme.inkSub)
             }
 
-            Label(
-                userRow.rank <= KoalaLeagueRules.promotionRank ? "Promotion zone" : "Rank \(userRow.rank) of \(rows.count)",
-                systemImage: "trophy.fill"
-            )
-            .font(KoalaTypography.system(size: 12, weight: .heavy))
-            .foregroundStyle(userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0x166542) : Color(hex: 0x5b7b77))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(
-                userRow.rank <= KoalaLeagueRules.promotionRank ? Color(hex: 0xc9f4d8) : Color(hex: 0xe6efed),
-                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-            )
+            Spacer(minLength: 4)
+
+            VStack(spacing: 0) {
+                Text(
+                    userRow.rank <= KoalaLeagueRules.promotionRank
+                        ? "Up"
+                        : "\(userRow.rank - KoalaLeagueRules.promotionRank)"
+                )
+                    .font(KoalaTypography.system(size: 24, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text(
+                    userRow.rank <= KoalaLeagueRules.promotionRank
+                        ? "zone"
+                        : "spots"
+                )
+                    .font(KoalaTypography.system(size: 10, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+            }
+            .frame(width: 58, height: 58)
+            .background(KoalaTheme.iris.opacity(0.12), in: Circle())
         }
         .padding(20)
-        .leagueSurface(radius: 24)
+        .leagueSurface(radius: 28)
     }
 
     private var liveConnectionCard: some View {
@@ -867,14 +1001,14 @@ struct KoalaLeagueView: View {
                             ? "Connecting to your league"
                             : "Live standings are offline"
                     )
-                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x173e3b))
+                    .font(KoalaTypography.system(size: 17, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.ink)
                     Text(
                         liveLeaderboard.errorMessage
                             ?? "Your weekly place will appear as soon as Koala connects."
                     )
-                    .font(KoalaTypography.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x5b7b77))
+                    .font(KoalaTypography.system(size: 12))
+                    .foregroundStyle(KoalaTheme.inkSub)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -882,7 +1016,7 @@ struct KoalaLeagueView: View {
 
             if liveLeaderboard.connectionState == .connecting {
                 ProgressView()
-                    .tint(Color(hex: 0x247e69))
+                    .tint(KoalaTheme.iris)
             } else {
                 Button("Try live connection again") {
                     Task {
@@ -895,16 +1029,16 @@ struct KoalaLeagueView: View {
                         )
                     }
                 }
-                .font(KoalaTypography.system(size: 14, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(Color(hex: 0x173e3b), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(KoalaTheme.iris, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .buttonStyle(.plain)
             }
         }
         .padding(20)
-        .leagueSurface(radius: 24)
+        .leagueSurface(radius: 28)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Leaderboard status: \(liveStatusLabel)")
     }
@@ -914,21 +1048,21 @@ struct KoalaLeagueView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("THIS WEEK")
-                        .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
+                        .font(KoalaTypography.system(size: 10, weight: .semibold))
                         .tracking(1.2)
-                        .foregroundStyle(Color(hex: 0x247e69))
+                        .foregroundStyle(KoalaTheme.iris)
                     Text("Sleep rhythm standings")
-                        .font(KoalaTypography.system(size: 21, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x173e3b))
+                        .font(KoalaTypography.system(size: 21, weight: .black, role: .display))
+                        .foregroundStyle(KoalaTheme.ink)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 7) {
                     Text("\(userRow.xp) XP")
-                        .font(KoalaTypography.system(size: 13, weight: .heavy))
-                        .foregroundStyle(Color(hex: 0x247e69))
+                        .font(KoalaTypography.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.iris)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 8)
-                        .background(Color(hex: 0xe9fff4), in: Capsule())
+                        .background(KoalaTheme.iris.opacity(0.10), in: Capsule())
 
                     Button {
                         Task {
@@ -943,12 +1077,12 @@ struct KoalaLeagueView: View {
                                 .fill(liveStatusColor)
                                 .frame(width: 7, height: 7)
                             Text(liveStatusLabel)
-                                .font(KoalaTypography.system(size: 10, weight: .black, design: .rounded))
+                                .font(KoalaTypography.system(size: 10, weight: .semibold))
                         }
-                        .foregroundStyle(Color(hex: 0x397265))
+                        .foregroundStyle(KoalaTheme.inkSub)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 6)
-                        .background(Color(hex: 0xedf7f3), in: Capsule())
+                        .background(KoalaTheme.cardTrack, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(!accountSession.isSignedIn)
@@ -957,7 +1091,7 @@ struct KoalaLeagueView: View {
             }
             .padding(18)
 
-            Divider().overlay(Color(hex: 0xd7e8e4))
+            Divider().overlay(KoalaTheme.cardTrack)
 
             ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, row in
                 let previousRank = index > 0 ? visibleRows[index - 1].rank : nil
@@ -969,11 +1103,11 @@ struct KoalaLeagueView: View {
                     selectMember(row)
                 }
                 if index < visibleRows.count - 1 {
-                    Divider().overlay(Color(hex: 0xd7e8e4)).padding(.leading, 62)
+                    Divider().overlay(KoalaTheme.cardTrack).padding(.leading, 62)
                 }
             }
         }
-        .leagueSurface(radius: 26)
+        .leagueSurface(radius: 30)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sleep rhythm standings")
     }
@@ -998,7 +1132,7 @@ struct KoalaLeagueView: View {
                 Text(
                     promoting
                         ? "Keep your place with tonight’s wind-down and wake challenge."
-                        : rival.map { "\(xpToPass) more XP passes \($0.name). A wind-down quest gets you closer." }
+                        : rival.map { "\(xpToPass) more XP passes \($0.name). A Morning Quest gets you closer." }
                             ?? "You’re leading the grove. Keep your rhythm gentle and steady."
                 )
                 .font(KoalaTypography.system(size: 12, weight: .semibold))
@@ -1313,8 +1447,8 @@ private struct LeagueStandingRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Text("\(row.rank)")
-                    .font(KoalaTypography.system(size: 13, weight: .heavy))
-                    .foregroundStyle(Color(hex: 0x5b7b77))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
+                    .foregroundStyle(row.isUser ? KoalaTheme.iris : KoalaTheme.inkMuted)
                     .frame(width: 24)
 
                 LeagueInitialAvatar(
@@ -1328,25 +1462,25 @@ private struct LeagueStandingRow: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.name)
-                        .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x173e3b))
-                    Text(row.isUser ? "sleep rhythm keeper" : (row.isOnline ? "in the grove now" : "weekly league member"))
-                        .font(KoalaTypography.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color(hex: 0x397265))
+                        .font(KoalaTypography.system(size: 15, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.ink)
+                    Text(row.isUser ? "That’s you" : (row.isOnline ? "Here now" : "Weekly sleeper"))
+                        .font(KoalaTypography.system(size: 10))
+                        .foregroundStyle(KoalaTheme.inkSub)
                 }
 
                 Spacer(minLength: 4)
 
                 Text("\(row.xp) XP")
-                    .font(KoalaTypography.system(size: 13, weight: .heavy))
-                    .foregroundStyle(row.isUser ? Color(hex: 0x145d40) : Color(hex: 0x5b7b77))
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
+                    .foregroundStyle(row.isUser ? KoalaTheme.iris : KoalaTheme.inkSub)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(row.isUser ? Color(hex: 0xc9f4d8) : .clear)
+            .background(row.isUser ? KoalaTheme.iris.opacity(0.11) : .clear)
             .overlay(alignment: .leading) {
                 if row.isUser {
-                    Rectangle().fill(Color(hex: 0x35a868)).frame(width: 4)
+                    Capsule().fill(KoalaTheme.iris).frame(width: 4).padding(.vertical, 8)
                 }
             }
             .contentShape(Rectangle())
@@ -1401,7 +1535,7 @@ private struct LeagueInitialAvatar: View {
     }
 
     private var tint: Color {
-        if isUser { return Color(hex: 0x35a868) }
+        if isUser { return KoalaTheme.iris }
         let value = memberID.unicodeScalars.reduce(0) {
             (($0 &* 31) &+ Int($1.value)) & 0x7fffffff
         }
@@ -1921,20 +2055,20 @@ private struct PromotionDivider: View {
         HStack(spacing: 8) {
             line
             Text("Promotion line")
-                .font(KoalaTypography.system(size: 8, weight: .black, design: .rounded))
+                .font(KoalaTypography.system(size: 8, weight: .semibold))
                 .tracking(0.7)
-                .foregroundStyle(Color(hex: 0x397862))
+                .foregroundStyle(KoalaTheme.iris)
                 .textCase(.uppercase)
             line
         }
         .padding(.horizontal, 14)
         .frame(height: 22)
-        .background(Color(hex: 0xedf6f3))
+        .background(KoalaTheme.iris.opacity(0.08))
     }
 
     private var line: some View {
         Rectangle()
-            .fill(Color(hex: 0x78b29d))
+            .fill(KoalaTheme.iris.opacity(0.35))
             .frame(height: 1)
             .frame(maxWidth: .infinity)
     }
@@ -1947,12 +2081,8 @@ private struct LeagueSurfaceModifier: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(.white.opacity(0.88))
-                    .shadow(color: Color(hex: 0x173e3b).opacity(0.08), radius: 0, y: 5)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(Color(hex: 0xacd3cc), lineWidth: 2)
+                    .fill(KoalaTheme.cardSurface)
+                    .shadow(color: KoalaTheme.nightDeep.opacity(0.15), radius: 22, y: 10)
             }
     }
 }

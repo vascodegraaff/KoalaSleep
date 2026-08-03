@@ -60,7 +60,21 @@ final class AchievementPresentationStore: ObservableObject {
         // it keeps the journey deterministic without touching a user's presentation
         // ledger or leaking a previously presented achievement into another UI test.
         let suite = UserDefaults(suiteName: "koala.uitest") ?? .standard
-        return AchievementPresentationStore(defaults: suite)
+        let store = AchievementPresentationStore(defaults: suite)
+
+        if AppConfiguration.seedDemo,
+           let firstVerifiedWakeQuest = WakeAlarmDemoFixture.runs.max(
+               by: { $0.dayOffset < $1.dayOffset }
+           ) {
+            let eventID = "wake-quest:\(firstVerifiedWakeQuest.id.rawValue.uuidString)"
+            store.recordUnlockEvent(
+                eventID: eventID,
+                achievementIDs: ["first-wake-quest"]
+            )
+            _ = store.takeNextAchievementID()
+        }
+
+        return store
     }
 
     /// Records achievements newly unlocked by one completed night, in the canonical
@@ -85,6 +99,27 @@ final class AchievementPresentationStore: ObservableObject {
         }
 
         processedCompletionIDs.insert(completionID)
+        pendingAchievementIDs.append(contentsOf: newlyUnlocked)
+        save()
+    }
+
+    /// Records achievements earned at a non-sleep boundary, such as completing the
+    /// first verified Morning Quest. Both the event and badge IDs are idempotent.
+    func recordUnlockEvent(
+        eventID: String,
+        achievementIDs: [String]
+    ) {
+        guard !processedCompletionIDs.contains(eventID) else { return }
+
+        var queuedOrPresented = presentedAchievementIDs
+        queuedOrPresented.formUnion(pendingAchievementIDs)
+        var uniqueIDs: Set<String> = []
+        let newlyUnlocked = achievementIDs.filter { achievementID in
+            uniqueIDs.insert(achievementID).inserted
+                && !queuedOrPresented.contains(achievementID)
+        }
+
+        processedCompletionIDs.insert(eventID)
         pendingAchievementIDs.append(contentsOf: newlyUnlocked)
         save()
     }

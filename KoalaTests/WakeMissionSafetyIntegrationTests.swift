@@ -79,7 +79,11 @@ final class WakeMissionSafetyIntegrationTests: XCTestCase {
         XCTAssertTrue(mode.allowsInteractiveDismiss)
         XCTAssertEqual(mode.completionDisposition, .dismissPreview)
 
-        _ = ObjectHuntMissionView(previewing: .book, onPreviewFinished: {})
+        _ = ObjectHuntMissionView(
+            previewing: .book,
+            availableTargets: [.book],
+            onPreviewFinished: {}
+        )
         _ = HandstandMissionView(
             previewing: .provisionalDefault,
             onPreviewFinished: {}
@@ -107,7 +111,8 @@ final class WakeMissionSafetyIntegrationTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
         let configuration = SafeTestAlarmPreviewConfiguration(
             alarmSound: .option(for: "deep-pulse"),
-            target: .book
+            target: .book,
+            availableTargets: [.book, .mug]
         )
         var dismissals = 0
 
@@ -117,6 +122,7 @@ final class WakeMissionSafetyIntegrationTests: XCTestCase {
 
         XCTAssertEqual(configuration.alarmSound.id, "deep-pulse")
         XCTAssertEqual(configuration.target, .book)
+        XCTAssertEqual(configuration.availableTargets, [.book, .mug])
         XCTAssertLessThanOrEqual(SafeTestAlarmPreviewConfiguration.playbackVolume, 0.5)
         XCTAssertLessThanOrEqual(
             SafeTestAlarmPreviewConfiguration.maximumPlaybackDuration,

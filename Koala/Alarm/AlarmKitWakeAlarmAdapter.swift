@@ -12,13 +12,10 @@ struct KoalaWakeAlarmMetadata: AlarmMetadata {
 
 /// Thin AlarmKit boundary for Koala's persisted multiple-alarm model.
 ///
-/// There is deliberately no post-alert countdown and no `.countdown` secondary behavior,
-/// so Koala does not offer snooze. AlarmKit still owns and displays its system Stop action;
-/// that action cannot be removed by an app. Koala attaches the same foreground mission intent
-/// to both Stop and Start Mission, so either visible action persists the route and opens the app.
-/// The app immediately takes over with looping audio and arms a disposable system
-/// mission guard. If the app is terminated, that guard alerts again and replaces itself
-/// until the persisted quest reaches a terminal state.
+/// AlarmKit owns the system Stop action, which Koala routes into the required Morning Quest.
+/// When enabled, the secondary action schedules a fresh five-minute AlarmKit registration in
+/// the background. This bounded chain avoids AlarmKit countdown mode and its widget-extension
+/// requirement while remaining durable if the app is suspended or terminated.
 @available(iOS 26.0, *)
 actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
     private let manager: AlarmManager
@@ -108,6 +105,78 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
         }
     }
 
+    func scheduleSnooze(
+        _ request: WakeAlarmSnoozeRequest
+    ) async throws -> SystemWakeAlarmSnapshot {
+        try requireAuthorization()
+        try request.validate(now: now())
+
+        let metadata = KoalaWakeAlarmMetadata(
+            alarmID: request.sourceAlarmID,
+            missionID: request.missionID,
+            soundID: request.sound.id
+        )
+        let isWakeCheck = WakeCheckRoute.runID(from: request.missionID) != nil
+        let secondaryButton = snoozeButton(
+            snoozesRemaining: request.snoozesRemaining
+        )
+        let alert = makeAlert(
+            title: LocalizedStringResource(stringLiteral: request.label),
+            secondaryButton: secondaryButton,
+            legacyStopTitle: isWakeCheck
+                ? "Start Wake Check"
+                : "Start Morning Quest",
+            legacyStopSystemImage: isWakeCheck
+                ? "text.cursor"
+                : "figure.run"
+        )
+        let attributes = AlarmAttributes(
+            presentation: AlarmPresentation(alert: alert),
+            metadata: metadata,
+            tintColor: KoalaTheme.lavender
+        )
+        let missionHandoffIntent = StartWakeMissionIntent(
+            alarmID: request.sourceAlarmID,
+            missionID: request.missionID,
+            soundID: request.sound.id,
+            snoozeAlarmID: isWakeCheck ? nil : request.id,
+            wakeCheckAlarmID: isWakeCheck ? request.id : nil,
+            snoozesRemaining: request.snoozesRemaining
+        )
+        let configuration: AlarmManager.AlarmConfiguration<KoalaWakeAlarmMetadata>
+        if request.snoozesRemaining > 0 {
+            let snoozeIntent = SnoozeWakeAlarmIntent(
+                sourceAlarmID: request.sourceAlarmID,
+                alertAlarmID: request.id,
+                label: request.label,
+                missionID: request.missionID,
+                soundID: request.sound.id,
+                snoozesRemaining: request.snoozesRemaining
+            )
+            configuration = .alarm(
+                schedule: .fixed(request.fireDate),
+                attributes: attributes,
+                stopIntent: missionHandoffIntent,
+                secondaryIntent: snoozeIntent,
+                sound: try alertSound(for: request.sound)
+            )
+        } else {
+            configuration = .alarm(
+                schedule: .fixed(request.fireDate),
+                attributes: attributes,
+                stopIntent: missionHandoffIntent,
+                sound: try alertSound(for: request.sound)
+            )
+        }
+
+        do {
+            let alarm = try await manager.schedule(id: request.id, configuration: configuration)
+            return Self.snapshot(from: alarm)
+        } catch {
+            throw map(error, operation: .schedule)
+        }
+    }
+
     func scheduleMissionGuard(
         _ request: WakeMissionGuardRequest
     ) async throws -> SystemWakeAlarmSnapshot {
@@ -119,16 +188,19 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
             missionID: request.missionID,
             soundID: request.sound.id
         )
+        let isWakeCheck = WakeCheckRoute.runID(from: request.missionID) != nil
         let continueQuestButton = AlarmButton(
-            text: "Continue Quest",
+            text: isWakeCheck ? "Continue Wake Check" : "Continue Morning Quest",
             textColor: .white,
-            systemImageName: "figure.run"
+            systemImageName: isWakeCheck ? "text.cursor" : "figure.run"
         )
         let attributes = AlarmAttributes(
             presentation: AlarmPresentation(
                 alert: makeAlert(
-                    title: "Quest unfinished",
-                    startMissionButton: continueQuestButton
+                    title: isWakeCheck
+                        ? "Wake Check unfinished"
+                        : "Morning Quest unfinished",
+                    secondaryButton: continueQuestButton
                 )
             ),
             metadata: metadata,
@@ -324,14 +396,16 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
             missionID: request.missionID,
             soundID: request.sound.id
         )
-        let startMissionButton = AlarmButton(
-            text: "Start Quest",
-            textColor: .white,
-            systemImageName: "camera.viewfinder"
-        )
+        let secondaryButton = request.isSnoozeEnabled
+            ? snoozeButton(snoozesRemaining: WakeAlarmSnoozePolicy.maximumCount)
+            : AlarmButton(
+                text: "Start Morning Quest",
+                textColor: .white,
+                systemImageName: "camera.viewfinder"
+            )
         let alert = makeAlert(
             title: LocalizedStringResource(stringLiteral: request.label),
-            startMissionButton: startMissionButton
+            secondaryButton: secondaryButton
         )
         let attributes = AlarmAttributes(
             presentation: AlarmPresentation(alert: alert),
@@ -341,15 +415,37 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
         let missionHandoffIntent = StartWakeMissionIntent(
             alarmID: request.id,
             missionID: request.missionID,
-            soundID: request.sound.id
+            soundID: request.sound.id,
+            snoozesRemaining: request.isSnoozeEnabled
+                ? WakeAlarmSnoozePolicy.maximumCount
+                : nil
         )
-        let configuration = AlarmManager.AlarmConfiguration<KoalaWakeAlarmMetadata>.alarm(
-            schedule: Self.alarmKitSchedule(from: request.schedule),
-            attributes: attributes,
-            stopIntent: missionHandoffIntent,
-            secondaryIntent: missionHandoffIntent,
-            sound: try alertSound(for: request.sound)
-        )
+        let configuration: AlarmManager.AlarmConfiguration<KoalaWakeAlarmMetadata>
+        if request.isSnoozeEnabled {
+            let snoozeIntent = SnoozeWakeAlarmIntent(
+                sourceAlarmID: request.id,
+                alertAlarmID: request.id,
+                label: request.label,
+                missionID: request.missionID,
+                soundID: request.sound.id,
+                snoozesRemaining: WakeAlarmSnoozePolicy.maximumCount
+            )
+            configuration = .alarm(
+                schedule: Self.alarmKitSchedule(from: request.schedule),
+                attributes: attributes,
+                stopIntent: missionHandoffIntent,
+                secondaryIntent: snoozeIntent,
+                sound: try alertSound(for: request.sound)
+            )
+        } else {
+            configuration = .alarm(
+                schedule: Self.alarmKitSchedule(from: request.schedule),
+                attributes: attributes,
+                stopIntent: missionHandoffIntent,
+                secondaryIntent: missionHandoffIntent,
+                sound: try alertSound(for: request.sound)
+            )
+        }
 
         do {
             let alarm = try await manager.schedule(id: request.id, configuration: configuration)
@@ -398,16 +494,23 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
 
     private func makeAlert(
         title: LocalizedStringResource,
-        startMissionButton: AlarmButton
+        secondaryButton: AlarmButton?,
+        legacyStopTitle: LocalizedStringResource = "Start Morning Quest",
+        legacyStopSystemImage: String = "figure.run"
     ) -> AlarmPresentation.Alert {
         if #available(iOS 26.1, *) {
             return AlarmPresentation.Alert(
                 title: title,
-                secondaryButton: startMissionButton,
-                secondaryButtonBehavior: .custom
+                secondaryButton: secondaryButton,
+                secondaryButtonBehavior: secondaryButton.map { _ in .custom }
             )
         } else {
-            return makeLegacyAlert(title: title, startMissionButton: startMissionButton)
+            return makeLegacyAlert(
+                title: title,
+                secondaryButton: secondaryButton,
+                stopTitle: legacyStopTitle,
+                stopSystemImage: legacyStopSystemImage
+            )
         }
     }
 
@@ -446,17 +549,33 @@ actor AlarmKitWakeAlarmAdapter: WakeAlarmScheduling {
     @available(iOS, introduced: 26.0, obsoleted: 26.1)
     private func makeLegacyAlert(
         title: LocalizedStringResource,
-        startMissionButton: AlarmButton
+        secondaryButton: AlarmButton?,
+        stopTitle: LocalizedStringResource,
+        stopSystemImage: String
     ) -> AlarmPresentation.Alert {
         AlarmPresentation.Alert(
             title: title,
             stopButton: AlarmButton(
-                text: "Stop",
+                text: stopTitle,
                 textColor: .white,
-                systemImageName: "stop.circle"
+                systemImageName: stopSystemImage
             ),
-            secondaryButton: startMissionButton,
-            secondaryButtonBehavior: .custom
+            secondaryButton: secondaryButton,
+            secondaryButtonBehavior: secondaryButton.map { _ in .custom }
+        )
+    }
+
+    private func snoozeButton(snoozesRemaining: Int) -> AlarmButton? {
+        guard snoozesRemaining > 0 else { return nil }
+        let suffix = snoozesRemaining == 1
+            ? "1 left"
+            : "\(snoozesRemaining) left"
+        return AlarmButton(
+            text: LocalizedStringResource(
+                stringLiteral: "Snooze 5 min · \(suffix)"
+            ),
+            textColor: .white,
+            systemImageName: "moon.zzz.fill"
         )
     }
 

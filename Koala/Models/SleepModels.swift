@@ -1,6 +1,31 @@
 import Foundation
 import SwiftUI
 
+extension Locale {
+    /// Preserves the user's language/region while forcing a 00–23 hour cycle.
+    var koala24HourClock: Locale {
+        let separator = identifier.contains("@") ? ";" : "@"
+        return Locale(identifier: "\(identifier)\(separator)hours=h23")
+    }
+}
+
+extension Date {
+    /// Koala uses one explicit 24-hour clock across sleep, alarm, and onboarding UI.
+    func koalaTimeLabel(
+        locale: Locale = .current,
+        includesSeconds: Bool = false
+    ) -> String {
+        let style = Date.FormatStyle()
+            .hour(.twoDigits(amPM: .omitted))
+            .minute(.twoDigits)
+
+        if includesSeconds {
+            return formatted(style.second(.twoDigits).locale(locale.koala24HourClock))
+        }
+        return formatted(style.locale(locale.koala24HourClock))
+    }
+}
+
 enum SleepSource: String, CaseIterable, Codable, Identifiable {
     case manual
     case phone
@@ -847,7 +872,7 @@ struct SleepNight: Identifiable, Codable, Equatable {
     }
 
     var sleepWindow: String {
-        "\(bedtime.formatted(date: .omitted, time: .shortened)) - \(wakeTime.formatted(date: .omitted, time: .shortened))"
+        "\(bedtime.koalaTimeLabel()) - \(wakeTime.koalaTimeLabel())"
     }
 
     var phaseSummary: SleepPhaseSummary {
@@ -1206,7 +1231,7 @@ struct AlarmSettings: Codable, Equatable {
     }
 
     var formattedWakeTime: String {
-        wakeDate.formatted(date: .omitted, time: .shortened)
+        wakeDate.koalaTimeLabel()
     }
 
     /// Target bedtime derived from the wake target minus the sleep goal, so editing
@@ -1216,7 +1241,7 @@ struct AlarmSettings: Codable, Equatable {
     }
 
     var formattedNextBedtime: String {
-        nextBedtimeDate.formatted(date: .omitted, time: .shortened)
+        nextBedtimeDate.koalaTimeLabel()
     }
 
     var smartWakeSummary: String {
@@ -1467,6 +1492,44 @@ enum OnboardingAgeRange: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+enum OnboardingGender: String, CaseIterable, Codable, Identifiable {
+    case man
+    case woman
+    case other
+
+    var id: String { rawValue }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        switch try container.decode(String.self) {
+        case "woman": self = .woman
+        case "man": self = .man
+        case "other", "non_binary", "another_identity", "prefer_not_to_say": self = .other
+        default:
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unknown onboarding gender value"
+            )
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .woman: "Woman"
+        case .man: "Man"
+        case .other: "Other"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .woman: "figure.stand.dress"
+        case .man: "figure.stand"
+        case .other: "person.2.fill"
+        }
+    }
+}
+
 enum AlarmFirstThought: String, CaseIterable, Codable, Identifiable {
     case ready
     case fiveMoreMinutes = "five_more_minutes"
@@ -1582,9 +1645,11 @@ enum MorningWakeLatency: String, CaseIterable, Codable, Identifiable {
 struct SleepProfile: Codable, Equatable {
     var morningPersonIdentity: MorningPersonIdentity?
     var ageRange: OnboardingAgeRange?
+    var gender: OnboardingGender?
     var alarmFirstThought: AlarmFirstThought?
     var wakeFeeling: MorningWakeFeeling?
     var wakeLatency: MorningWakeLatency?
+    var usualWakeTimeMinutesSinceMidnight: Int?
     var primaryGoal: SleepHelpGoal?
     var blockers: [SleepBlocker] = []
     /// Stored on-device only. Analytics receives the source category, never this detail.
@@ -1594,9 +1659,11 @@ struct SleepProfile: Codable, Equatable {
     init(
         morningPersonIdentity: MorningPersonIdentity? = nil,
         ageRange: OnboardingAgeRange? = nil,
+        gender: OnboardingGender? = nil,
         alarmFirstThought: AlarmFirstThought? = nil,
         wakeFeeling: MorningWakeFeeling? = nil,
         wakeLatency: MorningWakeLatency? = nil,
+        usualWakeTimeMinutesSinceMidnight: Int? = nil,
         primaryGoal: SleepHelpGoal? = nil,
         blockers: [SleepBlocker] = [],
         attributionSource: OnboardingAttributionSource? = nil,
@@ -1604,9 +1671,13 @@ struct SleepProfile: Codable, Equatable {
     ) {
         self.morningPersonIdentity = morningPersonIdentity
         self.ageRange = ageRange
+        self.gender = gender
         self.alarmFirstThought = alarmFirstThought
         self.wakeFeeling = wakeFeeling
         self.wakeLatency = wakeLatency
+        self.usualWakeTimeMinutesSinceMidnight = Self.normalizedMinutesSinceMidnight(
+            usualWakeTimeMinutesSinceMidnight
+        )
         self.primaryGoal = primaryGoal
         self.blockers = Self.sortedBlockers(blockers)
         self.attributionSource = attributionSource
@@ -1625,9 +1696,11 @@ struct SleepProfile: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case morningPersonIdentity
         case ageRange
+        case gender
         case alarmFirstThought
         case wakeFeeling
         case wakeLatency
+        case usualWakeTimeMinutesSinceMidnight
         case primaryGoal
         case blockers
         case attributionSource
@@ -1638,9 +1711,13 @@ struct SleepProfile: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         morningPersonIdentity = try container.decodeIfPresent(MorningPersonIdentity.self, forKey: .morningPersonIdentity)
         ageRange = try container.decodeIfPresent(OnboardingAgeRange.self, forKey: .ageRange)
+        gender = try container.decodeIfPresent(OnboardingGender.self, forKey: .gender)
         alarmFirstThought = try container.decodeIfPresent(AlarmFirstThought.self, forKey: .alarmFirstThought)
         wakeFeeling = try container.decodeIfPresent(MorningWakeFeeling.self, forKey: .wakeFeeling)
         wakeLatency = try container.decodeIfPresent(MorningWakeLatency.self, forKey: .wakeLatency)
+        usualWakeTimeMinutesSinceMidnight = Self.normalizedMinutesSinceMidnight(
+            try container.decodeIfPresent(Int.self, forKey: .usualWakeTimeMinutesSinceMidnight)
+        )
         primaryGoal = try container.decodeIfPresent(SleepHelpGoal.self, forKey: .primaryGoal)
         blockers = Self.sortedBlockers(
             try container.decodeIfPresent([SleepBlocker].self, forKey: .blockers) ?? []
@@ -1650,6 +1727,11 @@ struct SleepProfile: Codable, Equatable {
             try container.decodeIfPresent(String.self, forKey: .attributionOtherDetail),
             source: attributionSource
         )
+    }
+
+    private static func normalizedMinutesSinceMidnight(_ minutes: Int?) -> Int? {
+        guard let minutes else { return nil }
+        return min(max(minutes, 0), (24 * 60) - 1)
     }
 
     private static func sortedBlockers(_ blockers: [SleepBlocker]) -> [SleepBlocker] {
@@ -1665,6 +1747,21 @@ struct SleepProfile: Codable, Equatable {
         guard source == .other else { return nil }
         let trimmed = detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : String(trimmed.prefix(120))
+    }
+}
+
+struct WakeTimeGain: Equatable {
+    let dailyMinutes: Int
+
+    init(usualWakeTimeMinutes: Int, targetWakeTimeMinutes: Int) {
+        let usual = min(max(usualWakeTimeMinutes, 0), (24 * 60) - 1)
+        let target = min(max(targetWakeTimeMinutes, 0), (24 * 60) - 1)
+        let earlierShift = (usual - target + (24 * 60)) % (24 * 60)
+        dailyMinutes = earlierShift <= (12 * 60) ? earlierShift : 0
+    }
+
+    func weeklyMinutes(activeDays: Int) -> Int {
+        dailyMinutes * min(max(activeDays, 0), 7)
     }
 }
 

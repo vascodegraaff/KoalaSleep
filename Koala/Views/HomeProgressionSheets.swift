@@ -1,5 +1,190 @@
 import SwiftUI
 
+/// A single-purpose Home cover for the koala's heart balance.
+///
+/// Hearts are intentionally presented apart from the weekly rhythm streak so
+/// the two systems cannot read as one combined meter.
+struct HomeLivesScreen: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let lives: Int
+    let mascotName: String
+
+    private var remainingLives: Int {
+        min(max(lives, 0), KoalaStore.maximumLives)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                KoalaTheme.gamifiedCanvas
+                    .ignoresSafeArea()
+
+                softBackdrop
+
+                VStack(spacing: 0) {
+                    Spacer(minLength: max(24, geometry.size.height * 0.045))
+
+                    message
+
+                    Spacer(minLength: 28)
+
+                    heartMeter
+
+                    mascotStage
+                        .frame(
+                            height: min(
+                                max(geometry.size.height * 0.38, 270),
+                                390
+                            )
+                        )
+
+                    Spacer(minLength: 18)
+
+                    dismissButton
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, max(18, geometry.safeAreaInsets.bottom + 10))
+            }
+        }
+        .preferredColorScheme(.light)
+    }
+
+    private var softBackdrop: some View {
+        ZStack {
+            Circle()
+                .fill(.white.opacity(0.22))
+                .frame(width: 330, height: 330)
+                .blur(radius: 12)
+                .offset(x: 150, y: -290)
+
+            Circle()
+                .fill(KoalaTheme.heart.opacity(0.07))
+                .frame(width: 280, height: 280)
+                .blur(radius: 18)
+                .offset(x: -150, y: 250)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var message: some View {
+        VStack(spacing: 14) {
+            Text("Now take care of \(mascotName)")
+                .font(KoalaTypography.replacingCustom(
+                    KoalaTypography.displayFamilyName,
+                    size: 46,
+                    relativeTo: .largeTitle,
+                    weight: .heavy,
+                    role: .display
+                ))
+                .foregroundStyle(KoalaTheme.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.72)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(
+                "Hearts show \(mascotName)'s energy. "
+                    + "Your sleep streak grows separately."
+            )
+            .font(KoalaTypography.replacingCustom(
+                KoalaTypography.bodyFamilyName,
+                size: 17,
+                relativeTo: .body,
+                weight: .semibold
+            ))
+            .foregroundStyle(KoalaTheme.inkSub)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 390)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.lives.screen")
+    }
+
+    private var heartMeter: some View {
+        HStack(spacing: 12) {
+            ForEach(0..<KoalaStore.maximumLives, id: \.self) { index in
+                Image(systemName: index < remainingLives ? "heart.fill" : "heart")
+                    .font(KoalaTypography.system(size: 34, weight: .bold))
+                    .foregroundStyle(
+                        index < remainingLives
+                            ? KoalaTheme.heart
+                            : KoalaTheme.inkMuted.opacity(0.38)
+                    )
+                    .shadow(
+                        color: index < remainingLives
+                            ? KoalaTheme.heart.opacity(0.18)
+                            : .clear,
+                        radius: 8,
+                        y: 4
+                    )
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(remainingLives) of \(KoalaStore.maximumLives) hearts remaining"
+        )
+    }
+
+    private var mascotStage: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(KoalaTheme.ink.opacity(0.08))
+                .frame(width: 220, height: 28)
+                .blur(radius: 5)
+                .offset(y: -14)
+                .accessibilityHidden(true)
+
+            KoalaRiveTransientViewport(
+                mood: mascotMood,
+                contentScale: 1.72,
+                verticalOffset: 0.04
+            )
+            .frame(maxWidth: 390)
+            .shadow(color: KoalaTheme.lavender.opacity(0.18), radius: 22, y: 12)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var dismissButton: some View {
+        Button {
+            Haptics.impact(.light)
+            dismiss()
+        } label: {
+            Text("Got it")
+                .font(KoalaTypography.replacingCustom(
+                    KoalaTypography.bodyFamilyName,
+                    size: 17,
+                    relativeTo: .headline,
+                    weight: .heavy
+                ))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 56)
+                .background(
+                    KoalaTheme.ink,
+                    in: Capsule(style: .continuous)
+                )
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 240)
+        .accessibilityHint("Returns to Home")
+        .accessibilityIdentifier("home.lives.screen.dismiss")
+    }
+
+    private var mascotMood: KoalaCharacterMood {
+        switch remainingLives {
+        case 5: .victory
+        case 4: .proud
+        case 3: .idle
+        case 2: .sleepy
+        default: .tired
+        }
+    }
+}
+
 /// A sheet-sized view of the user's real sleep-rhythm progress.
 ///
 /// Presentation configuration and dismissal live here so callers only need to
@@ -180,20 +365,21 @@ struct HomeStreakSheet: View {
                     .foregroundStyle(
                         progress.isWeeklyGoalComplete
                             ? KoalaTheme.goodGreen
-                            : KoalaTheme.heart
+                            : KoalaTheme.amber
                     )
                     .monospacedDigit()
             }
 
             HStack(spacing: 8) {
                 ForEach(0..<RhythmProgress.weeklyGoal, id: \.self) { index in
-                    Image(systemName: index < progress.currentWeekCount ? "heart.fill" : "heart")
-                        .font(KoalaTypography.system(size: 22, weight: .bold))
+                    Image(systemName: index < progress.currentWeekCount ? "moon.stars.fill" : "circle.dashed")
+                        .font(KoalaTypography.system(size: 20, weight: .bold))
                         .foregroundStyle(
                             index < progress.currentWeekCount
-                                ? KoalaTheme.heart
+                                ? KoalaTheme.amber
                                 : KoalaTheme.inkMuted.opacity(0.45)
                         )
+                        .frame(height: 28)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
                 }
@@ -268,7 +454,7 @@ struct HomeStreakSheet: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("What fills a heart?")
+                Text("What builds the streak?")
                     .font(KoalaTypography.replacingCustom(
                         KoalaTypography.bodyFamilyName,
                         size: 17,
@@ -309,7 +495,7 @@ struct HomeStreakSheet: View {
     private var currentWeekDetail: String {
         let remaining = max(0, RhythmProgress.weeklyGoal - progress.currentWeekCount)
         if remaining == 0 {
-            return "A fresh set of hearts starts next week."
+            return "A fresh rhythm week starts next week."
         }
         if progress.isBehindPace {
             return "\(remaining) \(remaining == 1 ? "night" : "nights") left — tonight is a good chance to catch up."
@@ -408,10 +594,10 @@ struct HomeStreakSheet: View {
     }
 }
 
-/// Live XP balance, level progress, and award history for presentation from Home.
+/// Personal XP balance, level progress, and a small activity trace from Home.
 ///
-/// The leaderboard remains owned by the app shell. The sheet dismisses itself
-/// before invoking `onOpenLeaderboard`, avoiding navigation state inside this view.
+/// The later League experience remains owned by the app shell and only appears
+/// when its launch gate is enabled.
 struct HomeXPSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var progression: ProgressionStore
@@ -428,21 +614,21 @@ struct HomeXPSheet: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 sheetHeader
                 levelCard
-                earningActionsSection
                 historySection
-                earningRule
-                leaderboardButton
+                if AppConfiguration.leaguesEnabled {
+                    leaderboardButton
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.bottom, 24)
         }
         .background(KoalaTheme.gamifiedCanvas.ignoresSafeArea())
         .preferredColorScheme(.light)
-        .presentationDetents([.fraction(0.76), .large])
+        .presentationDetents([.fraction(0.52)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(34)
         .presentationContentInteraction(.scrolls)
@@ -454,20 +640,14 @@ struct HomeXPSheet: View {
     }
 
     private var recentTransactions: [XPTransaction] {
-        Array(progression.transactions.reversed().prefix(12))
+        Array(progression.transactions.reversed().prefix(2))
     }
 
     private var sheetHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Your XP")
-                    .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 28, relativeTo: .title, weight: .heavy, role: .display))
-                    .foregroundStyle(KoalaTheme.ink)
-
-                Text("Progress from completed actions")
-                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .medium))
-                    .foregroundStyle(KoalaTheme.inkSub)
-            }
+            Text("Rest XP")
+                .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 28, relativeTo: .title, weight: .heavy, role: .display))
+                .foregroundStyle(KoalaTheme.ink)
 
             Spacer()
 
@@ -487,31 +667,18 @@ struct HomeXPSheet: View {
     }
 
     private var levelCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(KoalaTheme.iris.opacity(0.12))
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Level \(level.level)")
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 30, relativeTo: .title, weight: .heavy, role: .display))
+                    .foregroundStyle(KoalaTheme.ink)
 
-                    Image(systemName: "sparkles")
-                        .font(KoalaTypography.system(size: 28, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.iris)
-                }
-                .frame(width: 64, height: 64)
-                .accessibilityHidden(true)
+                Spacer()
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(level.totalXP) XP")
-                        .font(KoalaTypography.replacingCustom(KoalaTypography.displayFamilyName, size: 36, relativeTo: .largeTitle, weight: .heavy, role: .display))
-                        .foregroundStyle(KoalaTheme.ink)
-                        .monospacedDigit()
-
-                    Text("Level \(level.level)")
-                        .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 17, relativeTo: .headline, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.iris)
-                }
-
-                Spacer(minLength: 0)
+                Text("\(level.totalXP) XP")
+                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 17, relativeTo: .headline, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.iris)
+                    .monospacedDigit()
             }
 
             VStack(spacing: 9) {
@@ -524,9 +691,9 @@ struct HomeXPSheet: View {
                     )
 
                 HStack {
-                    Text("\(level.xpIntoLevel) XP in this level")
+                    Text("\(level.xpNeededForNextLevel) XP to Level \(level.level + 1)")
                     Spacer()
-                    Text("\(level.xpNeededForNextLevel) to level \(level.level + 1)")
+                    Text("\(Int((level.fraction * 100).rounded()))%")
                 }
                 .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 12, relativeTo: .caption, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
@@ -579,137 +746,38 @@ struct HomeXPSheet: View {
         .accessibilityIdentifier("home.xp.sheet.leaderboard")
     }
 
-    private var earningActionsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("WAYS TO EARN XP")
-                .font(KoalaTypography.style(.caption, weight: .black))
-                .tracking(1)
-                .foregroundStyle(KoalaTheme.inkSub)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(XPRewardKind.allCases, id: \.self) { rewardKind in
-                        earningActionCard(rewardKind)
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            .contentMargins(.horizontal, 0, for: .scrollContent)
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func earningActionCard(_ rewardKind: XPRewardKind) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: rewardKind.homeSymbol)
-                    .font(KoalaTypography.system(size: 17, weight: .bold))
-                    .foregroundStyle(rewardKind.homeTint)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        rewardKind.homeTint.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    )
-                    .accessibilityHidden(true)
-
-                Spacer()
-
-                Text("+\(rewardKind.xpValue)")
-                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .heavy))
-                    .foregroundStyle(rewardKind.homeTint)
-                    .monospacedDigit()
-            }
-
-            Text(rewardKind.homeTitle)
-                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .semibold))
-                .foregroundStyle(KoalaTheme.ink)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(width: 142, height: 96, alignment: .topLeading)
-        .padding(14)
-        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rewardKind.homeTitle), \(rewardKind.xpValue) experience points")
-    }
-
     @ViewBuilder
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("RECENT XP")
-                    .font(KoalaTypography.style(.caption, weight: .black))
-                    .tracking(1)
-                    .foregroundStyle(KoalaTheme.inkSub)
-
-                Spacer()
-
-                if !recentTransactions.isEmpty {
-                    Text("\(recentTransactions.count) \(recentTransactions.count == 1 ? "action" : "actions")")
-                        .font(KoalaTypography.style(.caption, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                }
-            }
+            Text("Latest")
+                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 17, relativeTo: .headline, weight: .semibold))
+                .foregroundStyle(KoalaTheme.ink)
 
             if recentTransactions.isEmpty {
                 emptyHistory
             } else {
-                LazyVStack(spacing: 9) {
-                    ForEach(recentTransactions) { transaction in
+                VStack(spacing: 0) {
+                    ForEach(Array(recentTransactions.enumerated()), id: \.element.id) { index, transaction in
                         XPTransactionRow(transaction: transaction)
+                        if index < recentTransactions.count - 1 {
+                            Divider()
+                                .padding(.leading, 70)
+                        }
                     }
                 }
+                .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
         }
         .accessibilityElement(children: .contain)
     }
 
     private var emptyHistory: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Image(systemName: "sparkles")
-                .font(KoalaTypography.system(size: 20, weight: .bold))
-                .foregroundStyle(KoalaTheme.iris)
-                .frame(width: 42, height: 42)
-                .background(KoalaTheme.iris.opacity(0.12), in: Circle())
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your first XP will appear here")
-                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 16, relativeTo: .headline, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.ink)
-
-                Text("Complete a quest, track sleep, or finish your wake-up routine.")
-                    .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .medium))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(17)
-        .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var earningRule: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "checkmark.shield.fill")
-                .font(KoalaTypography.system(size: 18, weight: .bold))
-                .foregroundStyle(KoalaTheme.goodGreen)
-                .accessibilityHidden(true)
-
-            Text(
-                "XP comes from completed actions, with a daily limit of "
-                    + "\(XPProgressionRules.maximumXPPerDay) XP."
-            )
-                .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 13, relativeTo: .footnote, weight: .medium))
-                .foregroundStyle(KoalaTheme.inkSub)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 4)
-        .accessibilityElement(children: .combine)
+        Text("Complete your first Morning Quest to earn XP.")
+            .font(KoalaTypography.replacingCustom(KoalaTypography.bodyFamilyName, size: 14, relativeTo: .subheadline, weight: .medium))
+            .foregroundStyle(KoalaTheme.inkSub)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(17)
+            .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -750,7 +818,6 @@ private struct XPTransactionRow: View {
                 .monospacedDigit()
         }
         .padding(14)
-        .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(transaction.rewardKind.homeTitle), "
@@ -785,11 +852,13 @@ private extension XPRewardKind {
     var homeTitle: String {
         switch self {
         case .quest:
-            "Quest completed"
+            "Morning Quest completed"
         case .sleepTracking:
             "Sleep tracked"
         case .wakeMission:
-            "Wake-up mission"
+            "Morning Quest"
+        case .wakeCheck:
+            "Wake Check"
         case .morningCheckIn:
             "Morning check-in"
         case .completeNightBonus:
@@ -805,6 +874,8 @@ private extension XPRewardKind {
             "moon.zzz.fill"
         case .wakeMission:
             "alarm.fill"
+        case .wakeCheck:
+            "text.cursor"
         case .morningCheckIn:
             "sun.max.fill"
         case .completeNightBonus:
@@ -820,6 +891,8 @@ private extension XPRewardKind {
             KoalaTheme.lavender
         case .wakeMission:
             KoalaTheme.coral
+        case .wakeCheck:
+            KoalaTheme.iris
         case .morningCheckIn:
             KoalaTheme.amber
         case .completeNightBonus:

@@ -79,7 +79,7 @@ struct TrackSleepView: View {
                             .font(KoalaTypography.system(size: 40, weight: .bold, design: .rounded))
                             .foregroundStyle(KoalaTheme.primaryText)
                         Spacer()
-                        Text("Started \(session.startDate.formatted(date: .omitted, time: .shortened))")
+                        Text("Started \(session.startDate.koalaTimeLabel())")
                             .font(KoalaTypography.style(.subheadline))
                             .foregroundStyle(KoalaTheme.secondaryText)
                     }
@@ -176,8 +176,10 @@ struct TrackSleepView: View {
             SectionTitle("Manual night")
             DatePicker("Bedtime", selection: $manualBedtime, displayedComponents: [.date, .hourAndMinute])
                 .tint(KoalaTheme.teal)
+                .environment(\.locale, Locale.current.koala24HourClock)
             DatePicker("Wake time", selection: $manualWake, displayedComponents: [.date, .hourAndMinute])
                 .tint(KoalaTheme.teal)
+                .environment(\.locale, Locale.current.koala24HourClock)
             Text("Manual nights use non-audio estimates from the sleep window, rest score, and wake-ups.")
                 .font(KoalaTypography.style(.caption))
                 .foregroundStyle(KoalaTheme.secondaryText)
@@ -279,23 +281,13 @@ struct SleepModeView: View {
     @EnvironmentObject private var audioRecorder: SleepAudioRecorder
     @EnvironmentObject private var sleepSoundPlayer: SleepSoundPlayer
     @Binding var isPresented: Bool
-    let startsInMorningSummary: Bool
     let sleepingKoalaDriver: KoalaRiveDriver
-    /// Called when the user ends the session, passing the quality they rated in the
-    /// morning summary so the saved night reflects real input.
+    /// Called when the user ends the session so the saved night and progression
+    /// updates complete before Sleep Mode dismisses.
     let onEndSleep: (Int, SleepSessionEndReason) -> SleepSessionCompletion
 
-    @State private var showMorning = false
-    @State private var endSnapshot: Date?
     @State private var presentedSoundPicker: SleepModeSoundPicker?
     @State private var didAutoWake = false
-    @State private var morningQuality: Double = 70
-    @State private var morningEarnedXP = 0
-    @State private var morningFeeling: MorningFeeling?
-    @State private var morningOutcome: SleepSessionOutcome?
-    /// Bedtime of the just-ended session, captured on Stop so the morning summary can
-    /// keep rendering after the session has been saved and cleared from the store.
-    @State private var endedSessionStart: Date?
     @State private var ringPulse = 0
     @State private var alarmPhase: AlarmPhase = .idle
     @State private var snoozeUntil: Date?
@@ -307,17 +299,13 @@ struct SleepModeView: View {
 
     init(
         isPresented: Binding<Bool>,
-        startsInMorningSummary: Bool = false,
         sleepingKoalaDriver: KoalaRiveDriver? = nil,
         onEndSleep: @escaping (Int, SleepSessionEndReason) -> SleepSessionCompletion
     ) {
         _isPresented = isPresented
-        self.startsInMorningSummary = startsInMorningSummary
         self.sleepingKoalaDriver =
             sleepingKoalaDriver ?? KoalaRiveDriver(mood: .sleeping)
         self.onEndSleep = onEndSleep
-        _showMorning = State(initialValue: startsInMorningSummary)
-        _endSnapshot = State(initialValue: startsInMorningSummary ? Date() : nil)
     }
 
     private enum AlarmPhase { case idle, ringing, snoozing }
@@ -331,31 +319,15 @@ struct SleepModeView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Resolve the session start from the live session, or the captured start of
-                // a session we just saved on Stop, so the morning summary stays up.
-                if let start = store.activeSession?.startDate ?? endedSessionStart {
-                    if showMorning {
-                        morningLayer(start: start, height: geo.size.height)
+                if store.activeSession != nil {
+                    activeSheet(height: geo.size.height)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(1)
+
+                    if alarmPhase != .idle {
+                        alarmScreen
                             .transition(.opacity)
-                            .zIndex(0)
-                    }
-
-                    // The live session UI (sleeping sheet + alarm) only while a session is
-                    // actually active — once Stop saves it, just the morning summary remains.
-                    if store.activeSession != nil {
-                        if !showMorning {
-                            activeSheet(height: geo.size.height)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                                .zIndex(1)
-                        }
-
-                        if alarmPhase != .idle {
-                            alarmScreen
-                                .transition(.opacity)
-                                .zIndex(3)
-                        }
-                    } else if !showMorning {
-                        noActiveSessionContent
+                            .zIndex(3)
                     }
                 } else {
                     noActiveSessionContent
@@ -372,25 +344,10 @@ struct SleepModeView: View {
             }
         }
         .onChange(of: store.activeSession) { _, activeSession in
-            // Dismiss when the session ends — unless we're showing the morning summary
-            // (Stop saves the session but keeps the summary up until the user moves on).
-            if activeSession == nil && !showMorning {
+            if activeSession == nil {
                 alarmPlayer.stop()
                 sleepSoundPlayer.stop()
                 isPresented = false
-            }
-        }
-        .onAppear {
-            if startsInMorningSummary {
-                endedSessionStart = endedSessionStart ?? store.activeSession?.startDate
-                endSnapshot = endSnapshot ?? Date()
-                morningQuality = Double(currentSleepQuality)
-                sleepSoundPlayer.stop()
-                if store.activeSession != nil {
-                    let completion = onEndSleep(Int(morningQuality), .expected)
-                    morningEarnedXP = completion.earnedXP
-                    morningOutcome = completion.outcome
-                }
             }
         }
         .onChange(of: audioRecorder.state) { _, _ in
@@ -410,7 +367,7 @@ struct SleepModeView: View {
         case .snoozing:
             if let snoozeUntil, Date() >= snoozeUntil { ringAlarm() }
         case .idle:
-            guard !showMorning, !didAutoWake else { return }
+            guard !didAutoWake else { return }
             let now = Date()
             let firmWakeDate = wakeFireDate(for: session)
             if now >= firmWakeDate || shouldRingForSmartWake(now: now, session: session, firmWakeDate: firmWakeDate) {
@@ -434,7 +391,7 @@ struct SleepModeView: View {
         withAnimation(.easeInOut(duration: 0.3)) { alarmPhase = .ringing }
     }
 
-    /// Stop the alarm entirely and move on to the morning summary.
+    /// Stop the alarm, save the night, and return to the app.
     private func stopAlarm() {
         guard canActOnAlarm else { return }
         alarmPlayer.stop()
@@ -443,10 +400,7 @@ struct SleepModeView: View {
             Haptics.impact(.rigid)
         }
         withAnimation(commitAnimation) { alarmPhase = .idle }
-        // Hitting Stop means the user is awake: save the night immediately so the session
-        // never lingers. Capture the start first so the morning summary keeps rendering
-        // after the session is cleared from the store.
-        endedSessionStart = store.activeSession?.startDate
+        // Hitting Stop means the user is awake, so save the night immediately.
         sleepSoundPlayer.stop()
         commitEnd(triggerHaptic: false, endReason: .expected)
     }
@@ -723,8 +677,8 @@ struct SleepModeView: View {
         Group {
             if let session = store.activeSession {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(context.date.formatted(date: .omitted, time: .shortened))
-                        .font(KoalaTypography.system(size: 56, weight: .semibold, design: .rounded))
+                    Text(context.date.koalaTimeLabel(locale: locale))
+                        .font(KoalaTypography.system(size: 64, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .minimumScaleFactor(0.8)
@@ -732,7 +686,7 @@ struct SleepModeView: View {
                         .contentTransition(.numericText())
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(
-                            "Current time \(context.date.formatted(date: .omitted, time: .shortened)). Sleep tracking active since \(session.startDate.formatted(date: .omitted, time: .shortened))"
+                            "Current time \(context.date.koalaTimeLabel(locale: locale)). Sleep tracking active since \(session.startDate.koalaTimeLabel(locale: locale))"
                         )
                         .accessibilityIdentifier("sleep-mode.current-time")
                 }
@@ -742,7 +696,6 @@ struct SleepModeView: View {
 
     private func ensureSleepSoundPlayback() {
         guard
-            !showMorning,
             store.activeSession != nil,
             store.selectedSoundID != KoalaSeedData.noSoundscapeID
         else {
@@ -902,58 +855,6 @@ struct SleepModeView: View {
         return String(format: "%d:%02d", Int(remaining) / 60, Int(remaining) % 60)
     }
 
-    // MARK: - Morning summary (Layer A, revealed behind)
-
-    private func morningLayer(start: Date, height: CGFloat) -> some View {
-        let end = endSnapshot ?? store.lastNight?.wakeTime ?? Date()
-        let night = store.lastNight
-        let score = night?.quality ?? Int(morningQuality)
-        let summary = GoodMorningSummary(
-            mascotName: store.alarmSettings.mascotName,
-            reaction: morningReaction(for: score),
-            sleepScore: score,
-            sleepDuration: night?.duration ?? max(0, end.timeIntervalSince(start)),
-            bedtime: night?.bedtime ?? start,
-            wakeTime: night?.wakeTime ?? end,
-            earnedXP: morningEarnedXP,
-            sessionOutcome: morningOutcome
-        )
-
-        return GoodMorningSummaryView(
-            summary: summary,
-            morningFeeling: $morningFeeling,
-            primaryActionTitle: "See sleep insights"
-        ) {
-            alarmPlayer.stop()
-            isPresented = false
-        }
-    }
-
-    private func morningReaction(for score: Int) -> GoodMorningSummary.Reaction {
-        switch score {
-        case 85...:
-            GoodMorningSummary.Reaction(
-                title: "A strong night to build on.",
-                message: "\(store.alarmSettings.mascotName) is proud of the rhythm you’re creating."
-            )
-        case 70..<85:
-            GoodMorningSummary.Reaction(
-                title: "A steady night counts.",
-                message: "Small, repeatable choices are helping your sleep settle."
-            )
-        case 55..<70:
-            GoodMorningSummary.Reaction(
-                title: "Let’s make today gentle.",
-                message: "One uneven night does not undo your progress."
-            )
-        default:
-            GoodMorningSummary.Reaction(
-                title: "You still showed up.",
-                message: "Keep today simple and give yourself another calm start tonight."
-            )
-        }
-    }
-
     private var noActiveSessionContent: some View {
         ZStack {
             KoalaTheme.nightDeep.ignoresSafeArea()
@@ -984,30 +885,18 @@ struct SleepModeView: View {
         triggerHaptic: Bool = true,
         endReason: SleepSessionEndReason = .userEnded
     ) {
-        guard !showMorning else { return }
-        endedSessionStart = endedSessionStart ?? store.activeSession?.startDate
-        endSnapshot = Date()
-        let score = currentSleepQuality
-        morningQuality = Double(score)
+        guard store.activeSession != nil else { return }
         sleepSoundPlayer.stop()
-        if store.activeSession != nil {
-            let completion = onEndSleep(score, endReason)
-            morningEarnedXP = completion.earnedXP
-            morningOutcome = completion.outcome
-        }
+        _ = onEndSleep(currentSleepQuality, endReason)
         if triggerHaptic {
             Haptics.impact(.rigid)
         }
-        withAnimation(commitAnimation) {
-            showMorning = true
-        }
+        alarmPlayer.stop()
+        isPresented = false
     }
 
     private func clockText(_ date: Date) -> String {
-        date.formatted(
-            Date.FormatStyle(date: .omitted, time: .shortened)
-                .locale(locale)
-        )
+        date.koalaTimeLabel(locale: locale)
     }
 
     private var currentSleepQuality: Int {
@@ -1145,7 +1034,7 @@ private struct SleepSessionEndHoldControl: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("End sleep session")
         .accessibilityValue(isHolding ? "Holding" : "Press and hold")
-        .accessibilityHint("Hold for just over one second to finish and see your morning summary.")
+        .accessibilityHint("Hold for just over one second to finish and return to Koala.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             guard !didCommit else { return }
@@ -1760,7 +1649,7 @@ private struct SleepSessionDebugPanel: View {
     }
 
     private func sampleLogLine(_ sample: SleepAudioSample) -> String {
-        let time = sample.timestamp.formatted(date: .omitted, time: .standard)
+        let time = sample.timestamp.koalaTimeLabel(includesSeconds: true)
         let power = String(format: "%.0f", sample.averagePower)
         let snr = String(format: "%.0f", sample.signalToNoiseRatio)
         return "\(time)  \(power)dB SNR\(snr) rst\(percent(sample.restlessnessScore)) q\(percent(sample.sampleQuality)) \(sample.eventKind.label)"

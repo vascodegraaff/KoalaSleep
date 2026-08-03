@@ -120,9 +120,15 @@ final class AnalyticsService {
     }
 
     /// Attribution is deliberately category-only. Never attach free-text "Other" detail.
-    func trackOnboardingAttribution(source: OnboardingAttributionSource?) {
+    /// Gender is optional and is included only on this consent-gated event so it
+    /// does not become a persistent property on unrelated product analytics.
+    func trackOnboardingAttribution(
+        source: OnboardingAttributionSource?,
+        gender: OnboardingGender?
+    ) {
         track(event: "onboarding_attribution_selected", properties: [
-            "source": source?.rawValue ?? "skipped"
+            "source": source?.rawValue ?? "skipped",
+            "gender": gender?.rawValue ?? "skipped"
         ])
     }
 
@@ -161,6 +167,40 @@ final class AnalyticsService {
             "outcome": outcome,
             "source": source.rawValue,
             "koala_plus_active": isKoalaPlusActive
+        ])
+    }
+
+    /// Records only meaningful, successfully applied alarm schedules. Exact times,
+    /// dates, weekday names, labels, and alarm identifiers are deliberately excluded.
+    func trackAlarmSet(alarm: WakeAlarm, previousAlarm: WakeAlarm?) {
+        guard alarm.isEnabled else { return }
+
+        let action: String
+        if previousAlarm == nil {
+            action = "created"
+        } else if previousAlarm?.isEnabled == false {
+            action = "enabled"
+        } else if previousAlarm?.schedule != alarm.schedule {
+            action = "schedule_updated"
+        } else {
+            return
+        }
+
+        let scheduleType: String
+        let scheduledDayCount: Int
+        switch alarm.schedule {
+        case .oneTime:
+            scheduleType = "one_time"
+            scheduledDayCount = 1
+        case .repeating(let schedule):
+            scheduleType = "repeating"
+            scheduledDayCount = schedule.weekdays.count
+        }
+
+        track(event: "alarm_set", properties: [
+            "action": action,
+            "schedule_type": scheduleType,
+            "scheduled_day_count": scheduledDayCount
         ])
     }
 

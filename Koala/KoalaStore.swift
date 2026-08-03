@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class KoalaStore: ObservableObject {
-    static let maximumLives = 5
+    nonisolated static let maximumLives = 5
 
     @Published private(set) var nights: [SleepNight]
     @Published private(set) var habits: [RoutineHabit]
@@ -66,7 +66,7 @@ final class KoalaStore: ObservableObject {
 
         // Abandoned-session reconciliation is deliberately deferred to ContentView.
         // AlarmKit may be opening the app into a wake mission, in which case the active
-        // session must survive long enough to show the optional morning summary.
+        // session must survive long enough for the wake flow to finish and save it.
     }
 
     /// Entry point used by `KoalaApp`. In production this is just `KoalaStore()`. When the
@@ -84,7 +84,10 @@ final class KoalaStore: ObservableObject {
         let store = KoalaStore(defaults: suite)
         if AppConfiguration.seedDemo { store.seedDemoData() }
         if AppConfiguration.skipOnboarding { store.onboardingComplete = true }
-        if AppConfiguration.activeSleepSnapshot || AppConfiguration.morningSummarySnapshot {
+        if let lives = AppConfiguration.homeLivesSnapshot {
+            store.lives = Self.normalizedLives(lives)
+        }
+        if AppConfiguration.activeSleepSnapshot {
             store.startSleep()
         }
         return store
@@ -96,32 +99,58 @@ final class KoalaStore: ObservableObject {
     /// labels like "Today" and the week strip read naturally.
     private func seedDemoData() {
         let calendar = Calendar.current
-        // (quality, disturbances, factors, note) per night, newest first.
-        let plan: [(Int, Int, [SleepFactor], String)] = [
-            (88, 0, [.exercise, .sunlight], "Wound down early and slept straight through."),
-            (72, 1, [.screenTime], "Scrolled a bit too long before lights out."),
-            (61, 2, [.lateMeal, .stress], "Mind was busy after a long day."),
-            (49, 3, [.caffeine, .alcohol], "Afternoon coffee definitely caught up with me."),
-            (91, 0, [.exercise], "Best rest in a while — cool, quiet room."),
-            (78, 1, [.sunlight], "Steady night, woke once near sunrise."),
-            (67, 2, [.travel], "Hotel bed, took a while to settle."),
-            (83, 0, [.exercise, .sunlight], "Morning light walk paid off tonight."),
-            (70, 1, [.screenTime], "Decent night despite a late show."),
-            (58, 2, [.stress, .lateMeal], "Heavy dinner sat with me for a while.")
+        // A coherent ten-night history, newest first. Duration, timing, quality,
+        // disturbances, and factors move together loosely without looking synthetic.
+        let plan: [(
+            quality: Int,
+            disturbances: Int,
+            bedtimeHour: Int,
+            bedtimeMinute: Int,
+            wakeHour: Int,
+            wakeMinute: Int,
+            factors: [SleepFactor],
+            note: String
+        )] = [
+            (86, 1, 23, 4, 7, 8, [.exercise, .sunlight], "Read before bed and woke up feeling clear."),
+            (72, 2, 23, 31, 6, 49, [.screenTime], "Stayed on my phone later than planned."),
+            (90, 1, 23, 6, 7, 12, [.exercise], "Cool room and an early wind-down helped."),
+            (79, 1, 23, 27, 7, 3, [.sunlight], "A steady night with one brief wake-up."),
+            (88, 0, 23, 8, 7, 16, [.exercise, .sunlight], "Fell asleep quickly after an active day."),
+            (62, 3, 0, 2, 6, 55, [.lateMeal, .stress], "Late dinner and a busy mind shortened the night."),
+            (81, 1, 23, 20, 7, 5, [.sunlight], "Routine felt normal and sleep stayed mostly calm."),
+            (75, 2, 23, 42, 7, 19, [.screenTime], "A late show pushed bedtime back."),
+            (91, 0, 22, 58, 7, 11, [.exercise, .sunlight], "Long, quiet night after an outdoor day."),
+            (58, 3, 0, 14, 6, 48, [.caffeine, .lateMeal], "Coffee and a late meal made it hard to settle.")
         ]
 
         for (offset, entry) in plan.enumerated() {
-            let dayStart = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
-            // Bedtime the previous evening ~23:15, wake ~07:05.
-            let bedtime = calendar.date(byAdding: .minute, value: -(60 * 7 + 50), to: calendar.date(bySettingHour: 7, minute: 5, second: 0, of: dayStart) ?? dayStart) ?? dayStart
-            let wakeTime = calendar.date(bySettingHour: 7, minute: 5, second: 0, of: dayStart) ?? dayStart
+            let wakeDay = calendar.date(
+                byAdding: .day,
+                value: -offset,
+                to: calendar.startOfDay(for: Date())
+            ) ?? Date()
+            let wakeTime = calendar.date(
+                bySettingHour: entry.wakeHour,
+                minute: entry.wakeMinute,
+                second: 0,
+                of: wakeDay
+            ) ?? wakeDay
+            var bedtime = calendar.date(
+                bySettingHour: entry.bedtimeHour,
+                minute: entry.bedtimeMinute,
+                second: 0,
+                of: wakeDay
+            ) ?? wakeDay
+            if bedtime >= wakeTime {
+                bedtime = calendar.date(byAdding: .day, value: -1, to: bedtime) ?? bedtime
+            }
             addManualNight(
                 bedtime: bedtime,
                 wakeTime: wakeTime,
-                quality: entry.0,
-                disturbances: entry.1,
-                factors: Set(entry.2),
-                note: entry.3
+                quality: entry.quality,
+                disturbances: entry.disturbances,
+                factors: Set(entry.factors),
+                note: entry.note
             )
         }
 
@@ -290,14 +319,6 @@ final class KoalaStore: ObservableObject {
         )
         nights.append(night)
         activeSession = nil
-        save()
-    }
-
-    /// Updates the most recently saved night's quality — used by the morning summary's
-    /// rating slider after the session has already been saved on Stop.
-    func updateLatestNightQuality(_ quality: Int) {
-        guard let latestIndex = nights.indices.max(by: { Self.isOlder(nights[$0], nights[$1]) }) else { return }
-        nights[latestIndex].quality = min(max(quality, 1), 100)
         save()
     }
 

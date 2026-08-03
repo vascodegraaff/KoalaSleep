@@ -224,7 +224,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
 
             rhythmPath(
                 title: "Complete your alarm",
-                detail: "Finish your wake-up quest near its scheduled time.",
+                detail: "Finish your Morning Quest near its scheduled time.",
                 symbol: "alarm.fill",
                 tint: KoalaTheme.amber
             )
@@ -348,7 +348,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
         mascotName: "Kobi",
         exampleStartingHearts: 3,
         heartCapacity: 5,
-        continueTitle: "Build my rhythm",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }
@@ -358,7 +358,7 @@ struct OnboardingRecoveryHeartsExplainer: View {
         mascotName: "Kobi",
         exampleStartingHearts: 3,
         heartCapacity: 5,
-        continueTitle: "Build my rhythm",
+        continueTitle: "Continue",
         onContinue: {}
     )
     .environment(\.dynamicTypeSize, .accessibility3)

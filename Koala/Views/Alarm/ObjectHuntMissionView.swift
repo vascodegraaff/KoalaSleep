@@ -27,6 +27,45 @@ enum ObjectHuntMissionPresentationMode: Hashable {
     }
 }
 
+struct ObjectHuntMissionTargetSelection: Equatable {
+    let activeTarget: ObjectHuntTarget
+    let orderedTargets: [ObjectHuntTarget]
+}
+
+enum ObjectHuntMissionTargetPolicy {
+    static func selection(
+        selectedTarget: ObjectHuntTarget,
+        availableTargets: Set<ObjectHuntTarget>
+    ) -> ObjectHuntMissionTargetSelection {
+        if selectedTarget == .madeBed {
+            return ObjectHuntMissionTargetSelection(
+                activeTarget: .madeBed,
+                orderedTargets: [.madeBed]
+            )
+        }
+
+        let orderedTargets = ObjectHuntTarget.objectHuntCases.filter(
+            availableTargets.contains
+        )
+        guard let firstAvailableTarget = orderedTargets.first else {
+            // Valid saved configurations and UI flows cannot be empty. Retain the
+            // requested target only as a fail-closed rendering fallback for malformed
+            // in-memory preview state.
+            return ObjectHuntMissionTargetSelection(
+                activeTarget: selectedTarget,
+                orderedTargets: [selectedTarget]
+            )
+        }
+
+        return ObjectHuntMissionTargetSelection(
+            activeTarget: orderedTargets.contains(selectedTarget)
+                ? selectedTarget
+                : firstAvailableTarget,
+            orderedTargets: orderedTargets
+        )
+    }
+}
+
 /// Deterministic UI-test states for the Figma app-flow capture harness.
 ///
 /// The iOS Simulator has no rear camera, so the real mission correctly stops at its
@@ -68,18 +107,19 @@ struct ObjectHuntMissionView: View {
         wakeRun: WakeRun,
         onMissionCompleted: @escaping (WakeQuestVerificationOutcome) -> Void
     ) {
-        let selectedTarget: ObjectHuntTarget
-        let configuredTargets: [ObjectHuntTarget]
+        let targetSelection: ObjectHuntMissionTargetSelection
 
         switch wakeRun.wakeMission {
         case let .objectHunt(occurrence):
-            selectedTarget = occurrence.selectedTarget
-            configuredTargets = ObjectHuntTarget.objectHuntCases.filter(
-                occurrence.configuration.targetPool.contains
+            targetSelection = ObjectHuntMissionTargetPolicy.selection(
+                selectedTarget: occurrence.selectedTarget,
+                availableTargets: occurrence.configuration.targetPool
             )
         case .makeBed:
-            selectedTarget = .madeBed
-            configuredTargets = [.madeBed]
+            targetSelection = ObjectHuntMissionTargetSelection(
+                activeTarget: .madeBed,
+                orderedTargets: [.madeBed]
+            )
         case .handstand:
             // ContentView must dispatch handstand runs to HandstandMissionView. Fail
             // closed if a future call site routes one into the camera-only view;
@@ -88,8 +128,8 @@ struct ObjectHuntMissionView: View {
                 "Handstand wake runs must be presented with HandstandMissionView."
             )
         }
-        _target = State(initialValue: selectedTarget)
-        availableTargets = configuredTargets
+        _target = State(initialValue: targetSelection.activeTarget)
+        availableTargets = targetSelection.orderedTargets
         presentationMode = .wakeRun(wakeRun.id)
         snapshotState = nil
         onWakeMissionCompleted = onMissionCompleted
@@ -116,11 +156,16 @@ struct ObjectHuntMissionView: View {
 
     init(
         previewing target: ObjectHuntTarget,
+        availableTargets: Set<ObjectHuntTarget>,
         onPreviewFinished: @escaping () -> Void
     ) {
-        _target = State(initialValue: target)
-        availableTargets = target == .madeBed ? [.madeBed] : ObjectHuntTarget.objectHuntCases
-        presentationMode = .preview(target)
+        let targetSelection = ObjectHuntMissionTargetPolicy.selection(
+            selectedTarget: target,
+            availableTargets: availableTargets
+        )
+        _target = State(initialValue: targetSelection.activeTarget)
+        self.availableTargets = targetSelection.orderedTargets
+        presentationMode = .preview(targetSelection.activeTarget)
         snapshotState = nil
         onWakeMissionCompleted = nil
         self.onPreviewFinished = onPreviewFinished
@@ -271,7 +316,7 @@ struct ObjectHuntMissionView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close quest preview")
+                .accessibilityLabel("Close Morning Quest preview")
             }
         }
         .frame(height: 52)
@@ -496,7 +541,7 @@ struct ObjectHuntMissionView: View {
         .disabled(!canCapture)
         .opacity(canCapture || isCapturing ? 1 : 0.55)
         .accessibilityLabel(isCapturing ? "Checking photo" : title)
-        .accessibilityHint("Takes a photo and sends it securely for quest verification.")
+        .accessibilityHint("Takes a photo and sends it securely for Morning Quest verification.")
     }
 
     @ViewBuilder
@@ -1113,7 +1158,7 @@ struct WakeQuestCompletionAnimation: View {
         .opacity(faded ? 0 : 1)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Quest complete. \(title)")
+        .accessibilityLabel("Morning Quest complete. \(title)")
         .task {
             if reduceMotion {
                 landed = true
@@ -1203,13 +1248,13 @@ private enum ObjectHuntMissionBlockingState: Equatable {
     var message: String {
         switch self {
         case .checking:
-            "Koala is checking whether this photo quest can use the rear camera."
+            "Koala is checking whether the rear camera is available for this Morning Quest."
         case .needsPermission:
-            "This photo quest needs the rear camera. Only photos you take are sent through Koala’s secure service to Gemini for verification."
+            "This Morning Quest needs the rear camera. Only photos you take are sent through Koala’s secure service to Gemini for verification."
         case .requestingPermission:
-            "Choose Allow in the iOS camera prompt to continue the quest."
+            "Choose Allow in the iOS camera prompt to continue the Morning Quest."
         case .denied:
-            "Turn on Camera access for Koala in Settings, then return here to finish the quest."
+            "Turn on Camera access for Koala in Settings, then return here to finish the Morning Quest."
         case .restricted:
             "iOS restrictions are preventing Koala from using the camera."
         case .unavailable(let detail), .failed(let detail):
@@ -1273,7 +1318,7 @@ private enum ObjectHuntPreviewFeedback: Equatable {
                 title: "Nice work!",
                 detail: usedOfflineFallback
                     ? "Verification was unavailable, so Koala allowed this photo. Preview tests never award XP."
-                    : "Gemini confirmed the \(target.displayName.lowercased()). This quest is ready for your alarm.",
+                    : "Gemini confirmed the \(target.displayName.lowercased()). This Morning Quest is ready for your alarm.",
                 symbol: "checkmark.circle.fill",
                 tint: KoalaTheme.goodGreen,
                 primaryActionTitle: "Done",
@@ -1365,7 +1410,7 @@ private struct ObjectHuntTargetScroller: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Photo quest target: \(target.displayName)")
+        .accessibilityLabel("Morning Quest target: \(target.displayName)")
         .task {
             await runScroller()
         }

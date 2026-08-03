@@ -14,23 +14,29 @@ enum PendingWakeRouteOrigin: String, Codable, Equatable, Sendable {
 struct PendingWakeRouteSignal: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     let alarmID: UUID
+    let alertAlarmID: UUID?
     let missionID: String
     let soundID: String
+    let snoozesRemaining: Int?
     let createdAt: Date
     let origin: PendingWakeRouteOrigin
 
     init(
         id: UUID = UUID(),
         alarmID: UUID,
+        alertAlarmID: UUID? = nil,
         missionID: String,
         soundID: String,
+        snoozesRemaining: Int? = nil,
         createdAt: Date = Date(),
         origin: PendingWakeRouteOrigin
     ) {
         self.id = id
         self.alarmID = alarmID
+        self.alertAlarmID = alertAlarmID
         self.missionID = missionID
         self.soundID = soundID
+        self.snoozesRemaining = snoozesRemaining
         self.createdAt = createdAt
         self.origin = origin
     }

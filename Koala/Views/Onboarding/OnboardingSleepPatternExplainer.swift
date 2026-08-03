@@ -1,82 +1,86 @@
 import SwiftUI
 
-/// A deliberately non-clinical bedtime-rhythm visual. It shows how a cluster of
-/// ordinary nights can be more useful than a single score; the values are examples,
-/// never a representation of the user's data or a medical measurement.
+/// A deliberately non-clinical bedtime-rhythm visual. It compares an inconsistent
+/// week with a regular sleep window; the values are examples, never a representation
+/// of the user's data or a medical measurement.
 struct OnboardingSleepPatternExplainer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var revealedNightCount = 0
+    @State private var revealedDotCount = 0
 
-    private let examples: [NightExample] = [
-        NightExample(day: "M", minuteOffset: -18),
-        NightExample(day: "T", minuteOffset: -6),
-        NightExample(day: "W", minuteOffset: 13),
-        NightExample(day: "T", minuteOffset: -10),
-        NightExample(day: "F", minuteOffset: 7),
-        NightExample(day: "S", minuteOffset: 3),
-        NightExample(day: "S", minuteOffset: 0)
+    private let inconsistentExamples: [NightExample] = [
+        NightExample(day: "M", minuteOffset: -29, status: .moderateMiss),
+        NightExample(day: "T", minuteOffset: 18, status: .nearMiss),
+        NightExample(day: "W", minuteOffset: -7, status: .inWindow),
+        NightExample(day: "T", minuteOffset: 31, status: .farMiss),
+        NightExample(day: "F", minuteOffset: -22, status: .moderateMiss),
+        NightExample(day: "S", minuteOffset: 8, status: .inWindow),
+        NightExample(day: "S", minuteOffset: -31, status: .farMiss)
+    ]
+
+    private let consistentExamples: [NightExample] = [
+        NightExample(day: "M", minuteOffset: -2, status: .inWindow),
+        NightExample(day: "T", minuteOffset: 2, status: .inWindow),
+        NightExample(day: "W", minuteOffset: -1, status: .inWindow),
+        NightExample(day: "T", minuteOffset: 3, status: .inWindow),
+        NightExample(day: "F", minuteOffset: 0, status: .inWindow),
+        NightExample(day: "S", minuteOffset: -2, status: .inWindow),
+        NightExample(day: "S", minuteOffset: 1, status: .inWindow)
     ]
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(KoalaTypography.style(.title3, weight: .bold))
-                    .foregroundStyle(KoalaTheme.iris)
-                    .frame(width: 44, height: 44)
-                    .background(KoalaTheme.iris.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        VStack(spacing: 12) {
+            routineSection(
+                title: "BEFORE KOALA SLEEP",
+                status: "INCONSISTENT",
+                examples: inconsistentExamples,
+                tint: SleepWindowPalette.neutral,
+                isConsistent: false,
+                revealOffset: 0
+            )
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("A rhythm starts to appear")
-                        .font(KoalaTypography.style(.headline, weight: .heavy, role: .display))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text("Seven ordinary bedtimes tell a clearer story together.")
-                        .font(KoalaTypography.style(.subheadline, weight: .medium))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 0)
-            }
-
-            rhythmChart
-
-            HStack(spacing: 9) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(KoalaTheme.goodGreen)
-                Text("Look for the repeatable window—not a perfect night.")
-                    .font(KoalaTypography.style(.subheadline, weight: .bold))
-                    .foregroundStyle(KoalaTheme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(13)
-            .background(KoalaTheme.goodGreen.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            routineSection(
+                title: "AFTER KOALA SLEEP",
+                status: "REGULAR",
+                examples: consistentExamples,
+                tint: OnboardingTheme.success,
+                isConsistent: true,
+                revealOffset: inconsistentExamples.count
+            )
         }
-        .padding(18)
-        .background(Color.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(Color.white.opacity(0.96), lineWidth: 1)
-        }
-        .shadow(color: Color.black.opacity(0.06), radius: 16, y: 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example bedtime rhythm. Seven nights cluster around 11:30 PM. Look for a repeatable window rather than a perfect score. Example only, not user data or a medical measurement.")
+        .accessibilityLabel("Sleep window comparison. Before Koala Sleep, bedtimes vary and red, orange, and yellow markers show nights outside the regular time. After Koala Sleep, seven nights stay inside a consistent 23:30 window. Example only, not user data or a medical measurement.")
         .task(id: reduceMotion) {
             await revealNights()
         }
     }
 
-    private var rhythmChart: some View {
-        VStack(spacing: 8) {
+    private func routineSection(
+        title: String,
+        status: String,
+        examples: [NightExample],
+        tint: Color,
+        isConsistent: Bool,
+        revealOffset: Int
+    ) -> some View {
+        VStack(spacing: 7) {
             HStack {
-                Label("EXAMPLE WEEK", systemImage: "moon.stars.fill")
+                Text(title)
                     .font(KoalaTypography.style(.caption2, weight: .black))
                     .tracking(0.8)
-                    .foregroundStyle(KoalaTheme.iris)
+                    .foregroundStyle(isConsistent ? OnboardingTheme.success : KoalaTheme.ink)
+
                 Spacer()
-                Text("11:30 PM window")
-                    .font(KoalaTypography.style(.caption, weight: .bold))
-                    .foregroundStyle(KoalaTheme.inkSub)
+
+                Text(status)
+                    .font(KoalaTypography.style(.caption2, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundStyle(isConsistent ? OnboardingTheme.success : KoalaTheme.inkSub)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(
+                        (isConsistent ? OnboardingTheme.success : KoalaTheme.inkMuted).opacity(0.10),
+                        in: Capsule()
+                    )
             }
 
             GeometryReader { proxy in
@@ -85,14 +89,19 @@ struct OnboardingSleepPatternExplainer: View {
                 let horizontalInset: CGFloat = 14
                 let targetY = height * 0.46
                 let step = (width - horizontalInset * 2) / CGFloat(max(examples.count - 1, 1))
+                let visibleCount = max(0, min(revealedDotCount - revealOffset, examples.count))
 
                 ZStack {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    KoalaTheme.lavender.opacity(0.10),
-                                    KoalaTheme.teal.opacity(0.08)
+                                    isConsistent
+                                        ? OnboardingTheme.success.opacity(0.08)
+                                        : Color.white.opacity(0.84),
+                                    isConsistent
+                                        ? OnboardingTheme.guide.opacity(0.08)
+                                        : KoalaTheme.cardTrack.opacity(0.66)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -100,8 +109,8 @@ struct OnboardingSleepPatternExplainer: View {
                         )
 
                     Rectangle()
-                        .fill(KoalaTheme.iris.opacity(0.10))
-                        .frame(height: 42)
+                        .fill(tint.opacity(isConsistent ? 0.13 : 0.09))
+                        .frame(height: 26)
                         .position(x: width / 2, y: targetY)
 
                     Path { path in
@@ -109,14 +118,15 @@ struct OnboardingSleepPatternExplainer: View {
                         path.addLine(to: CGPoint(x: width - 10, y: targetY))
                     }
                     .stroke(
-                        KoalaTheme.iris.opacity(0.42),
+                        tint.opacity(0.42),
                         style: StrokeStyle(lineWidth: 2, dash: [5, 6])
                     )
 
                     Path { path in
-                        guard revealedNightCount > 0 else { return }
-                        for index in 0..<min(revealedNightCount, examples.count) {
+                        guard visibleCount > 0 else { return }
+                        for index in 0..<visibleCount {
                             let point = chartPoint(
+                                examples: examples,
                                 index: index,
                                 step: step,
                                 inset: horizontalInset,
@@ -130,36 +140,28 @@ struct OnboardingSleepPatternExplainer: View {
                         }
                     }
                     .stroke(
-                        LinearGradient(
-                            colors: [KoalaTheme.lavender, KoalaTheme.iris, KoalaTheme.teal],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
+                        isConsistent ? tint.opacity(0.78) : KoalaTheme.inkSub.opacity(0.30),
+                        style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
                     )
 
-                    ForEach(Array(examples.enumerated()), id: \.offset) { index, _ in
-                        let isVisible = revealedNightCount > index
-                        Circle()
-                            .fill(isVisible ? KoalaTheme.iris : Color.clear)
-                            .frame(width: 15, height: 15)
-                            .overlay {
-                                Circle().stroke(Color.white, lineWidth: 3)
-                            }
-                            .shadow(color: KoalaTheme.iris.opacity(isVisible ? 0.24 : 0), radius: 5, y: 2)
+                    ForEach(Array(examples.enumerated()), id: \.offset) { index, example in
+                        let isVisible = visibleCount > index
+                        let markerColor = example.status.color(inWindow: tint)
+
+                        SleepRoutineDot(color: markerColor, isVisible: isVisible)
                             .position(
                                 chartPoint(
+                                    examples: examples,
                                     index: index,
                                     step: step,
                                     inset: horizontalInset,
                                     targetY: targetY
                                 )
                             )
-                            .scaleEffect(isVisible ? 1 : 0.2)
                     }
                 }
             }
-            .frame(height: 142)
+            .frame(height: 78)
 
             HStack {
                 ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
@@ -171,9 +173,17 @@ struct OnboardingSleepPatternExplainer: View {
             }
             .padding(.horizontal, 4)
         }
+        .padding(14)
+        .background(Color.white.opacity(0.90), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(0.96), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.055), radius: 13, y: 7)
     }
 
     private func chartPoint(
+        examples: [NightExample],
         index: Int,
         step: CGFloat,
         inset: CGFloat,
@@ -181,23 +191,33 @@ struct OnboardingSleepPatternExplainer: View {
     ) -> CGPoint {
         CGPoint(
             x: inset + CGFloat(index) * step,
-            y: targetY + CGFloat(examples[index].minuteOffset) * 1.35
+            y: targetY + CGFloat(examples[index].minuteOffset) * 0.9
         )
     }
 
     @MainActor
     private func revealNights() async {
+        let totalDotCount = inconsistentExamples.count + consistentExamples.count
+
         if reduceMotion {
-            revealedNightCount = examples.count
+            revealedDotCount = totalDotCount
             return
         }
 
-        revealedNightCount = 0
-        for count in 1...examples.count {
-            try? await Task.sleep(for: count == 1 ? .milliseconds(160) : .milliseconds(95))
+        revealedDotCount = 0
+        for count in 1...totalDotCount {
+            let delay: Duration
+            if count == 1 {
+                delay = .milliseconds(160)
+            } else if count == inconsistentExamples.count + 1 {
+                delay = .milliseconds(210)
+            } else {
+                delay = .milliseconds(85)
+            }
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
-                revealedNightCount = count
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.66)) {
+                revealedDotCount = count
             }
         }
     }
@@ -206,6 +226,52 @@ struct OnboardingSleepPatternExplainer: View {
 private struct NightExample {
     let day: String
     let minuteOffset: Int
+    let status: SleepWindowStatus
+}
+
+private struct SleepRoutineDot: View {
+    let color: Color
+    let isVisible: Bool
+
+    var body: some View {
+        Circle()
+            .fill(isVisible ? color : Color.clear)
+            .frame(width: 14, height: 14)
+            .overlay {
+                Circle()
+                    .stroke(Color.white, lineWidth: 2.5)
+            }
+            .shadow(color: color.opacity(isVisible ? 0.24 : 0), radius: 4, y: 2)
+            .scaleEffect(isVisible ? 1 : 0.25)
+            .opacity(isVisible ? 1 : 0)
+    }
+}
+
+private enum SleepWindowStatus {
+    case inWindow
+    case nearMiss
+    case moderateMiss
+    case farMiss
+
+    func color(inWindow: Color) -> Color {
+        switch self {
+        case .inWindow:
+            inWindow
+        case .nearMiss:
+            SleepWindowPalette.nearMiss
+        case .moderateMiss:
+            SleepWindowPalette.moderateMiss
+        case .farMiss:
+            SleepWindowPalette.farMiss
+        }
+    }
+}
+
+private enum SleepWindowPalette {
+    static let neutral = KoalaTheme.inkSub
+    static let nearMiss = KoalaTheme.sky
+    static let moderateMiss = KoalaTheme.lavender
+    static let farMiss = KoalaTheme.plum
 }
 
 #Preview {

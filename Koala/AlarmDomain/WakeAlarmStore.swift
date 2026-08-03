@@ -1,6 +1,108 @@
 import Foundation
 import SwiftUI
 
+enum WakeAlarmDemoFixture {
+    struct Run {
+        let id: WakeRunID
+        let dayOffset: Int
+        let wakeHour: Int
+        let wakeMinute: Int
+        let missionDelay: TimeInterval
+        let finishDelay: TimeInterval
+        let energy: Int
+    }
+
+    static let runs = [
+        Run(
+            id: WakeRunID(UUID(uuidString: "7B232370-B452-4BDC-A581-DB5A29E8AF01")!),
+            dayOffset: 0,
+            wakeHour: 7,
+            wakeMinute: 8,
+            missionDelay: 52,
+            finishDelay: 182,
+            energy: 4
+        ),
+        Run(
+            id: WakeRunID(UUID(uuidString: "7B232370-B452-4BDC-A581-DB5A29E8AF02")!),
+            dayOffset: 1,
+            wakeHour: 6,
+            wakeMinute: 49,
+            missionDelay: 67,
+            finishDelay: 235,
+            energy: 3
+        ),
+        Run(
+            id: WakeRunID(UUID(uuidString: "7B232370-B452-4BDC-A581-DB5A29E8AF03")!),
+            dayOffset: 2,
+            wakeHour: 7,
+            wakeMinute: 12,
+            missionDelay: 43,
+            finishDelay: 149,
+            energy: 5
+        ),
+        Run(
+            id: WakeRunID(UUID(uuidString: "7B232370-B452-4BDC-A581-DB5A29E8AF04")!),
+            dayOffset: 3,
+            wakeHour: 7,
+            wakeMinute: 3,
+            missionDelay: 81,
+            finishDelay: 268,
+            energy: 3
+        ),
+        Run(
+            id: WakeRunID(UUID(uuidString: "7B232370-B452-4BDC-A581-DB5A29E8AF05")!),
+            dayOffset: 4,
+            wakeHour: 7,
+            wakeMinute: 16,
+            missionDelay: 58,
+            finishDelay: 196,
+            energy: 4
+        )
+    ]
+
+    /// Two completed, offline-recorded alarms on the same morning. This mirrors the
+    /// valid production state where alarm history exists but sleep tracking was optional
+    /// and no `SleepNight` was created.
+    static let alarmOnlyRuns = [
+        Run(
+            id: WakeRunID(UUID(uuidString: "8A232370-B452-4BDC-A581-DB5A29E8AF01")!),
+            dayOffset: 0,
+            wakeHour: 8,
+            wakeMinute: 0,
+            missionDelay: 18,
+            finishDelay: 27 * 60 + 57,
+            energy: 2
+        ),
+        Run(
+            id: WakeRunID(UUID(uuidString: "8A232370-B452-4BDC-A581-DB5A29E8AF02")!),
+            dayOffset: 0,
+            wakeHour: 9,
+            wakeMinute: 0,
+            missionDelay: 8,
+            finishDelay: 22,
+            energy: 2
+        )
+    ]
+
+    static func ringingDate(
+        for run: Run,
+        referenceDate: Date = .now,
+        calendar: Calendar = .current
+    ) -> Date {
+        let day = calendar.date(
+            byAdding: .day,
+            value: -run.dayOffset,
+            to: calendar.startOfDay(for: referenceDate)
+        ) ?? referenceDate
+        return calendar.date(
+            bySettingHour: run.wakeHour,
+            minute: run.wakeMinute,
+            second: 0,
+            of: day
+        ) ?? day
+    }
+}
+
 /// Owns Koala's alarm definitions and in-progress wake missions independently from
 /// the legacy sleep-tracking blob. Every successful mutation is persisted before it
 /// is published so a terminated app can resume the same mission without awarding XP
@@ -59,26 +161,111 @@ final class WakeAlarmStore: ObservableObject {
             migrationKey: migrationKey
         )
 
-        if AppConfiguration.seedDemo,
+        if AppConfiguration.alarmOnlyStatsSnapshot {
+            store.seedAlarmOnlyStatsFixture()
+        } else if AppConfiguration.seedDemo,
            let time = try? AlarmLocalTime(hour: 7, minute: 15),
            let schedule = try? RepeatingAlarmSchedule(
                time: time,
                weekdays: Set(AlarmWeekday.allCases)
+           ),
+           let objectHunt = try? ObjectHuntConfiguration(
+               targetPool: Set([.waterBottle])
            ) {
-            let alarm = WakeAlarm(
+            var alarm = WakeAlarm(
                 label: "Morning reset",
-                isEnabled: false,
+                isEnabled: true,
                 schedule: .repeating(schedule),
                 sound: AlarmSoundSelection(
                     soundID: AlarmSoundID(AlarmSound.defaultID)
                 ),
-                wakeMission: .objectHunt(.allV1Targets),
+                wakeMission: .objectHunt(objectHunt),
                 isSleepTrackingEnabled: true
             )
-            try? store.add(alarm)
+            try? store.commit { state in
+                try state.addAlarm(alarm)
+                for fixture in WakeAlarmDemoFixture.runs {
+                    let ringingAt = WakeAlarmDemoFixture.ringingDate(for: fixture)
+                    _ = try state.scheduleWakeRun(
+                        for: alarm.id,
+                        id: fixture.id,
+                        scheduledFor: ringingAt,
+                        createdAt: ringingAt.addingTimeInterval(-5 * 60)
+                    )
+                    _ = try state.transitionWakeRun(
+                        withID: fixture.id,
+                        to: .ringing,
+                        at: ringingAt
+                    )
+                    _ = try state.transitionWakeRun(
+                        withID: fixture.id,
+                        to: .mission,
+                        at: ringingAt.addingTimeInterval(fixture.missionDelay)
+                    )
+                    _ = try state.completeWakeRun(
+                        withID: fixture.id,
+                        verificationOutcome: .verifiedOnline,
+                        at: ringingAt.addingTimeInterval(fixture.finishDelay)
+                    )
+                }
+
+                // The fixture contains completed history, but its saved alarm stays
+                // disabled so UI-test launches never register a real system alarm.
+                alarm.isEnabled = false
+                try state.updateAlarm(alarm)
+            }
         }
 
         return store
+    }
+
+    private func seedAlarmOnlyStatsFixture() {
+        guard let objectHunt = try? ObjectHuntConfiguration(targetPool: [.book]) else {
+            return
+        }
+
+        try? commit { state in
+            for (index, fixture) in WakeAlarmDemoFixture.alarmOnlyRuns.enumerated() {
+                let ringingAt = WakeAlarmDemoFixture.ringingDate(for: fixture)
+                var alarm = WakeAlarm(
+                    label: index == 0 ? "Morning reset" : "Morning alarm",
+                    isEnabled: true,
+                    schedule: .oneTime(OneTimeAlarmSchedule(fireDate: ringingAt)),
+                    sound: AlarmSoundSelection(
+                        soundID: AlarmSoundID(AlarmSound.defaultID)
+                    ),
+                    wakeMission: .objectHunt(objectHunt),
+                    wakeCheckDelay: index == 0 ? .fiveMinutes : .tenMinutes,
+                    isSleepTrackingEnabled: index == 0
+                )
+                try state.addAlarm(alarm)
+                _ = try state.scheduleWakeRun(
+                    for: alarm.id,
+                    id: fixture.id,
+                    scheduledFor: ringingAt,
+                    createdAt: ringingAt.addingTimeInterval(-5 * 60)
+                )
+                _ = try state.transitionWakeRun(
+                    withID: fixture.id,
+                    to: .ringing,
+                    at: ringingAt
+                )
+                _ = try state.transitionWakeRun(
+                    withID: fixture.id,
+                    to: .mission,
+                    at: ringingAt.addingTimeInterval(fixture.missionDelay)
+                )
+                _ = try state.completeWakeRun(
+                    withID: fixture.id,
+                    verificationOutcome: .bypassedUnavailable,
+                    at: ringingAt.addingTimeInterval(fixture.finishDelay)
+                )
+
+                // These past one-time fixtures should never register a future alarm.
+                alarm.isEnabled = false
+                try state.updateAlarm(alarm)
+            }
+        }
     }
 
     var alarms: [WakeAlarm] {
@@ -185,6 +372,29 @@ final class WakeAlarmStore: ObservableObject {
         }
         alarm.isEnabled = isEnabled
         try update(alarm)
+    }
+
+    /// Disables every enabled alarm in one persisted mutation and returns only the
+    /// definitions that changed. Keeping the definitions lets a former subscriber
+    /// recover their setup after renewing without allowing an expired schedule to fire.
+    @discardableResult
+    func disableAllEnabledAlarms() throws -> [WakeAlarm] {
+        let enabledAlarmIDs = Set(
+            alarms.lazy.filter(\.isEnabled).map(\.id)
+        )
+        guard !enabledAlarmIDs.isEmpty else { return [] }
+
+        try commit { state in
+            for id in enabledAlarmIDs {
+                guard var alarm = state.alarm(withID: id) else {
+                    throw AlarmDomainError.alarmNotFound(id)
+                }
+                alarm.isEnabled = false
+                try state.updateAlarm(alarm)
+            }
+        }
+
+        return alarms.filter { enabledAlarmIDs.contains($0.id) }
     }
 
     /// Returns an existing nonterminal occurrence for an idempotent intent callback,

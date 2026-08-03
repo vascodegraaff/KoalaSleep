@@ -178,6 +178,201 @@ struct HomeCard<Content: View>: View {
     }
 }
 
+/// The folding, pinned-header card used by Home and other vertically scrolling
+/// feeds. The caller supplies the scroll viewport's top edge in global space so
+/// the body fold stays attached to the pinned header during drag and deceleration.
+struct KoalaFoldingCard<Content: View>: View {
+    let title: String
+    let trailing: String?
+    let clipTopY: CGFloat
+    let maxWidth: CGFloat?
+    @ViewBuilder private let content: () -> Content
+
+    init(
+        title: String,
+        trailing: String? = nil,
+        clipTopY: CGFloat,
+        maxWidth: CGFloat? = KoalaFoldingCardLayout.columnMaxWidth,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.title = title
+        self.trailing = trailing
+        self.clipTopY = clipTopY
+        self.maxWidth = maxWidth
+        self.content = content
+    }
+
+    var body: some View {
+        Section {
+            foldingBody
+                .padding(.bottom, KoalaFoldingCardLayout.interCardSpacing)
+        } header: {
+            foldingHeader
+        }
+    }
+
+    private var foldingHeader: some View {
+        let viewportTop = clipTopY
+
+        return HStack(spacing: 12) {
+            Text(title)
+                .font(KoalaTypography.textStyle(.sectionTitle))
+                .foregroundStyle(KoalaTheme.ink)
+
+            Spacer(minLength: 8)
+
+            if let trailing {
+                Text(trailing)
+                    .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .padding(.horizontal, KoalaFoldingCardLayout.horizontalContentPadding)
+        .frame(maxWidth: .infinity, minHeight: KoalaFoldingCardLayout.foldedHeaderHeight)
+        .background(
+            KoalaTheme.cardSurface,
+            in: RoundedRectangle(
+                cornerRadius: KoalaFoldingCardLayout.cardCornerRadius,
+                style: .continuous
+            )
+        )
+        .padding(.horizontal, KoalaFoldingCardLayout.horizontalScreenPadding)
+        .frame(maxWidth: maxWidth)
+        .frame(maxWidth: .infinity)
+        .compositingGroup()
+        .visualEffect { content, proxy in
+            let exitProgress = min(
+                1,
+                max(
+                    0,
+                    (
+                        viewportTop
+                            - proxy.frame(in: .global).minY
+                            - KoalaFoldingCardLayout.headerExitStartOffset
+                    )
+                        / (
+                            KoalaFoldingCardLayout.headerExitDistance
+                                - KoalaFoldingCardLayout.headerExitStartOffset
+                        )
+                )
+            )
+            let easedExitProgress = exitProgress
+                * exitProgress
+                * (3 - (2 * exitProgress))
+
+            return content
+                .blur(
+                    radius: KoalaFoldingCardLayout.headerExitBlurRadius
+                        * easedExitProgress
+                )
+                .opacity(1 - easedExitProgress)
+        }
+        .zIndex(2)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var foldingBody: some View {
+        let bodyShape = UnevenRoundedRectangle(
+            topLeadingRadius: 0,
+            bottomLeadingRadius: KoalaFoldingCardLayout.cardCornerRadius,
+            bottomTrailingRadius: KoalaFoldingCardLayout.cardCornerRadius,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+
+        return VStack(spacing: 0) {
+            Rectangle()
+                .fill(KoalaTheme.cardTrack)
+                .frame(height: KoalaFoldingCardLayout.dividerHeight)
+                .padding(.horizontal, KoalaFoldingCardLayout.horizontalContentPadding)
+                .padding(.top, KoalaFoldingCardLayout.headerBodyOverlap)
+
+            content()
+                .padding(.horizontal, KoalaFoldingCardLayout.horizontalContentPadding)
+                .padding(.top, KoalaFoldingCardLayout.contentTopSpacing)
+                .padding(.bottom, KoalaFoldingCardLayout.contentBottomSpacing)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(KoalaTheme.cardSurface)
+        .clipShape(bodyShape)
+        .padding(.horizontal, KoalaFoldingCardLayout.horizontalScreenPadding)
+        .frame(maxWidth: maxWidth)
+        .frame(maxWidth: .infinity)
+        .mask {
+            GeometryReader { proxy in
+                let foldedTop = max(
+                    0,
+                    clipTopY
+                        + KoalaFoldingCardLayout.headerBodyOverlap
+                        - proxy.frame(in: .global).minY
+                )
+
+                KoalaFoldingCardBodyMask(
+                    foldedTop: foldedTop,
+                    cornerRadius: KoalaFoldingCardLayout.cardCornerRadius
+                )
+            }
+        }
+        .padding(.top, -KoalaFoldingCardLayout.headerBodyOverlap)
+    }
+}
+
+enum KoalaFoldingCardLayout {
+    static let columnMaxWidth: CGFloat = 408
+    static let cardCornerRadius: CGFloat = 28
+    static let horizontalScreenPadding: CGFloat = 12
+    static let horizontalContentPadding: CGFloat = 18
+    static let foldedHeaderHeight: CGFloat = 60
+    // Cover the complete continuous corner arc so the header/body join cannot
+    // expose a tiny side notch at device scale.
+    static let headerBodyOverlap: CGFloat = cardCornerRadius
+    static let headerExitDistance: CGFloat = foldedHeaderHeight
+    // Keep the header opaque while the attached body clears its underlap;
+    // otherwise that opaque body edge reads as a second, slower fade.
+    static let headerExitStartOffset: CGFloat = cardCornerRadius - 4
+    static let headerExitBlurRadius: CGFloat = 10
+    static let dividerHeight: CGFloat = 1
+    static let contentTopSpacing: CGFloat = 12
+    static let contentBottomSpacing: CGFloat = 18
+    static let interCardSpacing: CGFloat = 8
+}
+
+private struct KoalaFoldingCardBodyMask: Shape {
+    var foldedTop: CGFloat
+    let cornerRadius: CGFloat
+
+    var animatableData: CGFloat {
+        get { foldedTop }
+        set { foldedTop = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let visibleTop = min(max(rect.minY, foldedTop), rect.maxY)
+        let visibleRect = CGRect(
+            x: rect.minX,
+            y: visibleTop,
+            width: rect.width,
+            height: max(0, rect.maxY - visibleTop)
+        )
+        let foldProgress = min(1, max(0, foldedTop / cornerRadius))
+        let visibleCornerRadius = min(
+            cornerRadius * foldProgress,
+            visibleRect.height / 2
+        )
+
+        return UnevenRoundedRectangle(
+            topLeadingRadius: visibleCornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: visibleCornerRadius,
+            style: .continuous
+        )
+        .path(in: visibleRect)
+    }
+}
+
 struct KoalaHeader: View {
     let eyebrow: String
     let title: String

@@ -303,7 +303,7 @@ struct AccountView: View {
     }
 
     private var challengesPreviewCard: some View {
-        let items = Achievement.all(for: store)
+        let items = Achievement.all(for: store, wakeRuns: wakeAlarms.state.wakeRuns)
         let unlocked = items.filter(\.isUnlocked).count
 
         return NavigationLink(value: ProfileRoute.challenges) {
@@ -363,7 +363,7 @@ struct AccountView: View {
 
     /// One recent win + the next two closest to unlocking (falls back to fill three).
     private var featuredChallenges: [Achievement] {
-        let items = Achievement.all(for: store)
+        let items = Achievement.all(for: store, wakeRuns: wakeAlarms.state.wakeRuns)
         let unlocked = items.filter(\.isUnlocked)
         let inProgress = items.filter { !$0.isUnlocked }.sorted { $0.progress > $1.progress }
 
@@ -436,10 +436,11 @@ private enum ProfileSheet: String, Identifiable {
 /// tapping the Profile's Challenges card.
 struct ChallengesBoardView: View {
     @EnvironmentObject private var store: KoalaStore
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let items = Achievement.all(for: store)
+        let items = Achievement.all(for: store, wakeRuns: wakeAlarms.state.wakeRuns)
         let earned = items.filter(\.isUnlocked)
         let inProgress = items.filter { !$0.isUnlocked }.sorted { $0.progress > $1.progress }
 
@@ -585,9 +586,15 @@ struct Achievement: Identifiable {
 extension Achievement {
     /// The full ordered set of challenge badges, computed from real store data.
     @MainActor
-    static func all(for store: KoalaStore) -> [Achievement] {
+    static func all(
+        for store: KoalaStore,
+        wakeRuns: [WakeRun] = []
+    ) -> [Achievement] {
         let nights = store.nights
         let count = nights.count
+        let completedWakeQuestCount = wakeRuns.filter {
+            $0.state == .complete && $0.awardsQuestXP
+        }.count
         let bestScore = nights.map(\.quality).max() ?? 0
         let bestStreak = longestStreak(nights)
         let goalHours = store.alarmSettings.sleepGoalHours
@@ -608,6 +615,7 @@ extension Achievement {
         let wakeTimeCluster = bestWakeTimeCluster(nights, toleranceMinutes: 30, calendar: calendar)
 
         return [
+            firstWakeQuest(completedCount: completedWakeQuestCount),
             Achievement(
                 id: "first-night",
                 title: "First night",
@@ -794,6 +802,21 @@ extension Achievement {
                 targetValue: 3
             )
         ]
+    }
+
+    static func firstWakeQuest(completedCount: Int) -> Achievement {
+        Achievement(
+            id: "first-wake-quest",
+            title: "First wake quest",
+            detail: "Complete your first verified Morning Quest",
+            symbol: "checkmark.seal.fill",
+            assetName: "Achievement-first-wake-quest",
+            tint: KoalaTheme.goodGreen,
+            progress: Double(min(max(completedCount, 0), 1)),
+            valueLabel: completedCount >= 1 ? "Unlocked" : "0 / 1",
+            currentValue: completedCount,
+            targetValue: 1
+        )
     }
 
     /// Longest run of consecutive calendar days that have a tracked night — used so a

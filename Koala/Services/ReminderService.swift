@@ -13,8 +13,8 @@ final class ReminderService: NSObject, ObservableObject {
     @Published private(set) var state: ReminderState = .idle
 
     /// Flipped to `true` when a wake-alarm notification presents in the foreground or
-    /// is tapped. The UI observes this to route the user straight to the morning
-    /// summary so they can end + save the session. Reset by the observer.
+    /// is tapped. The UI observes this to route the user into the wake flow so the
+    /// active sleep session can be ended and saved. Reset by the observer.
     @Published var wakeAlarmTriggered = false
 
     /// Identifier for the evening wind-down nudge (fires ~8h before wake).
@@ -209,7 +209,7 @@ final class ReminderService: NSObject, ObservableObject {
 
 extension ReminderService: UNUserNotificationCenterDelegate {
     /// Present wake alarms (banner + sound) even while the app is in the foreground,
-    /// and flag a wake alarm so the UI can route to the morning summary.
+    /// and flag a wake alarm so the UI can route into the wake flow.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
@@ -223,8 +223,8 @@ extension ReminderService: UNUserNotificationCenterDelegate {
         return [.banner, .list]
     }
 
-    /// When the user taps a wake alarm, flag it so the UI opens the morning summary
-    /// where they can end the session and see their stats.
+    /// When the user taps a wake alarm, flag it so the UI opens the wake flow and can
+    /// finish any active sleep session.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Koala</string>
+	<string>Koala Sleep</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -20,7 +20,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleName</key>
-	<string>Koala</string>
+	<string>Koala Sleep</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -40,7 +40,7 @@
 	<key>MIXPANEL_PROJECT_TOKEN</key>
 	<string>$(MIXPANEL_PROJECT_TOKEN)</string>
 	<key>NSAlarmKitUsageDescription</key>
-	<string>Koala uses alarms to wake you at the time you choose and begin your selected wake-up quest.</string>
+	<string>Koala Sleep uses alarms to wake you on time.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Koala uses the camera for photo quests and silent Handstand clips, then sends only the capture you make through Koala's secure service to Gemini for verification.</string>
 	<key>NSMicrophoneUsageDescription</key>

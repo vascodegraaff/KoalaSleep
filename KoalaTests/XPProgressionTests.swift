@@ -7,6 +7,7 @@ final class XPProgressionTests: XCTestCase {
         XCTAssertEqual(XPRewardKind.quest.xpValue, 10)
         XCTAssertEqual(XPRewardKind.sleepTracking.xpValue, 10)
         XCTAssertEqual(XPRewardKind.wakeMission.xpValue, 30)
+        XCTAssertEqual(XPRewardKind.wakeCheck.xpValue, 5)
         XCTAssertEqual(XPRewardKind.morningCheckIn.xpValue, 10)
         XCTAssertEqual(XPRewardKind.completeNightBonus.xpValue, 20)
         XCTAssertEqual(XPProgressionRules.maximumXPPerDay, 80)
@@ -96,6 +97,7 @@ final class XPProgressionTests: XCTestCase {
         _ = ledger.award(.quest, for: dayID, sourceEventID: XPSourceEventID("quest"))
         _ = ledger.award(.sleepTracking, for: dayID, sourceEventID: XPSourceEventID("tracking"))
         _ = ledger.award(.wakeMission, for: dayID, sourceEventID: XPSourceEventID("mission"))
+        _ = ledger.award(.wakeCheck, for: dayID, sourceEventID: XPSourceEventID("wake-check"))
         _ = ledger.award(.morningCheckIn, for: dayID, sourceEventID: XPSourceEventID("check-in"))
         _ = ledger.award(.completeNightBonus, for: dayID, sourceEventID: XPSourceEventID("bonus"))
 

@@ -595,7 +595,7 @@ private enum HandstandVideoCaptureEngineError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraUnavailable:
-            "A camera is not available for the Handstand quest."
+            "A camera is not available for the Handstand Morning Quest."
         case .cannotAddCameraInput:
             "The Handstand camera input could not be opened."
         case .cannotAddMovieOutput:

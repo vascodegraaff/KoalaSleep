@@ -12,33 +12,35 @@ final class KoalaSubscriptionTests: XCTestCase {
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["How your trial works"].waitForExistence(timeout: 12))
-        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["In 6 Days – Reminder"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["In 1 week – Billing Starts"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Annual"].exists)
+        XCTAssertTrue(app.staticTexts["Wake up 5x faster"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Annual"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["1-week free trial"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Then $34.99 / year"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["$2.92"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["What you get"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Weekly"].exists)
         XCTAssertTrue(app.buttons["See plans & pricing"].waitForExistence(timeout: 3))
         app.buttons["See plans & pricing"].tap()
 
-        XCTAssertTrue(app.staticTexts["Annual"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Weekly"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["1 week free"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Then $34.99 / year"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["$6.99 / week"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["No payment due today"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["No payment today. Easy to cancel."].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["Monthly"].exists)
+
+        let paywallScroll = app.scrollViews["paywall.scroll"]
+        XCTAssertTrue(paywallScroll.waitForExistence(timeout: 3))
+        paywallScroll.swipeUp()
         XCTAssertTrue(app.buttons["Start 1-week free trial"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Restore purchases"].waitForExistence(timeout: 3))
 
+        paywallScroll.swipeDown()
         let weeklyPlan = app.buttons["paywall.plan.fallback_weekly"]
         XCTAssertTrue(weeklyPlan.waitForExistence(timeout: 3))
         weeklyPlan.tap()
+        paywallScroll.swipeUp()
         XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["No payment due today"].exists)
-        XCTAssertTrue(
-            app.staticTexts["Get every Koala sleep tool with flexible premium access."]
-                .waitForExistence(timeout: 3)
-        )
+        XCTAssertFalse(app.staticTexts["No payment today. Easy to cancel."].exists)
+        XCTAssertTrue(app.staticTexts["Wake up 5x faster"].exists)
     }
 
     func testOnboardingPaywallCannotBeDismissed() {

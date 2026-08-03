@@ -58,6 +58,10 @@ struct WakeAlarmManagementHost: View {
                 // before AlarmKit finishes, launch/foreground reconciliation reapplies
                 // this exact configuration using the same stable identifier.
                 try await coordinator.apply(alarm)
+                AnalyticsService.shared.trackAlarmSet(
+                    alarm: alarm,
+                    previousAlarm: previousAlarm
+                )
             } catch {
                 if didPersistAttemptedAlarm {
                     await restoreAlarmAfterFailedApply(
@@ -93,7 +97,7 @@ struct WakeAlarmManagementHost: View {
     private func prepareObjectHuntCameraIfNeeded(for alarm: WakeAlarm) async throws {
         guard alarm.isEnabled else { return }
         switch alarm.wakeMission {
-        case .objectHunt, .makeBed, .handstand:
+        case .objectHunt, .makeBed, .handstand, .pool:
             break
         }
 
@@ -144,9 +148,9 @@ private enum WakeAlarmSetupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraDenied:
-            "Camera access is off. Enable Camera for Koala in Settings before turning on a photo quest."
+            "Camera access is off. Enable Camera for Koala in Settings before turning on a camera-based Morning Quest."
         case .cameraRestricted:
-            "Camera access is restricted on this iPhone, so photo quests cannot be enabled."
+            "Camera access is restricted on this iPhone, so camera-based Morning Quests cannot be enabled."
         case .cameraUnavailable(let message):
             message
         case .cameraNotReady:

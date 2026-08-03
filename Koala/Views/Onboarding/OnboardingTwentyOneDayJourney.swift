@@ -26,28 +26,28 @@ struct OnboardingTwentyOneDayPlan {
                 title: "Start small",
                 detail: self.firstHabit,
                 systemImage: "sparkles",
-                tint: KoalaTheme.teal
+                tint: OnboardingTheme.brand
             ),
             OnboardingJourneyMilestone(
                 day: 7,
                 title: "Review",
-                detail: "Notice what made \(self.selectedGoal.lowercased()) feel easier.",
+                detail: "See what made \(self.selectedGoal.lowercased()) easier.",
                 systemImage: "magnifyingglass",
-                tint: KoalaTheme.lavender
+                tint: OnboardingTheme.brand
             ),
             OnboardingJourneyMilestone(
                 day: 14,
                 title: "Adjust",
-                detail: "Keep what works and simplify what doesn’t.",
+                detail: "Keep what works.",
                 systemImage: "slider.horizontal.3",
-                tint: KoalaTheme.sky
+                tint: OnboardingTheme.brand
             ),
             OnboardingJourneyMilestone(
                 day: 21,
                 title: "Keep your rhythm",
-                detail: "Choose the steps worth carrying forward.",
+                detail: "Carry your best steps forward.",
                 systemImage: "checkmark.seal.fill",
-                tint: KoalaTheme.goodGreen
+                tint: OnboardingTheme.success
             )
         ]
     }
@@ -99,17 +99,12 @@ struct OnboardingTwentyOneDayJourney: View {
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
+        VStack {
             Text("Your 21-day practice")
                 .font(KoalaTypography.system(size: 38, weight: .black, design: .rounded))
                 .foregroundStyle(KoalaTheme.ink)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
-
-            Text("Swipe through four simple checkpoints.")
-                .font(KoalaTypography.style(.title3, weight: .medium))
-                .foregroundStyle(KoalaTheme.inkSub)
-                .multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)
     }
@@ -166,6 +161,7 @@ struct OnboardingTwentyOneDayJourney: View {
 
                 Image(systemName: milestone.systemImage)
                     .font(KoalaTypography.style(.headline, weight: .black))
+                    .symbolRenderingMode(.monochrome)
                     .foregroundStyle(milestone.tint)
                     .frame(width: 46, height: 46)
                     .background(milestone.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -183,13 +179,6 @@ struct OnboardingTwentyOneDayJourney: View {
             }
 
             Spacer(minLength: 0)
-
-            HStack(spacing: 7) {
-                Image(systemName: index == 0 ? "play.fill" : "arrow.right")
-                Text(index == 0 ? "Your first step" : "A planned check-in")
-            }
-            .font(KoalaTypography.style(.caption, weight: .bold))
-            .foregroundStyle(milestone.tint)
         }
         .padding(22)
         .frame(maxHeight: 270)
@@ -267,7 +256,7 @@ struct OnboardingTwentyOneDayJourney: View {
             selectedGoal: "Make my timing more consistent",
             firstHabit: "Same wake time"
         ),
-        continueTitle: "Build my plan",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }

@@ -95,7 +95,7 @@ final class ObjectHuntCameraService: ObservableObject {
         preflightState = .checking
 
         #if targetEnvironment(simulator)
-        preflightState = .unavailable("Photo quests need a physical device camera.")
+        preflightState = .unavailable("Camera-based Morning Quests need a physical device camera.")
         return preflightState
         #else
         guard ObjectHuntCaptureEngine.hasBackCamera else {
@@ -140,7 +140,7 @@ final class ObjectHuntCameraService: ObservableObject {
     /// Alarm audio is intentionally controlled by the wake-flow coordinator, not here.
     func start(target: ObjectHuntTarget) {
         guard preflight() == .ready else {
-            runState = .failed("Camera access must be ready before the photo quest can start.")
+            runState = .failed("Camera access must be ready before this Morning Quest can start.")
             return
         }
 

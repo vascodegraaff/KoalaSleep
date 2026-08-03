@@ -1,12 +1,14 @@
 import AVFoundation
 import SwiftUI
 
-/// Single-night statistics screen. Pick any night from the week strip (which
-/// expands into a full month calendar) and the whole page — score, sleep stages,
-/// key stats, sound events, and insight — describes that one night.
-/// All values come from real `KoalaStore` data.
+/// Selected-day statistics screen. Sleep metrics come from `KoalaStore`, while alarm,
+/// quest, Wake Check, and morning check-in history come from the persisted wake stores.
+/// A morning therefore remains visible even when sleep tracking was optional or off.
 struct StatisticsView: View {
     @EnvironmentObject private var store: KoalaStore
+    @EnvironmentObject private var progression: ProgressionStore
+    @EnvironmentObject private var wakeAlarms: WakeAlarmStore
+    @EnvironmentObject private var wakeCompletions: WakeCompletionStore
 
     @State private var selectedDay = Calendar.koalaWeek.startOfDay(for: Date())
     @State private var visibleMonth = Calendar.koalaWeek.startOfDay(for: Date())
@@ -20,6 +22,9 @@ struct StatisticsView: View {
     private var today: Date { cal.startOfDay(for: Date()) }
 
     private var selectedNight: SleepNight? { night(on: selectedDay) }
+    private var hasRecordedHistory: Bool {
+        !store.nights.isEmpty || !wakeAlarms.state.wakeRuns.isEmpty
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -30,17 +35,20 @@ struct StatisticsView: View {
                 // cards below scroll, so the whole screen can't be dragged/bounced.
                 VStack(spacing: 18) {
                     header
-                    if !store.nights.isEmpty {
+                    if hasRecordedHistory {
                         dateSelector
                     }
                 }
                 .padding(.horizontal, 16)
-                .animation(.snappy(duration: 0.32), value: isCalendarExpanded)
-                .animation(.snappy(duration: 0.28), value: selectedDay)
+                // Keep calendar expansion interruptible, but don't implicitly animate
+                // the whole pinned header every time the native pager commits a day.
+                .animation(.smooth(duration: 0.28), value: isCalendarExpanded)
 
-                if store.nights.isEmpty {
+                if !hasRecordedHistory {
                     ScrollView(showsIndicators: false) {
-                        NotEnoughDataView(message: "Track a night with Koala and your nightly score, sleep pattern, and stages will appear here.")
+                        NotEnoughDataView(
+                            message: "Track sleep or complete a Koala alarm and your morning history will appear here."
+                        )
                             .padding(.horizontal, 16)
                             .padding(.top, 8)
                     }
@@ -51,14 +59,18 @@ struct StatisticsView: View {
                     // over-drag when a day's content is short (`.basedOnSize`).
                     TabView(selection: $selectedDay) {
                         ForEach(dayWindow, id: \.self) { day in
-                            ScrollView(showsIndicators: false) {
-                                dayContent(for: day)
-                                    .padding(.horizontal, 16)
+                            GeometryReader { pageGeometry in
+                                ScrollView(showsIndicators: false) {
+                                    dayContent(
+                                        for: day,
+                                        clipTopY: pageGeometry.frame(in: .global).minY
+                                    )
                                     // Clear the floating tab bar (the page doesn't inherit
                                     // the tab bar's bottom safe-area inset).
                                     .padding(.bottom, 96)
+                                }
+                                .scrollBounceBehavior(.basedOnSize)
                             }
-                            .scrollBounceBehavior(.basedOnSize)
                             .tag(day)
                         }
                     }
@@ -75,8 +87,8 @@ struct StatisticsView: View {
         }
         .onAppear {
             guard !didInitSelection else { return }
-            if let last = store.lastNight {
-                selectedDay = last.sleepDay(calendar: cal)
+            if let latestRecordedDay {
+                selectedDay = latestRecordedDay
                 visibleMonth = selectedDay
             }
             didInitSelection = true
@@ -84,7 +96,9 @@ struct StatisticsView: View {
         .onChange(of: selectedDay) { _, _ in
             // One light tick per day change — covers both swipes and date-strip taps.
             Haptics.impact(.light)
-            selectedSoundEventID = nil
+            if selectedSoundEventID != nil {
+                selectedSoundEventID = nil
+            }
             recordingPlayer.stop()
         }
         .alert(item: $nightPendingDeletion) { night in
@@ -104,10 +118,8 @@ struct StatisticsView: View {
     private var header: some View {
         HStack(alignment: .center) {
             Button {
-                withAnimation(.snappy(duration: 0.32)) {
-                    if !isCalendarExpanded { visibleMonth = selectedDay }
-                    isCalendarExpanded.toggle()
-                }
+                if !isCalendarExpanded { visibleMonth = selectedDay }
+                isCalendarExpanded.toggle()
             } label: {
                 HStack(spacing: 8) {
                     Text(isCalendarExpanded ? monthYearLabel(visibleMonth) : dayControlLabel(selectedDay))
@@ -152,12 +164,13 @@ struct StatisticsView: View {
     private var dateSelector: some View {
         if isCalendarExpanded {
             monthCalendar
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .move(edge: .top)),
-                    removal: .opacity
-                ))
+                // A pure fade reverses cleanly when the control is tapped again
+                // mid-animation. Moving the conditional calendar also moved its
+                // sibling content and produced the visible double-image jitter.
+                .transition(.opacity)
         } else {
             weekStrip
+                .transition(.opacity)
         }
     }
 
@@ -167,6 +180,10 @@ struct StatisticsView: View {
                 weekDayCell(day)
             }
         }
+        // Native page swipes already provide their own interactive animation.
+        // Updating the week and selection highlight should commit once, without
+        // starting a second animation across the entire row.
+        .animation(nil, value: selectedDay)
     }
 
     private func weekDayCell(_ day: Date) -> some View {
@@ -282,9 +299,14 @@ struct StatisticsView: View {
     }
 
     /// Days the pager can swipe through: from the earliest tracked night (or ~6 weeks
-    /// back, whichever is earlier) up to today, always including the selected day.
+    /// back, whichever is earlier) or recorded alarm up to today, always including the
+    /// selected day.
     private var dayWindow: [Date] {
-        let earliest = store.nights.map { $0.sleepDay(calendar: cal) }.min()
+        let sleepDays = store.nights.map { $0.sleepDay(calendar: cal) }
+        let alarmDays = wakeAlarms.state.wakeRuns.map {
+            cal.startOfDay(for: $0.scheduledFor)
+        }
+        let earliest = (sleepDays + alarmDays).min()
         let defaultBack = cal.date(byAdding: .day, value: -42, to: today) ?? today
         var start = min(earliest ?? defaultBack, defaultBack)
         start = min(start, selectedDay)
@@ -303,61 +325,408 @@ struct StatisticsView: View {
         return days
     }
 
+    private var latestRecordedDay: Date? {
+        let sleepDays = store.nights.map { $0.sleepDay(calendar: cal) }
+        let alarmDays = wakeAlarms.state.wakeRuns.map {
+            cal.startOfDay(for: $0.scheduledFor)
+        }
+        return (sleepDays + alarmDays).max()
+    }
+
     // MARK: - Per-day content
 
     @ViewBuilder
-    private func dayContent(for day: Date) -> some View {
+    private func dayContent(for day: Date, clipTopY: CGFloat) -> some View {
+        let runs = recordedRuns(on: day)
+
         if let night = night(on: day) {
-            VStack(spacing: 18) {
-                heroCard(night)
-                stagesCard(night)
-                statGrid(night)
-                sleepSoundsCard(night)
-                insightCard(night)
+            statsFoldingCards(night, runs: runs, clipTopY: clipTopY)
+
+            VStack(spacing: 0) {
                 deleteNightButton(night)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+        } else if !runs.isEmpty {
+            alarmOnlyFoldingCards(runs, clipTopY: clipTopY)
         } else {
             emptyDayCard(for: day)
+                .padding(.horizontal, 16)
         }
     }
 
-    // MARK: - Hero (koala + score + status)
+    private func statsFoldingCards(
+        _ night: SleepNight,
+        runs: [WakeRun],
+        clipTopY: CGFloat
+    ) -> some View {
+        let baseline = personalScoreBaseline(for: night)
+
+        return LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+            KoalaFoldingCard(
+                title: "Sleep score",
+                trailing: baseline.map { signedScoreDelta(night.quality - $0.average) }
+                    ?? "First night",
+                clipTopY: clipTopY
+            ) {
+                personalDeltaCard(night, baseline: baseline)
+            }
+            .accessibilityIdentifier("stats.card.sleep-score")
+
+            KoalaFoldingCard(
+                title: "Sleep window",
+                trailing: night.wakeTime.formatted(.dateTime.weekday(.abbreviated).day()),
+                clipTopY: clipTopY
+            ) {
+                horizontalNightCard(night)
+            }
+            .accessibilityIdentifier("stats.card.sleep-window")
+
+            KoalaFoldingCard(
+                title: "Sleep stages",
+                trailing: night.phaseSummary.total > 0
+                    ? "\(timeAsleep(night).koalaDurationLabel) asleep"
+                    : "Not estimated",
+                clipTopY: clipTopY
+            ) {
+                if night.phaseSummary.total > 0 {
+                    stagesCard(night)
+                } else {
+                    StatsQuietEmptyState(
+                        symbol: "chart.xyaxis.line",
+                        title: "No stage estimate",
+                        detail: "Stage data is unavailable for this night."
+                    )
+                }
+            }
+            .accessibilityIdentifier("stats.card.sleep-stages")
+
+            recordedMorningFoldingCards(runs, clipTopY: clipTopY)
+        }
+    }
+
+    private func alarmOnlyFoldingCards(
+        _ runs: [WakeRun],
+        clipTopY: CGFloat
+    ) -> some View {
+        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+            KoalaFoldingCard(
+                title: "Sleep data",
+                trailing: "Not tracked",
+                clipTopY: clipTopY
+            ) {
+                StatsQuietEmptyState(
+                    symbol: "moon.zzz",
+                    title: "No sleep tracked",
+                    detail: "Your alarm records are still saved below."
+                )
+            }
+            .accessibilityIdentifier("stats.card.sleep-empty")
+
+            recordedMorningFoldingCards(runs, clipTopY: clipTopY)
+        }
+    }
+
+    @ViewBuilder
+    private func recordedMorningFoldingCards(
+        _ runs: [WakeRun],
+        clipTopY: CGFloat
+    ) -> some View {
+        let completedRuns = runs.filter { $0.state == .complete }
+
+        KoalaFoldingCard(
+            title: "Alarm history",
+            trailing: alarmHistoryTrailing(for: runs),
+            clipTopY: clipTopY
+        ) {
+            if runs.isEmpty {
+                StatsQuietEmptyState(
+                    symbol: "alarm",
+                    title: "No alarm run recorded",
+                    detail: "No Koala alarm is attached to this morning."
+                )
+            } else {
+                StatsRecordedAlarmList(
+                    records: runs.map { run in
+                        StatsRecordedAlarmSnapshot(
+                            run: run,
+                            completion: wakeCompletions.record(for: run.id)
+                        )
+                    }
+                )
+            }
+        }
+        .accessibilityIdentifier("stats.card.alarm-history")
+
+        KoalaFoldingCard(
+            title: "Morning energy",
+            trailing: energyTrailing(for: runs),
+            clipTopY: clipTopY
+        ) {
+            if runs.isEmpty {
+                StatsMorningEnergyCard(energy: nil)
+            } else if runs.count == 1 {
+                StatsMorningEnergyCard(energy: morningEnergy(for: runs[0]))
+            } else {
+                StatsMorningEnergyList(
+                    records: runs.map {
+                        StatsMorningEnergyRecord(
+                            id: $0.id,
+                            scheduledFor: $0.scheduledFor,
+                            energy: morningEnergy(for: $0)
+                        )
+                    }
+                )
+            }
+        }
+        .accessibilityIdentifier("stats.card.morning-energy")
+
+        KoalaFoldingCard(
+            title: "Morning quests",
+            trailing: completedRuns.isEmpty
+                ? "Not recorded"
+                : "\(completedRuns.count) recorded",
+            clipTopY: clipTopY
+        ) {
+            if completedRuns.isEmpty {
+                StatsQuietEmptyState(
+                    symbol: "checkmark.seal",
+                    title: "No completed quest",
+                    detail: "No Morning Quest is attached to this day."
+                )
+            } else {
+                VStack(spacing: 18) {
+                    ForEach(Array(completedRuns.enumerated()), id: \.element.id) { index, run in
+                        if completedRuns.count > 1 {
+                            Text("\(run.scheduledFor.koalaTimeLabel()) alarm")
+                                .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
+                                .tracking(0.7)
+                                .foregroundStyle(KoalaTheme.inkMuted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        completedQuestAwardCard(run: run)
+
+                        if index < completedRuns.count - 1 {
+                            Rectangle()
+                                .fill(KoalaTheme.cardTrack)
+                                .frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("stats.card.completed-quest")
+    }
+
+    // MARK: - Selected card compositions
+
+    private func personalDeltaCard(
+        _ night: SleepNight,
+        baseline: StatsScoreBaseline?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("THIS NIGHT")
+                        .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
+                        .tracking(0.7)
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                    Text("\(night.quality)")
+                        .font(KoalaTypography.system(size: 58, weight: .heavy, design: .rounded, role: .display))
+                        .foregroundStyle(KoalaTheme.ink)
+                        .monospacedDigit()
+                }
+
+                Spacer(minLength: 8)
+
+                if let baseline {
+                    VStack(alignment: .trailing, spacing: 5) {
+                        Text("\(baseline.count)-NIGHT AVG")
+                            .font(KoalaTypography.system(size: 11, weight: .heavy, design: .rounded))
+                            .tracking(0.7)
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                        Text("\(baseline.average)")
+                            .font(KoalaTypography.system(size: 32, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                            .monospacedDigit()
+                    }
+                }
+            }
+
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.cardTrack)
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.iris)
+                        .frame(width: geometry.size.width * CGFloat(min(1, max(0, Double(night.quality) / 100))))
+                }
+            }
+            .frame(height: 8)
+
+            if let baseline {
+                HStack {
+                    Text("Your range \(baseline.minimum)–\(baseline.maximum)")
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                    Spacer()
+                    Text(scoreRelationship(night.quality - baseline.average))
+                        .foregroundStyle(KoalaTheme.iris)
+                }
+                .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
+            } else {
+                Text("Your personal range starts with another tracked night.")
+                    .font(KoalaTypography.system(size: 12, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            baseline.map {
+                "Sleep score \(night.quality). Recent average \($0.average). \(scoreRelationship(night.quality - $0.average))."
+            } ?? "Sleep score \(night.quality). First tracked night."
+        )
+    }
+
+    private func horizontalNightCard(_ night: SleepNight) -> some View {
+        let asleep = timeAsleep(night)
+        let fraction = min(1, max(0, asleep / max(1, night.duration)))
+        let goalDeltaMinutes = Int(((asleep / 60) - store.alarmSettings.sleepGoalHours * 60).rounded())
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(night.duration.koalaDurationLabel)
+                    .font(KoalaTypography.system(size: 38, weight: .heavy, design: .rounded, role: .display))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .monospacedDigit()
+                Spacer(minLength: 8)
+                Text(goalDeltaMinutes == 0
+                     ? "on goal"
+                     : "\(goalDeltaMinutes > 0 ? "+" : "−")\(abs(goalDeltaMinutes))m goal")
+                    .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.iris)
+            }
+
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.cardTrack)
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.iris)
+                        .frame(width: geometry.size.width * CGFloat(fraction))
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.ink)
+                        .frame(width: max(12, geometry.size.width * CGFloat(min(0.12, 1 - fraction))))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            .frame(height: 15)
+
+            HStack {
+                Text(timeText(night.bedtime))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                Spacer()
+                Text("\(asleep.koalaDurationLabel) asleep")
+                    .foregroundStyle(KoalaTheme.ink)
+                Spacer()
+                Text(timeText(night.wakeTime))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+            }
+            .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "Sleep window \(night.duration.koalaDurationLabel), from \(timeText(night.bedtime)) to \(timeText(night.wakeTime)), \(asleep.koalaDurationLabel) asleep."
+        )
+    }
+
+    private func completedQuestAwardCard(run: WakeRun) -> some View {
+        let details = questDetails(for: run.wakeMission)
+        let xp = wakeCompletions.record(for: run.id)?.missionAwardedXP
+            ?? progression.awardedXP(sourceEventID: .wakeMission(runID: run.id))
+            ?? 0
+        let recordStatus = questRecordStatus(for: run)
+
+        return VStack(alignment: .leading, spacing: 17) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(details.title)
+                        .font(KoalaTypography.system(size: 25, weight: .heavy, design: .rounded, role: .display))
+                        .foregroundStyle(KoalaTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(details.detail)
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                }
+
+                Spacer(minLength: 10)
+
+                Image(systemName: "checkmark")
+                    .font(KoalaTypography.system(size: 17, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(KoalaTheme.ink, in: Circle())
+            }
+
+            Rectangle()
+                .fill(KoalaTheme.cardTrack)
+                .frame(height: 1)
+
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("QUEST RECORD")
+                        .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
+                        .tracking(0.7)
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                    Text(recordStatus)
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(KoalaTheme.iris)
+                }
+                Spacer()
+                if xp > 0 {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("+\(xp)")
+                            .font(KoalaTypography.system(size: 32, weight: .heavy, design: .rounded, role: .display))
+                            .foregroundStyle(KoalaTheme.ink)
+                            .monospacedDigit()
+                        Text("XP")
+                            .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KoalaTheme.iris)
+                    }
+                } else {
+                    Text("Saved")
+                        .font(KoalaTypography.system(size: 24, weight: .heavy, design: .rounded, role: .display))
+                        .foregroundStyle(KoalaTheme.ink)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(details.title) complete. \(details.detail). \(xp) experience points earned. \(recordStatus)."
+        )
+    }
+
+    // MARK: - Hero (score + status)
 
     private func heroCard(_ night: SleepNight) -> some View {
         let band = scoreBand(for: night.quality)
-        return HomeCard {
-            VStack(spacing: 10) {
-                Image("KoalaCharacter")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 96, height: 96)
-                    .background {
-                        Circle()
-                            .fill(RadialGradient(
-                                colors: [band.color.opacity(0.22), .clear],
-                                center: .center, startRadius: 4, endRadius: 92
-                            ))
-                            .frame(width: 188, height: 188)
-                    }
-                    .padding(.top, 4)
+        return VStack(spacing: 10) {
+            Text("\(night.quality)")
+                .font(KoalaTypography.system(size: 64, weight: .heavy, design: .rounded))
+                .foregroundStyle(KoalaTheme.ink)
+                .padding(.top, 2)
 
-                Text("\(night.quality)")
-                    .font(KoalaTypography.system(size: 64, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                    .padding(.top, 2)
+            Text(band.label)
+                .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
+                .foregroundStyle(band.color)
 
-                Text(band.label)
-                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
-                    .foregroundStyle(band.color)
-
-                Text(comparisonLabel(for: night))
-                    .font(KoalaTypography.system(size: 15, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .padding(.top, 2)
-                    .padding(.bottom, 4)
-            }
-            .frame(maxWidth: .infinity)
+            Text(comparisonLabel(for: night))
+                .font(KoalaTypography.system(size: 15, weight: .semibold))
+                .foregroundStyle(KoalaTheme.inkMuted)
+                .padding(.top, 2)
+                .padding(.bottom, 4)
         }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Key stats (2×2)
@@ -396,9 +765,10 @@ struct StatisticsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .background(KoalaTheme.cardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.16), radius: 12, y: 6)
+        .background(
+            KoalaTheme.cardTrack.opacity(0.56),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
     }
 
     // MARK: - Snoring / talking
@@ -407,36 +777,24 @@ struct StatisticsView: View {
         let events = night.soundEvents.sorted { $0.startDate < $1.startDate }
         let selectedEvent = selectedSoundEvent(in: events)
 
-        return HomeCard(padding: 20) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    cardTitle("Snoring & talking")
-                    Spacer()
-                    if !events.isEmpty {
-                        Text(soundCountLabel(events.count))
-                            .font(KoalaTypography.system(size: 12, weight: .bold))
-                            .foregroundStyle(KoalaTheme.inkMuted)
-                    }
-                }
+        return VStack(alignment: .leading, spacing: 14) {
+            if let recording = night.audioRecording {
+                fullRecordingPlaybackRow(night: night, recording: recording, events: events)
 
-                if let recording = night.audioRecording {
-                    fullRecordingPlaybackRow(night: night, recording: recording, events: events)
-
-                    if !events.isEmpty {
-                        soundEventList(night: night, recording: recording, events: events)
-                    }
-                } else if let selectedEvent {
-                    soundPlaybackPanel(night: night, recording: nil, event: selectedEvent, events: events)
-                    if events.count > 1 {
-                        soundEventList(night: night, recording: nil, events: events)
-                    }
-                } else {
-                    soundEmptyRow(
-                        symbol: "mic.slash.fill",
-                        title: "No audio playback",
-                        detail: "This night was saved before local audio recording was enabled."
-                    )
+                if !events.isEmpty {
+                    soundEventList(night: night, recording: recording, events: events)
                 }
+            } else if let selectedEvent {
+                soundPlaybackPanel(night: night, recording: nil, event: selectedEvent, events: events)
+                if events.count > 1 {
+                    soundEventList(night: night, recording: nil, events: events)
+                }
+            } else {
+                soundEmptyRow(
+                    symbol: "mic.slash.fill",
+                    title: "No audio playback",
+                    detail: "This night was saved before local audio recording was enabled."
+                )
             }
         }
     }
@@ -667,48 +1025,33 @@ struct StatisticsView: View {
     private func stagesCard(_ night: SleepNight) -> some View {
         let summary = night.phaseSummary
         if summary.total > 0 {
-            HomeCard(padding: 20) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("Sleep stages")
-                            .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
-                            .foregroundStyle(KoalaTheme.ink)
-                        Spacer(minLength: 8)
-                        Text("\(timeAsleep(night).koalaDurationLabel) asleep")
-                            .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundStyle(KoalaTheme.inkSub)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                SleepStageTimeline(night: night, order: stageOrder)
+                    .frame(height: 174)
 
-                    SleepStageTimeline(night: night, order: stageOrder)
-                        .frame(height: 174)
-                        .padding(.top, 18)
-
-                    HStack(alignment: .top, spacing: 8) {
-                        ForEach(stageOrder, id: \.self) { phase in
-                            VStack(alignment: .leading, spacing: 7) {
-                                HStack(spacing: 6) {
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                        .fill(stageColor(phase))
-                                        .frame(width: 10, height: 10)
-                                    Text(stageName(phase))
-                                        .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
-                                        .foregroundStyle(KoalaTheme.inkSub)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
-                                }
-                                Text(summary.duration(for: phase).koalaDurationLabel)
-                                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(KoalaTheme.ink)
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(stageOrder, id: \.self) { phase in
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack(spacing: 6) {
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(stageColor(phase))
+                                    .frame(width: 10, height: 10)
+                                Text(stageName(phase))
+                                    .font(KoalaTypography.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(KoalaTheme.inkSub)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
+                                    .minimumScaleFactor(0.8)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(summary.duration(for: phase).koalaDurationLabel)
+                                .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
+                                .foregroundStyle(KoalaTheme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.top, 16)
                 }
+                .padding(.top, 16)
             }
         }
     }
@@ -735,11 +1078,9 @@ struct StatisticsView: View {
             LinearGradient(
                 colors: [KoalaTheme.lavender.opacity(0.16), KoalaTheme.teal.opacity(0.12)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
-            )
+            ),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .background(KoalaTheme.cardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
     }
 
     private func emptyDayCard(for day: Date) -> some View {
@@ -775,12 +1116,6 @@ struct StatisticsView: View {
         .accessibilityLabel("Delete this night's data")
     }
 
-    private func cardTitle(_ text: String) -> some View {
-        Text(text)
-            .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
-            .foregroundStyle(KoalaTheme.inkMuted)
-    }
-
     // MARK: - Stage helpers (top-to-bottom chart order)
 
     private let stageOrder: [SleepPhaseKind] = [.awake, .rem, .core, .deep]
@@ -805,8 +1140,119 @@ struct StatisticsView: View {
 
     // MARK: - Derived values
 
+    private struct StatsScoreBaseline {
+        let average: Int
+        let minimum: Int
+        let maximum: Int
+        let count: Int
+    }
+
+    private struct StatsQuestDetails {
+        let title: String
+        let detail: String
+    }
+
     private func night(on day: Date) -> SleepNight? {
         store.nights.first { cal.isDate($0.sleepDay(calendar: cal), inSameDayAs: day) }
+    }
+
+    private func recordedRuns(on day: Date) -> [WakeRun] {
+        WakeAlarmPresentation.recordedRuns(
+            on: day,
+            from: wakeAlarms.state.wakeRuns,
+            calendar: cal
+        )
+    }
+
+    private func personalScoreBaseline(for night: SleepNight) -> StatsScoreBaseline? {
+        let scores = store.nights
+            .filter { $0.id != night.id && $0.wakeTime < night.wakeTime }
+            .sorted { $0.wakeTime > $1.wakeTime }
+            .prefix(7)
+            .map(\.quality)
+        guard !scores.isEmpty,
+              let minimum = scores.min(),
+              let maximum = scores.max()
+        else { return nil }
+        let average = Int((Double(scores.reduce(0, +)) / Double(scores.count)).rounded())
+        return StatsScoreBaseline(
+            average: average,
+            minimum: minimum,
+            maximum: maximum,
+            count: scores.count
+        )
+    }
+
+    private func alarmHistoryTrailing(for runs: [WakeRun]) -> String {
+        guard !runs.isEmpty else { return "Not recorded" }
+        guard runs.count == 1, let run = runs.first else {
+            return "\(runs.count) alarms"
+        }
+        return StatsWakeHistorySnapshot.make(run).durationLabel
+    }
+
+    private func energyTrailing(for runs: [WakeRun]) -> String {
+        guard !runs.isEmpty else { return "Not recorded" }
+        if runs.count == 1, let run = runs.first, let energy = morningEnergy(for: run) {
+            return "\(energy) / 5"
+        }
+        let answeredCount = runs.filter { morningEnergy(for: $0) != nil }.count
+        return answeredCount == 1 ? "1 check-in" : "\(answeredCount) check-ins"
+    }
+
+    private func morningEnergy(for run: WakeRun) -> Int? {
+        guard let record = wakeCompletions.record(for: run.id),
+              case let .answered(energy) = record.checkInState
+        else { return nil }
+        return energy
+    }
+
+    private func questDetails(for occurrence: WakeMissionOccurrence) -> StatsQuestDetails {
+        switch occurrence {
+        case let .objectHunt(objectHunt):
+            StatsQuestDetails(
+                title: "Object Hunt",
+                detail: objectHunt.selectedTarget.displayName
+            )
+        case .makeBed:
+            StatsQuestDetails(
+                title: "Make the Bed",
+                detail: "Morning reset verified"
+            )
+        case let .handstand(configuration):
+            StatsQuestDetails(
+                title: "Handstand",
+                detail: "\(configuration.holdDurationSeconds)-second hold"
+            )
+        }
+    }
+
+    private func questRecordStatus(for run: WakeRun) -> String {
+        switch run.questVerificationOutcome {
+        case .verifiedOnline:
+            "Verified"
+        case .bypassedUnavailable:
+            "Saved offline"
+        case .manualAttestation:
+            "Saved manually"
+        case nil:
+            "Recorded"
+        }
+    }
+
+    private func signedScoreDelta(_ delta: Int) -> String {
+        if delta == 0 { return "Usual" }
+        return "\(delta > 0 ? "+" : "−")\(abs(delta))"
+    }
+
+    private func scoreRelationship(_ delta: Int) -> String {
+        if delta >= 3 { return "above usual" }
+        if delta <= -3 { return "below usual" }
+        return "around usual"
+    }
+
+    private func timeText(_ date: Date) -> String {
+        date.koalaTimeLabel()
     }
 
     private func deleteNight(_ night: SleepNight) {
@@ -872,8 +1318,10 @@ struct StatisticsView: View {
     }
 
     private func nightDotColor(_ day: Date) -> Color? {
-        guard let night = night(on: day) else { return nil }
-        return scoreBand(for: night.quality).color
+        if let night = night(on: day) {
+            return scoreBand(for: night.quality).color
+        }
+        return recordedRuns(on: day).isEmpty ? nil : KoalaTheme.iris
     }
 
     // MARK: - Calendar helpers
@@ -923,7 +1371,7 @@ struct StatisticsView: View {
     }
 
     private func timeLabel(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+        date.koalaTimeLabel()
     }
 }
 
@@ -933,6 +1381,448 @@ extension Calendar {
         var calendar = Calendar.current
         calendar.firstWeekday = 2
         return calendar
+    }
+}
+
+private struct StatsWakeHistorySnapshot {
+    struct Event: Identifiable {
+        let id: String
+        let date: Date
+        let label: String
+    }
+
+    let events: [Event]
+    let timelineStart: Date
+    let timelineEnd: Date
+    let didFinish: Bool
+
+    var duration: TimeInterval {
+        max(0, timelineEnd.timeIntervalSince(timelineStart))
+    }
+
+    var durationLabel: String {
+        didFinish ? duration.koalaDurationLabel : "In progress"
+    }
+
+    static func make(_ run: WakeRun) -> StatsWakeHistorySnapshot {
+        var events: [Event] = []
+        if let ringingStartedAt = run.ringingStartedAt {
+            events.append(
+                Event(
+                    id: "ringing",
+                    date: ringingStartedAt,
+                    label: "rang"
+                )
+            )
+        } else {
+            events.append(
+                Event(
+                    id: "scheduled",
+                    date: run.scheduledFor,
+                    label: "scheduled"
+                )
+            )
+        }
+        if let missionStartedAt = run.missionStartedAt {
+            events.append(
+                Event(
+                    id: "mission",
+                    date: missionStartedAt,
+                    label: "quest"
+                )
+            )
+        }
+        if let finishedAt = run.finishedAt {
+            events.append(
+                Event(
+                    id: "finished",
+                    date: finishedAt,
+                    label: run.state == .complete ? "done" : "ended"
+                )
+            )
+        }
+        events.sort { $0.date < $1.date }
+        let start = events.first?.date ?? run.scheduledFor
+        let end = events.last?.date ?? start
+        return StatsWakeHistorySnapshot(
+            events: events,
+            timelineStart: start,
+            timelineEnd: end,
+            didFinish: run.finishedAt != nil
+        )
+    }
+}
+
+private struct StatsRecordedAlarmSnapshot: Identifiable {
+    let id: WakeRunID
+    let scheduledFor: Date
+    let state: WakeRunState
+    let history: StatsWakeHistorySnapshot
+    let wakeCheck: WakeCheckRecord?
+
+    init(run: WakeRun, completion: WakeCompletionRecord?) {
+        id = run.id
+        scheduledFor = run.scheduledFor
+        state = run.state
+        history = StatsWakeHistorySnapshot.make(run)
+        wakeCheck = completion?.wakeCheck
+    }
+
+    var statusLabel: String {
+        switch state {
+        case .scheduled:
+            "Scheduled"
+        case .ringing:
+            "Ringing"
+        case .mission:
+            "Quest in progress"
+        case .complete:
+            "Completed"
+        case .emergency:
+            "Ended early"
+        }
+    }
+
+    var statusColor: Color {
+        switch state {
+        case .complete:
+            KoalaTheme.iris
+        case .emergency:
+            KoalaTheme.coral
+        case .scheduled, .ringing, .mission:
+            KoalaTheme.amber
+        }
+    }
+}
+
+private struct StatsRecordedAlarmList: View {
+    let records: [StatsRecordedAlarmSnapshot]
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                VStack(alignment: .leading, spacing: 14) {
+                    if records.count > 1 {
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Text(record.scheduledFor.koalaTimeLabel())
+                                .font(KoalaTypography.system(size: 24, weight: .heavy, design: .rounded, role: .display))
+                                .foregroundStyle(KoalaTheme.ink)
+                                .monospacedDigit()
+                            Text(record.statusLabel)
+                                .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                                .foregroundStyle(record.statusColor)
+                            Spacer(minLength: 8)
+                            Text(record.history.durationLabel)
+                                .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(KoalaTheme.inkMuted)
+                        }
+                    }
+
+                    StatsTimeToWakeStrip(snapshot: record.history)
+
+                    if let wakeCheck = record.wakeCheck {
+                        StatsWakeCheckRow(record: wakeCheck)
+                    }
+                }
+
+                if index < records.count - 1 {
+                    Rectangle()
+                        .fill(KoalaTheme.cardTrack)
+                        .frame(height: 1)
+                }
+            }
+        }
+    }
+}
+
+private struct StatsWakeCheckRow: View {
+    let record: WakeCheckRecord
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "alarm.waves.left.and.right")
+                .font(KoalaTypography.system(size: 13, weight: .heavy))
+                .foregroundStyle(statusColor)
+                .frame(width: 30, height: 30)
+                .background(statusColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            Text("Wake Check")
+                .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                .foregroundStyle(KoalaTheme.ink)
+
+            Spacer(minLength: 8)
+
+            Text(statusLabel)
+                .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(statusColor)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, 11)
+        .frame(minHeight: 46)
+        .background(KoalaTheme.cardTrack.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wake Check \(statusLabel)")
+    }
+
+    private var statusLabel: String {
+        switch record.state {
+        case .pending:
+            "Scheduled \(record.scheduledFor.koalaTimeLabel())"
+        case .completed:
+            record.resolvedAt.map { "Completed \($0.koalaTimeLabel())" } ?? "Completed"
+        case .emergency:
+            "Ended early"
+        case .schedulingFailed:
+            "Not scheduled"
+        }
+    }
+
+    private var statusColor: Color {
+        switch record.state {
+        case .completed:
+            KoalaTheme.iris
+        case .pending:
+            KoalaTheme.amber
+        case .emergency, .schedulingFailed:
+            KoalaTheme.coral
+        }
+    }
+}
+
+private struct StatsTimeToWakeStrip: View {
+    let snapshot: StatsWakeHistorySnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(snapshot.durationLabel)
+                    .font(KoalaTypography.system(size: 38, weight: .heavy, design: .rounded, role: .display))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .monospacedDigit()
+                if snapshot.didFinish {
+                    Text("to finish")
+                        .font(KoalaTypography.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(KoalaTheme.inkMuted)
+                }
+            }
+
+            GeometryReader { geometry in
+                let trackCenterY: CGFloat = 12
+                let labelCenterY: CGFloat = 39
+                let markerPositions = snapshot.events.map {
+                    markerX(for: $0, width: geometry.size.width)
+                }
+
+                ZStack(alignment: .topLeading) {
+                    Capsule(style: .continuous)
+                        .fill(KoalaTheme.cardTrack)
+                        .frame(width: geometry.size.width, height: 8)
+                        .position(x: geometry.size.width / 2, y: trackCenterY)
+
+                    if snapshot.didFinish,
+                       let firstMarkerX = markerPositions.first,
+                       let lastMarkerX = markerPositions.last {
+                        Capsule(style: .continuous)
+                            .fill(KoalaTheme.iris.opacity(0.7))
+                            .frame(width: max(0, lastMarkerX - firstMarkerX), height: 8)
+                            .position(
+                                x: (firstMarkerX + lastMarkerX) / 2,
+                                y: trackCenterY
+                            )
+                    }
+
+                    ForEach(Array(snapshot.events.enumerated()), id: \.element.id) { index, event in
+                        let markerX = markerX(for: event, width: geometry.size.width)
+
+                        Circle()
+                            .fill(index == 0 ? KoalaTheme.ink : KoalaTheme.iris)
+                            .frame(width: 13, height: 13)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .position(x: markerX, y: trackCenterY)
+
+                        VStack(spacing: 5) {
+                            Text(event.date.koalaTimeLabel())
+                                .font(KoalaTypography.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(KoalaTheme.ink)
+                            Text(event.label)
+                                .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(KoalaTheme.inkMuted)
+                        }
+                        .fixedSize()
+                        .position(x: markerX, y: labelCenterY)
+                    }
+                }
+            }
+            .frame(height: 70)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private func markerX(for event: StatsWakeHistorySnapshot.Event, width: CGFloat) -> CGFloat {
+        guard snapshot.duration > 0 else { return width / 2 }
+        let fraction = event.date.timeIntervalSince(snapshot.timelineStart) / snapshot.duration
+        return min(width - 30, max(30, width * CGFloat(fraction)))
+    }
+
+    private var accessibilityLabel: String {
+        let events = snapshot.events
+            .map { "\($0.label) at \($0.date.koalaTimeLabel())" }
+            .joined(separator: ", ")
+        return "Alarm history. \(snapshot.durationLabel). \(events)."
+    }
+}
+
+private enum StatsMorningFeeling: Int {
+    case exhausted = 1
+    case tired
+    case okay
+    case refreshed
+    case energized
+
+    var title: String {
+        switch self {
+        case .exhausted: "Exhausted"
+        case .tired: "Tired"
+        case .okay: "Okay"
+        case .refreshed: "Refreshed"
+        case .energized: "Energized"
+        }
+    }
+
+    var accessibilityLabel: String {
+        "\(title), \(rawValue) out of 5"
+    }
+}
+
+private struct StatsMorningEnergyRecord: Identifiable {
+    let id: WakeRunID
+    let scheduledFor: Date
+    let energy: Int?
+}
+
+private struct StatsMorningEnergyList: View {
+    let records: [StatsMorningEnergyRecord]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(records) { record in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(record.scheduledFor.koalaTimeLabel())
+                            .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
+                            .foregroundStyle(KoalaTheme.ink)
+                            .monospacedDigit()
+                        Text("alarm")
+                            .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(KoalaTheme.inkMuted)
+                    }
+                    .frame(width: 62, alignment: .leading)
+
+                    HStack(spacing: 5) {
+                        ForEach(1...5, id: \.self) { value in
+                            Capsule(style: .continuous)
+                                .fill(
+                                    value <= (record.energy ?? 0)
+                                        ? KoalaTheme.iris
+                                        : KoalaTheme.cardTrack
+                                )
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 6)
+                        }
+                    }
+
+                    Text(feelingLabel(for: record.energy))
+                        .font(KoalaTypography.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(record.energy == nil ? KoalaTheme.inkMuted : KoalaTheme.iris)
+                        .frame(width: 64, alignment: .trailing)
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 58)
+                .background(KoalaTheme.cardTrack.opacity(0.62), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityLabel(for: record))
+            }
+        }
+    }
+
+    private func feelingLabel(for energy: Int?) -> String {
+        energy.flatMap(StatsMorningFeeling.init(rawValue:))?.title.lowercased()
+            ?? "not saved"
+    }
+
+    private func accessibilityLabel(for record: StatsMorningEnergyRecord) -> String {
+        let time = record.scheduledFor.koalaTimeLabel()
+        guard let feeling = record.energy.flatMap(StatsMorningFeeling.init(rawValue:)) else {
+            return "\(time) alarm. No morning energy check-in saved."
+        }
+        return "\(time) alarm. \(feeling.accessibilityLabel)."
+    }
+}
+
+private struct StatsMorningEnergyCard: View {
+    let energy: Int?
+
+    private let symbols = ["○", "◔", "◑", "◕", "●"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 7) {
+                ForEach(1...5, id: \.self) { value in
+                    Text(symbols[value - 1])
+                        .font(KoalaTypography.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundStyle(value == energy ? KoalaTheme.iris : KoalaTheme.inkMuted.opacity(0.42))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(
+                            value == energy ? KoalaTheme.iris.opacity(0.11) : KoalaTheme.cardTrack,
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                }
+            }
+
+            HStack {
+                Text(energy == nil ? "No check-in saved" : "Morning check-in")
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                Spacer()
+                if let energy, let feeling = StatsMorningFeeling(rawValue: energy) {
+                    Text(feeling.title.lowercased())
+                        .foregroundStyle(KoalaTheme.iris)
+                }
+            }
+            .font(KoalaTypography.system(size: 12, weight: .bold, design: .rounded))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            energy.flatMap(StatsMorningFeeling.init(rawValue:))?.accessibilityLabel
+                ?? "No morning energy check-in saved."
+        )
+    }
+}
+
+private struct StatsQuietEmptyState: View {
+    let symbol: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
+                .foregroundStyle(KoalaTheme.inkMuted)
+                .frame(width: 40, height: 40)
+                .background(KoalaTheme.cardTrack, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                Text(detail)
+                    .font(KoalaTypography.system(size: 12, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -979,7 +1869,7 @@ private struct SleepStageTimeline: View {
 
                 GeometryReader { geometry in
                     ForEach(Array(timeTicks.enumerated()), id: \.offset) { _, tick in
-                        Text(tick.formatted(date: .omitted, time: .shortened))
+                        Text(tick.koalaTimeLabel())
                             .font(KoalaTypography.system(size: 10, weight: .bold, design: .rounded))
                             .foregroundStyle(KoalaTheme.inkSub)
                             .fixedSize()
@@ -1377,12 +2267,20 @@ private final class SleepRecordingPlayer: NSObject, ObservableObject, AVAudioPla
     }
 
     func stop() {
+        guard player != nil || stopTask != nil || playingID != nil || playingEventID != nil else {
+            return
+        }
+
         stopTask?.cancel()
         stopTask = nil
         player?.stop()
         player = nil
-        playingID = nil
-        playingEventID = nil
+        if playingID != nil {
+            playingID = nil
+        }
+        if playingEventID != nil {
+            playingEventID = nil
+        }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

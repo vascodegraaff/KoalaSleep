@@ -6,6 +6,52 @@ import Foundation
 /// answer UI questions such as which enabled alarm is next and how a schedule should
 /// be described to the user.
 enum WakeAlarmPresentation {
+    static func alarmsOrderedByTime(
+        _ alarms: [WakeAlarm],
+        after date: Date = .now,
+        calendar: Calendar = .current
+    ) -> [WakeAlarm] {
+        alarms.sorted { left, right in
+            let leftDate = nextOccurrence(for: left, after: date, calendar: calendar)
+            let rightDate = nextOccurrence(for: right, after: date, calendar: calendar)
+
+            switch (leftDate, rightDate) {
+            case let (leftDate?, rightDate?):
+                return leftDate < rightDate
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return left.label.localizedCaseInsensitiveCompare(right.label) == .orderedAscending
+            }
+        }
+    }
+
+    static func recordedRuns(
+        on day: Date,
+        from runs: [WakeRun],
+        calendar: Calendar = .current
+    ) -> [WakeRun] {
+        runs
+            .filter { calendar.isDate($0.scheduledFor, inSameDayAs: day) }
+            .sorted { lhs, rhs in
+                if lhs.scheduledFor != rhs.scheduledFor {
+                    return lhs.scheduledFor < rhs.scheduledFor
+                }
+                return lhs.createdAt < rhs.createdAt
+            }
+    }
+
+    static func completedRuns(
+        on day: Date,
+        from runs: [WakeRun],
+        calendar: Calendar = .current
+    ) -> [WakeRun] {
+        recordedRuns(on: day, from: runs, calendar: calendar)
+            .filter { $0.state == .complete }
+    }
+
     static func nextEnabledAlarm(
         in alarms: [WakeAlarm],
         after date: Date = .now,
@@ -83,7 +129,7 @@ enum WakeAlarmPresentation {
             ) ?? referenceDate
         }
 
-        return date.formatted(date: .omitted, time: .shortened)
+        return date.koalaTimeLabel()
     }
 
     static func weekdaySummary(
@@ -150,6 +196,10 @@ enum WakeAlarmPresentation {
             return configuration.targetPool
         case .makeBed, .handstand:
             return []
+        case let .pool(pool):
+            return pool.missions.reduce(into: []) { result, mission in
+                result.formUnion(objectHuntTargets(from: mission))
+            }
         }
     }
 
@@ -164,6 +214,8 @@ enum WakeAlarmPresentation {
             return "Make the Bed · photo check"
         case let .handstand(configuration):
             return "Handstand · \(configuration.holdDurationSeconds)-second hold"
+        case let .pool(pool):
+            return "\(pool.missions.count) Morning Quests · rotation"
         }
     }
 
@@ -175,6 +227,8 @@ enum WakeAlarmPresentation {
             "Make the Bed"
         case .handstand:
             "Handstand"
+        case let .pool(pool):
+            "\(pool.missions.count) Morning Quest rotation"
         }
     }
 }

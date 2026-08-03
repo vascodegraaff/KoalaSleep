@@ -40,38 +40,55 @@ struct KoalaPaywallView: View {
         selectedPlan?.package
     }
 
+    private var featuredPlan: KoalaPaywallPlan? {
+        plans.first(where: \.isAnnual) ?? plans.first
+    }
+
+    private var secondaryPlans: [KoalaPaywallPlan] {
+        guard let featuredPlan else { return plans }
+        return plans.filter { $0.id != featuredPlan.id }
+    }
+
     var body: some View {
         ZStack {
-            KoalaTheme.nightSheetGradient.ignoresSafeArea()
+            KoalaPaywallPalette.canvas.ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    topBar
-                    hero
-                    if isPreparingPlans {
-                        loadingPlans
-                    } else if isShowingTrialTimeline {
-                        if context.personalization != nil {
-                            outcomeList
+                VStack(spacing: 0) {
+                    heroArtwork
+
+                    VStack(spacing: 20) {
+                        valueProposition
+
+                        if isPreparingPlans {
+                            loadingPlans
+                        } else {
+                            if let featuredPlan {
+                                featuredOffer(for: featuredPlan)
+                                if !secondaryPlans.isEmpty {
+                                    planDisclosure
+                                }
+                                if page == .plans {
+                                    planPicker
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                }
+                            } else {
+                                unavailablePlans
+                            }
+
+                            benefitComparison
+                            actions
+                            legalLinks
                         }
-                        trialTimeline
-                        timelineContinueButton
-                    } else {
-                        planPicker
-                        noPaymentDueNotice
-                        actions
-                        if context.personalization == nil {
-                            featureList
-                        }
-                        legalLinks
                     }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 2)
+                    .padding(.bottom, 32)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 18)
-                .padding(.bottom, 30)
             }
+            .accessibilityIdentifier("paywall.scroll")
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .interactiveDismissDisabled(context.source.requiresSubscription)
         .onAppear(perform: trackMixpanelPresentationIfNeeded)
         .task {
@@ -100,8 +117,44 @@ struct KoalaPaywallView: View {
         }
     }
 
+    private var heroArtwork: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(
+                colors: [
+                    Color(hex: 0xD7C8FF),
+                    Color(hex: 0xB9A4FA),
+                    KoalaTheme.iris.opacity(0.86),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            paywallSparkles
+
+            KoalaRiveTransientViewport(
+                mood: .victory,
+                contentScale: 2.18,
+                verticalOffset: 0.04
+            )
+            .frame(width: 292, height: 252)
+            .offset(y: 48)
+            .shadow(color: Color(hex: 0x5143AE).opacity(0.24), radius: 24, y: 14)
+
+            topBar
+                .padding(.horizontal, 22)
+                .padding(.top, 18)
+
+            KoalaPaywallCloudEdge()
+                .fill(KoalaPaywallPalette.canvas)
+                .frame(height: 82)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(height: 322)
+        .accessibilityElement(children: .contain)
+    }
+
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 12) {
             if page == .plans && plans.contains(where: { $0.freeTrialDuration != nil }) {
                 Button {
                     withAnimation(.snappy(duration: 0.34)) {
@@ -111,30 +164,30 @@ struct KoalaPaywallView: View {
                     Haptics.impact(.light)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(KoalaTypography.system(size: 16, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(.white.opacity(0.10), in: Circle())
+                        .font(KoalaTypography.symbol(size: 18, weight: .bold))
+                        .foregroundStyle(KoalaPaywallPalette.ink)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.58), in: Circle())
                         .overlay {
-                            Circle().stroke(.white.opacity(0.12), lineWidth: 1)
+                            Circle().stroke(.white.opacity(0.72), lineWidth: 1)
                         }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to trial timeline")
             } else if context.source.requiresSubscription {
-                Color.clear.frame(width: 38, height: 38)
+                Color.clear.frame(width: 44, height: 44)
             } else {
                 Button {
                     paywalls.dismiss()
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(KoalaTypography.system(size: 15, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(.white.opacity(0.10), in: Circle())
+                        .font(KoalaTypography.symbol(size: 18, weight: .bold))
+                        .foregroundStyle(KoalaPaywallPalette.ink)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.58), in: Circle())
                         .overlay {
-                            Circle().stroke(.white.opacity(0.12), lineWidth: 1)
+                            Circle().stroke(.white.opacity(0.72), lineWidth: 1)
                         }
                     }
                 .buttonStyle(.plain)
@@ -142,79 +195,174 @@ struct KoalaPaywallView: View {
             }
 
             Spacer()
-
-            Text(
-                isShowingTrialTimeline
-                    ? (context.personalization == nil ? "How your trial works" : "Your personalized plan")
-                    : "Koala Plus"
-            )
-                .font(KoalaTypography.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(KoalaTheme.secondaryText)
-                .lineLimit(1)
         }
     }
 
-    private var hero: some View {
-        VStack(spacing: 12) {
+    private var paywallSparkles: some View {
+        GeometryReader { proxy in
             ZStack {
-                KoalaRiveCharacter(mood: .victory)
-                    .frame(width: 228, height: 164)
-                    .scaleEffect(1.72)
-            }
-            .frame(width: 228, height: 164)
-            .clipped()
-            .shadow(color: KoalaTheme.lavender.opacity(0.34), radius: 26, y: 14)
+                Image(systemName: "star.fill")
+                    .font(KoalaTypography.symbol(size: 27, weight: .bold))
+                    .foregroundStyle(KoalaTheme.gold)
+                    .position(x: proxy.size.width * 0.14, y: 120)
 
-            VStack(spacing: 8) {
-                Text(heroTitle)
-                    .font(KoalaTypography.system(size: 36, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.78)
+                Image(systemName: "bolt.fill")
+                    .font(KoalaTypography.symbol(size: 29, weight: .bold))
+                    .foregroundStyle(Color(hex: 0xFFE382))
+                    .rotationEffect(.degrees(-9))
+                    .position(x: proxy.size.width * 0.86, y: 90)
 
-                if let heroSubtitle {
-                    Text(heroSubtitle)
-                        .font(KoalaTypography.system(size: 17, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Image(systemName: "sparkles")
+                    .font(KoalaTypography.symbol(size: 24, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .position(x: proxy.size.width * 0.83, y: 208)
+
+                Circle()
+                    .fill(.white.opacity(0.82))
+                    .frame(width: 10, height: 10)
+                    .position(x: proxy.size.width * 0.08, y: 218)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .center)
+        .accessibilityHidden(true)
+    }
+
+    private var valueProposition: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 7) {
+                Text("Koala Sleep")
+                    .font(KoalaTypography.system(size: 20, weight: .heavy, role: .display))
+                    .foregroundStyle(KoalaPaywallPalette.ink)
+
+                Text("Plus")
+                    .font(KoalaTypography.system(size: 16, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        LinearGradient(
+                            colors: [KoalaTheme.iris, KoalaTheme.lavender],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+            }
+
+            Text("Wake up \(Text("5x").foregroundColor(KoalaTheme.iris)) faster")
+                .font(KoalaTypography.system(size: 40, weight: .black, role: .display))
+                .foregroundStyle(KoalaPaywallPalette.ink)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.82)
+                .lineLimit(1)
+
+            if let personalization = context.personalization {
+                Text("Your \(personalization.wakeTime) alarm and \(personalization.wakeQuest) Morning Quest, ready together.")
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
+                    .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if context.feature != nil {
+                Text(context.title)
+                    .font(KoalaTypography.system(size: 15, weight: .semibold))
+                    .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
-    private var heroTitle: String {
-        if context.personalization != nil {
-            return isShowingTrialTimeline
-                ? "Keep your 21-day sleep reset"
-                : "Choose how to keep your plan"
-        }
-        if isShowingTrialTimeline, let duration = selectedPlan?.freeTrialDuration {
-            return "Start your \(duration.adjectiveText) free trial"
-        }
-        return context.title
-    }
+    private func featuredOffer(for plan: KoalaPaywallPlan) -> some View {
+        Button {
+            selectedPlanID = plan.id
+            Haptics.impact(.light)
+        } label: {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(spacing: 10) {
+                    Text("Most popular")
+                        .font(KoalaTypography.system(size: 12, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(KoalaTheme.iris, in: Capsule())
 
-    private var heroSubtitle: String? {
-        if let personalization = context.personalization {
-            if isShowingTrialTimeline {
-                return "Built for your goal to \(personalization.goal.lowercased()), from \(personalization.bedtime) tonight to \(personalization.wakeTime) tomorrow."
+                    Spacer()
+
+                    Text(plan.title)
+                        .font(KoalaTypography.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                }
+
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(plan.offerTitle)
+                            .font(KoalaTypography.system(size: 23, weight: .heavy))
+                            .foregroundStyle(KoalaPaywallPalette.ink)
+                            .minimumScaleFactor(0.78)
+                            .lineLimit(1)
+
+                        Text(plan.detail)
+                            .font(KoalaTypography.system(size: 14, weight: .semibold))
+                            .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                            .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(plan.monthlyEquivalent ?? plan.price)
+                            .font(KoalaTypography.system(size: 24, weight: .heavy))
+                            .foregroundStyle(KoalaPaywallPalette.ink)
+                            .minimumScaleFactor(0.75)
+                            .lineLimit(1)
+
+                        Text(plan.monthlyEquivalent == nil ? plan.title.lowercased() : "per month")
+                            .font(KoalaTypography.system(size: 13, weight: .semibold))
+                            .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                    }
+                }
             }
-            return "Keep your routine, wake-up quest, and next step ready every night."
+            .padding(17)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(
+                        selectedPlanID == plan.id ? KoalaTheme.iris : KoalaTheme.iris.opacity(0.44),
+                        lineWidth: selectedPlanID == plan.id ? 2.5 : 1.5
+                    )
+            }
+            .shadow(color: KoalaTheme.iris.opacity(0.10), radius: 18, y: 8)
         }
-        if isShowingTrialTimeline {
-            return nil
-        }
-        if selectedPlan?.freeTrialDuration == nil {
-            return "Get every Koala sleep tool with flexible premium access."
-        }
-        return context.subtitle
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("paywall.trial-timeline")
+        .accessibilityElement(children: .combine)
     }
 
-    private var isShowingTrialTimeline: Bool {
-        page == .timeline && selectedPlan?.freeTrialDuration != nil
+    private var planDisclosure: some View {
+        Button {
+            withAnimation(.snappy(duration: 0.34)) {
+                page = page == .timeline ? .plans : .timeline
+            }
+            Haptics.impact(.light)
+        } label: {
+            HStack(spacing: 7) {
+                Text(page == .timeline ? "Show more plans" : "Hide other plans")
+                Image(systemName: page == .timeline ? "chevron.down" : "chevron.up")
+                    .font(KoalaTypography.symbol(size: 13, weight: .bold))
+            }
+            .font(KoalaTypography.system(size: 15, weight: .semibold))
+            .foregroundStyle(KoalaTheme.iris)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            page == .timeline
+                ? (context.personalization == nil ? "See plans & pricing" : "Choose my plan")
+                : "Hide other plans"
+        )
+        .accessibilityIdentifier("paywall.timeline.continue")
     }
 
     private var isPreparingPlans: Bool {
@@ -222,33 +370,41 @@ struct KoalaPaywallView: View {
     }
 
     private var loadingPlans: some View {
-        HomeCard(padding: 22) {
-            HStack(spacing: 14) {
-                ProgressView()
-                    .tint(KoalaTheme.iris)
-                Text("Checking your App Store offers…")
-                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                Spacer(minLength: 0)
-            }
+        HStack(spacing: 14) {
+            ProgressView()
+                .tint(KoalaTheme.iris)
+            Text("Checking your App Store offers…")
+                .font(KoalaTypography.system(size: 16, weight: .semibold))
+                .foregroundStyle(KoalaPaywallPalette.ink)
+            Spacer(minLength: 0)
         }
+        .padding(20)
+        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityIdentifier("paywall.loading-plans")
     }
 
-    @ViewBuilder
-    private var trialTimeline: some View {
-        if let selectedPlan, let duration = selectedPlan.freeTrialDuration {
-            KoalaTrialTimelineCard(
-                duration: duration,
-                renewalPrice: selectedPlan.renewalPrice
-            )
-            .transition(.opacity.combined(with: .move(edge: .top)))
+    private var unavailablePlans: some View {
+        HStack(spacing: 13) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(KoalaTypography.symbol(size: 20, weight: .semibold))
+                .foregroundStyle(KoalaTheme.iris)
+            Text("Koala couldn’t load App Store pricing yet. Please try again in a moment.")
+                .font(KoalaTypography.system(size: 14, weight: .semibold))
+                .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        .padding(18)
+        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var planPicker: some View {
-        VStack(spacing: 12) {
-            ForEach(plans) { plan in
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Other plans")
+                .font(KoalaTypography.system(size: 16, weight: .heavy))
+                .foregroundStyle(KoalaPaywallPalette.ink)
+
+            ForEach(secondaryPlans) { plan in
                 Button {
                     selectedPlanID = plan.id
                     Haptics.impact(.light)
@@ -261,123 +417,12 @@ struct KoalaPaywallView: View {
         }
     }
 
-    private var timelineContinueButton: some View {
-        Button {
-            withAnimation(.snappy(duration: 0.34)) {
-                page = .plans
-            }
-            Haptics.impact(.medium)
-        } label: {
-            Text(context.personalization == nil ? "See plans & pricing" : "Choose my plan")
-                .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 17)
-                .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(KoalaTheme.iris)
-                )
-                .shadow(color: KoalaTheme.iris.opacity(0.34), radius: 18, y: 10)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("paywall.timeline.continue")
-    }
-
-    private var outcomeList: some View {
-        HomeCard(padding: 18) {
-            VStack(spacing: 0) {
-                KoalaPaywallFeatureRow(
-                    symbol: "sunrise.fill",
-                    title: wakeOutcomeTitle,
-                    detail: wakeOutcomeDetail
-                )
-                paywallDivider
-                KoalaPaywallFeatureRow(
-                    symbol: "chart.xyaxis.line",
-                    title: "See which nights make mornings easier",
-                    detail: patternOutcomeDetail
-                )
-                paywallDivider
-                KoalaPaywallFeatureRow(
-                    symbol: "checkmark.seal.fill",
-                    title: "Know exactly what to do next",
-                    detail: nextStepOutcomeDetail
-                )
-            }
-        }
-        .accessibilityIdentifier("paywall.personalized-outcomes")
-    }
-
-    private var featureList: some View {
-        HomeCard(padding: 18) {
-            VStack(spacing: 0) {
-                KoalaPaywallFeatureRow(
-                    symbol: "chart.xyaxis.line",
-                    title: "Complete sleep insights",
-                    detail: "Track your nights, sleep phases, patterns, and progress over time."
-                )
-                paywallDivider
-                KoalaPaywallFeatureRow(
-                    symbol: "moon.stars.fill",
-                    title: "Every sleep tool",
-                    detail: "Use all calming sounds, Smart Wake controls, and guided challenges."
-                )
-                paywallDivider
-                KoalaPaywallFeatureRow(
-                    symbol: "lock.shield.fill",
-                    title: "Private by design",
-                    detail: "Your sleep notes and recordings stay on this device."
-                )
-            }
-        }
-    }
-
-    private var wakeOutcomeTitle: String {
-        guard let personalization = context.personalization else {
-            return "Get out of bed without another snooze"
-        }
-        return "Get out of bed with \(personalization.wakeQuest)"
-    }
-
-    private var wakeOutcomeDetail: String {
-        guard let personalization = context.personalization else {
-            return "Finish a real-world wake-up quest so your alarm ends with you on your feet."
-        }
-        return "Your \(personalization.wakeTime) alarm ends with a real-world quest—not another snooze."
-    }
-
-    private var patternOutcomeDetail: String {
-        guard let personalization = context.personalization else {
-            return "Connect your tracked nights to the mornings that actually felt better."
-        }
-        return "Compare tracked nights against your \(personalization.bedtime)–\(personalization.wakeTime) routine."
-    }
-
-    private var nextStepOutcomeDetail: String {
-        guard let personalization = context.personalization else {
-            return "Turn your sleep patterns into one practical adjustment for the next night."
-        }
-        return "Start with “\(personalization.firstHabit),” then adjust as your sleep patterns become clear."
-    }
-
-    private var paywallDivider: some View {
-        Divider()
-            .overlay(KoalaTheme.cardTrack)
-            .padding(.leading, 49)
-    }
-
-    @ViewBuilder
-    private var noPaymentDueNotice: some View {
-        if selectedPlan?.freeTrialDuration != nil {
-            Label("No payment due today", systemImage: "checkmark.circle.fill")
-                .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .accessibilityIdentifier("paywall.no-payment-today")
-        }
+    private var benefitComparison: some View {
+        KoalaPaywallBenefitComparison()
     }
 
     private var actions: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 11) {
             Button {
                 guard let selectedPackage else {
                     purchaseUnavailableMessage = subscriptions.errorMessage ?? "Koala Plus subscriptions are not available yet."
@@ -395,7 +440,7 @@ struct KoalaPaywallView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }
-                .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
+                .font(KoalaTypography.system(size: 18, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 17)
@@ -409,16 +454,23 @@ struct KoalaPaywallView: View {
             .disabled(isPrimaryButtonDisabled)
             .opacity(isPrimaryButtonDisabled ? 0.68 : 1)
 
+            if selectedPlan?.freeTrialDuration != nil {
+                Label("No payment today. Easy to cancel.", systemImage: "checkmark.shield.fill")
+                    .font(KoalaTypography.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                    .accessibilityIdentifier("paywall.no-payment-today")
+            }
+
             if !context.source.requiresSubscription {
                 Button {
                     paywalls.dismiss()
                     dismiss()
                 } label: {
                     Text("Continue free")
-                        .font(KoalaTypography.system(size: 16, weight: .heavy))
-                        .foregroundStyle(.white.opacity(0.82))
+                        .font(KoalaTypography.system(size: 15, weight: .semibold))
+                        .foregroundStyle(KoalaPaywallPalette.subtleInk)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
+                        .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
             }
@@ -428,21 +480,21 @@ struct KoalaPaywallView: View {
             } label: {
                 HStack(spacing: 8) {
                     if subscriptions.isRestoring {
-                        ProgressView().tint(KoalaTheme.secondaryText)
+                        ProgressView().tint(KoalaPaywallPalette.subtleInk)
                     } else {
                         Image(systemName: "arrow.clockwise")
                     }
                     Text("Restore purchases")
                 }
                 .font(KoalaTypography.system(size: 14, weight: .semibold))
-                .foregroundStyle(KoalaTheme.secondaryText)
+                .foregroundStyle(KoalaPaywallPalette.subtleInk)
             }
             .buttonStyle(.plain)
             .disabled(subscriptions.isRestoring)
 
             Text(subscriptionTermsText)
                 .font(KoalaTypography.system(size: 12, weight: .semibold))
-                .foregroundStyle(KoalaTheme.mutedText)
+                .foregroundStyle(KoalaTheme.inkMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -503,7 +555,7 @@ struct KoalaPaywallView: View {
             }
         }
         .font(KoalaTypography.style(.footnote, weight: .semibold))
-        .foregroundStyle(KoalaTheme.secondaryText)
+        .foregroundStyle(KoalaPaywallPalette.subtleInk)
     }
 
     private func syncSelectedPlan() {
@@ -548,12 +600,58 @@ private enum KoalaPaywallPage {
     case plans
 }
 
+private enum KoalaPaywallPalette {
+    static let canvas = Color(hex: 0xFBFAFF)
+    static let ink = Color(hex: 0x11131C)
+    static let subtleInk = Color(hex: 0x697084)
+}
+
+private struct KoalaPaywallCloudEdge: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let width = rect.width
+        let height = rect.height
+
+        path.move(to: CGPoint(x: 0, y: height))
+        path.addLine(to: CGPoint(x: 0, y: height * 0.48))
+        path.addCurve(
+            to: CGPoint(x: width * 0.21, y: height * 0.27),
+            control1: CGPoint(x: width * 0.04, y: height * 0.08),
+            control2: CGPoint(x: width * 0.15, y: height * 0.04)
+        )
+        path.addCurve(
+            to: CGPoint(x: width * 0.42, y: height * 0.38),
+            control1: CGPoint(x: width * 0.28, y: height * 0.20),
+            control2: CGPoint(x: width * 0.34, y: height * 0.17)
+        )
+        path.addCurve(
+            to: CGPoint(x: width * 0.60, y: height * 0.32),
+            control1: CGPoint(x: width * 0.47, y: height * 0.06),
+            control2: CGPoint(x: width * 0.56, y: height * 0.05)
+        )
+        path.addCurve(
+            to: CGPoint(x: width * 0.79, y: height * 0.29),
+            control1: CGPoint(x: width * 0.66, y: height * 0.13),
+            control2: CGPoint(x: width * 0.74, y: height * 0.10)
+        )
+        path.addCurve(
+            to: CGPoint(x: width, y: height * 0.48),
+            control1: CGPoint(x: width * 0.86, y: height * 0.04),
+            control2: CGPoint(x: width * 0.97, y: height * 0.12)
+        )
+        path.addLine(to: CGPoint(x: width, y: height))
+        path.closeSubpath()
+        return path
+    }
+}
+
 private struct KoalaPaywallPlan: Identifiable {
     let id: String
     let title: String
     let detail: String
     let price: String
     let badge: String?
+    let monthlyEquivalent: String?
     let package: Package?
     let renewalPrice: String
     let primaryButtonTitle: String
@@ -562,6 +660,13 @@ private struct KoalaPaywallPlan: Identifiable {
 
     var isAnnual: Bool {
         title == "Annual"
+    }
+
+    var offerTitle: String {
+        if let freeTrialDuration {
+            return "\(freeTrialDuration.adjectiveText) free trial"
+        }
+        return price
     }
 
     init(
@@ -588,6 +693,7 @@ private struct KoalaPaywallPlan: Identifiable {
         self.id = package.identifier
         self.title = isAnnual ? "Annual" : (isWeekly ? "Weekly" : (isMonthly ? "Monthly" : package.storeProduct.localizedTitle))
         self.badge = isAnnual ? "Best value" : nil
+        self.monthlyEquivalent = isAnnual ? package.storeProduct.localizedPricePerMonth : nil
         self.package = package
         self.renewalPrice = renewalPrice
 
@@ -628,6 +734,7 @@ private struct KoalaPaywallPlan: Identifiable {
         detail: String,
         price: String,
         badge: String?,
+        monthlyEquivalent: String?,
         renewalPrice: String,
         primaryButtonTitle: String,
         termsText: String,
@@ -638,6 +745,7 @@ private struct KoalaPaywallPlan: Identifiable {
         self.detail = detail
         self.price = price
         self.badge = badge
+        self.monthlyEquivalent = monthlyEquivalent
         self.package = nil
         self.renewalPrice = renewalPrice
         self.primaryButtonTitle = primaryButtonTitle
@@ -653,6 +761,7 @@ private struct KoalaPaywallPlan: Identifiable {
                 detail: "Then $34.99 / year",
                 price: "1 week free",
                 badge: "Best value",
+                monthlyEquivalent: "$2.92",
                 renewalPrice: "$34.99 / year",
                 primaryButtonTitle: "Start 1-week free trial",
                 termsText: "Free for 1 week, then $34.99 / year. Auto-renews unless canceled in App Store settings.",
@@ -664,6 +773,7 @@ private struct KoalaPaywallPlan: Identifiable {
                 detail: "Flexible weekly access",
                 price: "$6.99 / week",
                 badge: nil,
+                monthlyEquivalent: nil,
                 renewalPrice: "$6.99 / week",
                 primaryButtonTitle: "Subscribe",
                 termsText: "$6.99 / week. Auto-renews unless canceled in App Store settings.",
@@ -709,96 +819,85 @@ private struct KoalaOfferDuration {
     }
 }
 
-private struct KoalaTrialTimelineCard: View {
-    let duration: KoalaOfferDuration
-    let renewalPrice: String
+private struct KoalaPaywallBenefitComparison: View {
+    private let benefits = [
+        ("sunrise.fill", "Smart Wake & alarms"),
+        ("checkmark.seal.fill", "Morning Quests & wake checks"),
+        ("chart.xyaxis.line", "Full sleep history & insights"),
+        ("moon.stars.fill", "All sleep sounds & challenges"),
+    ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            KoalaTrialTimelineStep(
-                symbol: "lock.open.fill",
-                title: "Today",
-                detail: "Your complete Koala Plus plan unlocks.",
-                tint: KoalaTheme.goodGreen,
-                connectsToNext: true
-            )
-            KoalaTrialTimelineStep(
-                symbol: "bell.badge.fill",
-                title: reminderTitle,
-                detail: "We’ll remind you before your trial ends if notifications are allowed.",
-                tint: KoalaTheme.amber,
-                connectsToNext: true
-            )
-            KoalaTrialTimelineStep(
-                symbol: "crown.fill",
-                title: "In \(duration.displayText) – Billing Starts",
-                detail: "\(renewalPrice) unless canceled before the trial ends.",
-                tint: KoalaTheme.iris,
-                connectsToNext: false
-            )
-        }
-        .padding(.horizontal, 17)
-        .padding(.vertical, 8)
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(Color.white.opacity(0.16), lineWidth: 1)
-        }
-        .shadow(color: Color.black.opacity(0.18), radius: 18, y: 10)
-        .accessibilityIdentifier("paywall.trial-timeline")
-    }
+        ZStack(alignment: .trailing) {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(KoalaTheme.iris.opacity(0.075))
+                .frame(width: 58)
 
-    private var reminderTitle: String {
-        switch duration.unit {
-        case .day where duration.value > 1:
-            "In \(duration.value - 1) Days – Reminder"
-        case .week where duration.value == 1:
-            "In 6 Days – Reminder"
-        default:
-            "Before Renewal – Reminder"
-        }
-    }
-}
-
-private struct KoalaTrialTimelineStep: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let tint: Color
-    let connectsToNext: Bool
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 13) {
             VStack(spacing: 0) {
-                Image(systemName: symbol)
-                    .font(KoalaTypography.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
-                    .background(tint, in: Circle())
+                HStack(spacing: 6) {
+                    Text("What you get")
+                        .font(KoalaTypography.system(size: 21, weight: .heavy))
+                        .foregroundStyle(KoalaPaywallPalette.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                if connectsToNext {
-                    Rectangle()
-                        .fill(tint.opacity(0.46))
-                        .frame(width: 3, height: 42)
+                    Text("Free")
+                        .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                        .frame(width: 48)
+
+                    Text("Plus")
+                        .foregroundStyle(KoalaTheme.iris)
+                        .frame(width: 58)
+                }
+                .font(KoalaTypography.system(size: 13, weight: .heavy))
+                .padding(.bottom, 9)
+
+                ForEach(Array(benefits.enumerated()), id: \.offset) { index, benefit in
+                    if index > 0 {
+                        Divider()
+                            .overlay(KoalaTheme.cardTrack)
+                            .padding(.leading, 42)
+                    }
+
+                    HStack(spacing: 6) {
+                        HStack(spacing: 9) {
+                            Image(systemName: benefit.0)
+                                .font(KoalaTypography.symbol(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(KoalaTheme.iris, in: Circle())
+
+                            Text(benefit.1)
+                                .font(KoalaTypography.system(size: 13, weight: .semibold))
+                                .foregroundStyle(KoalaPaywallPalette.subtleInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Image(systemName: "minus.circle.fill")
+                            .font(KoalaTypography.symbol(size: 19, weight: .semibold))
+                            .foregroundStyle(Color(hex: 0xC3C6CE))
+                            .frame(width: 48)
+                            .accessibilityLabel("Not included with Free")
+
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(KoalaTypography.symbol(size: 20, weight: .semibold))
+                            .foregroundStyle(KoalaTheme.iris)
+                            .frame(width: 58)
+                            .accessibilityLabel("Included with Plus")
+                    }
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
                 }
             }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(detail)
-                    .font(KoalaTypography.system(size: 13, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, 4)
-            .padding(.bottom, connectsToNext ? 10 : 12)
-
-            Spacer(minLength: 0)
         }
+        .padding(15)
+        .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(KoalaTheme.cardTrack, lineWidth: 1)
+        }
+        .accessibilityIdentifier("paywall.benefits")
     }
 }
 
@@ -809,14 +908,14 @@ private struct KoalaPaywallPlanRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(KoalaTypography.system(size: 24, weight: .heavy))
+                .font(KoalaTypography.symbol(size: 24, weight: .heavy))
                 .foregroundStyle(isSelected ? KoalaTheme.iris : KoalaTheme.inkMuted)
                 .frame(width: 30)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(plan.title)
-                    .font(KoalaTypography.system(size: 20, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
+                    .font(KoalaTypography.system(size: 19, weight: .heavy))
+                    .foregroundStyle(KoalaPaywallPalette.ink)
                     .lineLimit(1)
 
                 if let badge = plan.badge {
@@ -825,7 +924,7 @@ private struct KoalaPaywallPlanRow: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
-                        .background(KoalaTheme.goodGreen, in: Capsule())
+                        .background(KoalaTheme.iris, in: Capsule())
                         .lineLimit(1)
                 }
 
@@ -848,42 +947,12 @@ private struct KoalaPaywallPlanRow: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 92)
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(isSelected ? KoalaTheme.iris : Color.white.opacity(0.16), lineWidth: isSelected ? 3 : 1)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(isSelected ? KoalaTheme.iris : KoalaTheme.cardTrack, lineWidth: isSelected ? 2.5 : 1)
         }
-        .shadow(color: Color.black.opacity(isSelected ? 0.22 : 0.14), radius: isSelected ? 18 : 12, y: 8)
+        .shadow(color: KoalaTheme.iris.opacity(isSelected ? 0.10 : 0.04), radius: 14, y: 7)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct KoalaPaywallFeatureRow: View {
-    let symbol: String
-    let title: String
-    let detail: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Image(systemName: symbol)
-                .font(KoalaTypography.system(size: 16, weight: .heavy))
-                .foregroundStyle(KoalaTheme.iris)
-                .frame(width: 36, height: 36)
-                .background(KoalaTheme.iris.opacity(0.16), in: Circle())
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail)
-                    .font(KoalaTypography.system(size: 14, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 12)
     }
 }

@@ -432,14 +432,14 @@ struct HandstandMissionView: View {
 
         case .handoff:
             statusChip(
-                "Opening another quest…",
+                "Opening another Morning Quest…",
                 symbol: "arrow.triangle.branch",
                 tint: .white
             )
 
         case .exited:
             statusChip(
-                "Quest ended",
+                "Morning Quest ended",
                 symbol: "xmark",
                 tint: .white
             )
@@ -657,7 +657,7 @@ struct HandstandMissionView: View {
                 isEnabled: false,
                 showsProgress: false,
                 showsStop: false,
-                accessibilityLabel: "Handstand quest complete",
+                accessibilityLabel: "Handstand Morning Quest complete",
                 accessibilityHint: ""
             )
         }
@@ -829,7 +829,7 @@ struct HandstandMissionView: View {
                 .buttonStyle(.plain)
 
                 if case .failure = feedback {
-                    Button(isPreview ? "Close preview" : "Choose another quest") {
+                    Button(isPreview ? "Close preview" : "Choose another Morning Quest") {
                         if isPreview {
                             finishPreview()
                         } else {
@@ -1133,11 +1133,11 @@ struct HandstandMissionView: View {
         case .verifyingManualConfirmation:
             "Gemini is checking your Handstand video."
         case .completed:
-            "Handstand quest complete."
+            "Handstand Morning Quest complete."
         case .saferMissionRequested:
-            "Opening another quest."
+            "Opening another Morning Quest."
         case .emergencyExited:
-            "Handstand quest ended without completion."
+            "Handstand Morning Quest ended without completion."
         }
 
         guard let announcement else { return }

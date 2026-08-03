@@ -149,6 +149,24 @@ final class SubscriptionStore: NSObject, ObservableObject {
         Self.forcePremiumForUITest || Self.forceFreeForUITest || hasCompletedAccessCheck
     }
 
+    /// Alarm shutdown must only run when RevenueCat has a real entitlement record
+    /// that is now inactive. A missing customer response, SDK configuration failure,
+    /// or a user who has never subscribed is not evidence that a paid plan expired.
+    var shouldDisableAlarmsForExpiredSubscription: Bool {
+        let entitlement = customerInfo?.entitlements[Self.entitlementID]
+        return Self.shouldDisableAlarmsForExpiredSubscription(
+            hasEntitlementRecord: entitlement != nil,
+            entitlementIsActive: entitlement?.isActive == true
+        )
+    }
+
+    static func shouldDisableAlarmsForExpiredSubscription(
+        hasEntitlementRecord: Bool,
+        entitlementIsActive: Bool
+    ) -> Bool {
+        hasEntitlementRecord && !entitlementIsActive
+    }
+
     func configureForLaunch() {
         guard !isConfigured else { return }
 

@@ -52,6 +52,10 @@ extension XPSourceEventID {
         XPSourceEventID("wake-run:\(runID.rawValue.uuidString):mission")
     }
 
+    static func wakeCheck(runID: WakeRunID) -> XPSourceEventID {
+        XPSourceEventID("wake-run:\(runID.rawValue.uuidString):wake-check")
+    }
+
     static func morningCheckIn(runID: WakeRunID) -> XPSourceEventID {
         XPSourceEventID("wake-run:\(runID.rawValue.uuidString):check-in")
     }

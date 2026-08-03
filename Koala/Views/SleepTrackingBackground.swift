@@ -2,21 +2,18 @@ import SwiftUI
 
 /// Full-bleed, non-interactive backdrop for the sleep experience.
 ///
-/// The active session uses the illustrated night landscape while alarm and morning
-/// retain lightweight gradients suited to their changing foreground content.
+/// The active session uses the illustrated night landscape while the alarm retains
+/// a lightweight gradient suited to its changing foreground content.
 struct SleepTrackingBackground: View {
     enum Variant: CaseIterable {
         case active
         case alarm
-        case morning
 
         /// Use these companion colors for content placed directly over the background.
         var primaryForeground: Color {
             switch self {
             case .active, .alarm:
                 KoalaTheme.primaryText
-            case .morning:
-                KoalaTheme.ink
             }
         }
 
@@ -24,8 +21,6 @@ struct SleepTrackingBackground: View {
             switch self {
             case .active, .alarm:
                 KoalaTheme.starGlow
-            case .morning:
-                KoalaTheme.inkSub
             }
         }
     }
@@ -65,7 +60,7 @@ struct SleepTrackingBackground: View {
                     )
                 }
 
-        case .alarm, .morning:
+        case .alarm:
             LinearGradient(
                 colors: gradientColors,
                 startPoint: .top,
@@ -97,8 +92,6 @@ struct SleepTrackingBackground: View {
             [KoalaTheme.nightDeep, KoalaTheme.nightMid, KoalaTheme.background]
         case .alarm:
             [KoalaTheme.nightDeep, KoalaTheme.nightMid, KoalaTheme.sky.opacity(0.78)]
-        case .morning:
-            [KoalaTheme.cardSurface, KoalaTheme.starGlow.opacity(0.82), KoalaTheme.lavender.opacity(0.46)]
         }
     }
 
@@ -114,13 +107,6 @@ struct SleepTrackingBackground: View {
         case .alarm:
             RadialGradient(
                 colors: [KoalaTheme.starGlow.opacity(0.30), .clear],
-                center: .center,
-                startRadius: 1,
-                endRadius: 150
-            )
-        case .morning:
-            RadialGradient(
-                colors: [KoalaTheme.cardSurface.opacity(0.94), .clear],
                 center: .center,
                 startRadius: 1,
                 endRadius: 150
@@ -144,13 +130,6 @@ struct SleepTrackingBackground: View {
                 startRadius: 1,
                 endRadius: 175
             )
-        case .morning:
-            RadialGradient(
-                colors: [KoalaTheme.lavender.opacity(0.28), .clear],
-                center: .center,
-                startRadius: 1,
-                endRadius: 175
-            )
         }
     }
 }
@@ -161,8 +140,4 @@ struct SleepTrackingBackground: View {
 
 #Preview("Alarm") {
     SleepTrackingBackground(.alarm)
-}
-
-#Preview("Morning summary") {
-    SleepTrackingBackground(.morning)
 }

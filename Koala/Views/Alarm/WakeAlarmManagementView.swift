@@ -39,8 +39,6 @@ struct WakeAlarmManagementView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
-                        introduction
-
                         if sortedAlarms.isEmpty {
                             emptyState
                         } else {
@@ -59,20 +57,22 @@ struct WakeAlarmManagementView: View {
                                 )
                             }
                         }
-
-                        noSnoozeNotice
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
                     .padding(.bottom, 36)
                 }
             }
-            .navigationTitle("Wake-up alarms")
+            .navigationTitle("Alarms")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(KoalaTheme.appCanvas, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    AlarmNavigationTitle("Alarms")
+                }
+
                 if showsDismissButton {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
@@ -123,49 +123,7 @@ struct WakeAlarmManagementView: View {
     }
 
     private var sortedAlarms: [WakeAlarm] {
-        let now = Date()
-        return alarms.sorted { left, right in
-            if left.isEnabled != right.isEnabled {
-                return left.isEnabled && !right.isEnabled
-            }
-
-            let leftDate = WakeAlarmPresentation.nextOccurrence(for: left, after: now)
-            let rightDate = WakeAlarmPresentation.nextOccurrence(for: right, after: now)
-
-            switch (leftDate, rightDate) {
-            case let (leftDate?, rightDate?):
-                return leftDate < rightDate
-            case (_?, nil):
-                return true
-            case (nil, _?):
-                return false
-            case (nil, nil):
-                return left.label.localizedCaseInsensitiveCompare(right.label) == .orderedAscending
-            }
-        }
-    }
-
-    private var introduction: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: "sunrise.fill")
-                .font(KoalaTypography.system(size: 20, weight: .heavy))
-                .foregroundStyle(KoalaTheme.amber)
-                .frame(width: 46, height: 46)
-                .background(KoalaTheme.amber.opacity(0.16), in: Circle())
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Wake up with a quest")
-                    .font(KoalaTypography.system(size: 21, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                Text("Sound and quest are separate choices for every alarm.")
-                    .font(KoalaTypography.system(size: 14, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        WakeAlarmPresentation.alarmsOrderedByTime(alarms)
     }
 
     private var emptyState: some View {
@@ -181,11 +139,6 @@ struct WakeAlarmManagementView: View {
                     Text("No alarms yet")
                         .font(KoalaTypography.system(size: 22, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
-                    Text("Create one, choose its sound, then choose what you’ll hunt for.")
-                        .font(KoalaTypography.system(size: 14, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Button {
@@ -204,23 +157,6 @@ struct WakeAlarmManagementView: View {
         }
         .environment(\.colorScheme, .light)
     }
-
-    private var noSnoozeNotice: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "lock.fill")
-                .foregroundStyle(KoalaTheme.teal)
-            Text(
-                "There’s no snooze. If you leave Koala before finishing the quest, "
-                    + "a system backup alarm rings again."
-            )
-                .font(KoalaTypography.system(size: 13, weight: .semibold))
-                .foregroundStyle(KoalaTheme.inkSub)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 private struct WakeAlarmEditorSheet: Identifiable {
@@ -236,7 +172,7 @@ private struct WakeAlarmManagementRow: View {
 
     var body: some View {
         HomeCard(padding: 18) {
-            VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     Button(action: onEdit) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -288,27 +224,11 @@ private struct WakeAlarmManagementRow: View {
                     .accessibilityLabel("Alarm options")
                 }
 
-                Divider()
-
-                HStack(spacing: 8) {
-                    detailPill(
-                        title: WakeAlarmPresentation.missionTitle(for: alarm.wakeMission),
-                        symbol: missionSymbol,
-                        tint: KoalaTheme.teal
-                    )
-                    detailPill(
-                        title: AlarmSound.option(for: alarm.sound.soundID.rawValue).title,
-                        symbol: "speaker.wave.2.fill",
-                        tint: KoalaTheme.lavender
-                    )
-                    if alarm.isSleepTrackingEnabled {
-                        detailPill(
-                            title: "Sleep tracking",
-                            symbol: "moon.zzz.fill",
-                            tint: KoalaTheme.iris
-                        )
-                    }
-                }
+                detailPill(
+                    title: WakeAlarmPresentation.missionTitle(for: alarm.wakeMission),
+                    symbol: missionSymbol,
+                    tint: KoalaTheme.teal
+                )
             }
         }
         .environment(\.colorScheme, .light)
@@ -336,6 +256,25 @@ private struct WakeAlarmManagementRow: View {
             "bed.double.fill"
         case .handstand:
             "figure.gymnastics"
+        case .pool:
+            "square.grid.2x2.fill"
         }
+    }
+}
+
+struct AlarmNavigationTitle: View {
+    let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(KoalaTypography.system(size: 28, weight: .black, role: .display))
+            .foregroundStyle(KoalaTheme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .accessibilityHidden(true)
     }
 }

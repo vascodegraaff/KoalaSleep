@@ -86,6 +86,8 @@ final class AlarmDomainTests: XCTestCase {
             JSONSerialization.jsonObject(with: encoded) as? [String: Any]
         )
         object.removeValue(forKey: "wakeMission")
+        object.removeValue(forKey: "wakeCheckDelay")
+        object.removeValue(forKey: "isSnoozeEnabled")
         object.removeValue(forKey: "isSleepTrackingEnabled")
 
         let restored = try JSONDecoder().decode(
@@ -95,11 +97,34 @@ final class AlarmDomainTests: XCTestCase {
 
         XCTAssertEqual(restored.id, alarm.id)
         XCTAssertFalse(restored.isEnabled)
+        XCTAssertTrue(restored.isSnoozeEnabled)
         XCTAssertFalse(restored.isSleepTrackingEnabled)
+        XCTAssertNil(restored.wakeCheckDelay)
         XCTAssertEqual(
             restored.wakeMission,
             .objectHunt(.allV1Targets)
         )
+    }
+
+    func testWakeRunSnapshotsWakeCheckDelayFromAlarm() throws {
+        let alarm = WakeAlarm(
+            label: "Wake Check",
+            schedule: .oneTime(.init(fireDate: Date(timeIntervalSince1970: 4_000))),
+            sound: AlarmSoundSelection(soundID: AlarmSoundID("soft-chimes")),
+            wakeMission: .makeBed,
+            wakeCheckDelay: .tenMinutes
+        )
+        var state = try AlarmDomainState(alarms: [alarm])
+
+        let run = try state.scheduleWakeRun(
+            for: alarm.id,
+            scheduledFor: Date(timeIntervalSince1970: 4_000),
+            createdAt: Date(timeIntervalSince1970: 3_900)
+        )
+
+        XCTAssertEqual(run.wakeCheckDelay, .tenMinutes)
+        XCTAssertEqual(WakeCheckDelay.tenMinutes.duration, 10 * 60)
+        XCTAssertEqual(WakeCheckDelay.tenMinutes.alarmEditorSummary, "10 min after quest")
     }
 
     func testOneTimeAndRepeatingSchedulesAreRepresentedSeparately() throws {

@@ -82,7 +82,7 @@ struct MorningCheckInSheet: View {
                 }
 
                 VStack(spacing: 8) {
-                    Text("Quest complete")
+                    Text("Morning Quest complete")
                         .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(KoalaTheme.ink)
                     Text("+\(prompt.missionAwardedXP) XP")
@@ -133,7 +133,7 @@ struct MorningCheckInSheet: View {
                 }
 
                 if prompt.shouldOpenSleepSummary {
-                    Label("Your optional sleep summary is next", systemImage: "moon.stars.fill")
+                    Label("Your tracked night will be saved when you continue", systemImage: "moon.stars.fill")
                         .font(KoalaTypography.style(.subheadline, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                 }

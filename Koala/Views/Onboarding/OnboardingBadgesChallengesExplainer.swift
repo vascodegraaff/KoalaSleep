@@ -385,7 +385,7 @@ struct OnboardingBadgesChallengesExplainer: View {
             reason: "Check off Screen-free wind-down for seven consecutive days to work toward Routine pro."
         ),
         previewAchievementIDs: ["first-night", "streak-7", "habit-7", "nights-30"],
-        continueTitle: "Keep going",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }

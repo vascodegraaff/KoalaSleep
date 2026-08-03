@@ -13,19 +13,16 @@ struct OnboardingHabitMomentumExplainer: View {
     private let steps: [HabitMomentumStep] = [
         HabitMomentumStep(
             title: "See the next step",
-            detail: "A small goal removes the morning decision.",
             symbol: "scope",
             tint: KoalaTheme.teal
         ),
         HabitMomentumStep(
             title: "Get an immediate win",
-            detail: "XP and badges make effort visible right away.",
             symbol: "sparkles",
             tint: KoalaTheme.amber
         ),
         HabitMomentumStep(
             title: "Return after a miss",
-            detail: "Progress gives you a reason to restart, not feel guilty.",
             symbol: "arrow.counterclockwise",
             tint: KoalaTheme.iris
         )
@@ -36,19 +33,11 @@ struct OnboardingHabitMomentumExplainer: View {
             Spacer(minLength: 22)
 
             VStack(spacing: 24) {
-                VStack(spacing: 10) {
-                    Text("Small wins make habits easier to repeat")
-                        .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
-                        .foregroundStyle(KoalaTheme.ink)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.78)
-
-                    Text("Koala turns the routine into a clear loop you can come back to.")
-                        .font(KoalaTypography.style(.title3, weight: .medium))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("Small wins make habits easier to repeat")
+                    .font(KoalaTypography.system(size: 37, weight: .black, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.78)
 
                 VStack(spacing: 10) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
@@ -59,7 +48,7 @@ struct OnboardingHabitMomentumExplainer: View {
                 }
 
                 Label(
-                    "The goal is another good return—not a perfect streak.",
+                    "Missing a night doesn’t erase your progress.",
                     systemImage: "heart.circle.fill"
                 )
                 .font(KoalaTypography.style(.subheadline, weight: .bold))
@@ -133,15 +122,9 @@ struct OnboardingHabitMomentumExplainer: View {
                 .frame(width: 48, height: 48)
                 .background(step.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(step.title)
-                    .font(KoalaTypography.style(.headline, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.ink)
-                Text(step.detail)
-                    .font(KoalaTypography.style(.subheadline, weight: .medium))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(step.title)
+                .font(KoalaTypography.style(.headline, weight: .heavy))
+                .foregroundStyle(KoalaTheme.ink)
 
             Spacer(minLength: 0)
         }
@@ -157,7 +140,6 @@ struct OnboardingHabitMomentumExplainer: View {
 
 private struct HabitMomentumStep: Identifiable {
     let title: String
-    let detail: String
     let symbol: String
     let tint: Color
 
@@ -166,7 +148,7 @@ private struct HabitMomentumStep: Identifiable {
 
 #Preview("Habit momentum") {
     OnboardingHabitMomentumExplainer(
-        continueTitle: "See my 21-day path",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }

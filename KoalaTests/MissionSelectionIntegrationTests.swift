@@ -40,7 +40,7 @@ final class MissionSelectionIntegrationTests: XCTestCase {
     func testSingleSelectedTargetIsAlwaysChosen() throws {
         let alarm = try makeAlarm(targets: [.mug])
         var state = try AlarmDomainState(alarms: [alarm])
-        var generator = ConstantRandomNumberGenerator()
+        var generator = DeterministicRandomNumberGenerator()
         var selectedTargets: [ObjectHuntTarget] = []
 
         for index in 0..<3 {
@@ -60,7 +60,7 @@ final class MissionSelectionIntegrationTests: XCTestCase {
         let targetPool: Set<ObjectHuntTarget> = [.book, .mug, .plant]
         let alarm = try makeAlarm(targets: targetPool)
         var state = try AlarmDomainState(alarms: [alarm])
-        var generator = ConstantRandomNumberGenerator()
+        var generator = DeterministicRandomNumberGenerator()
         var selectedTargets: [ObjectHuntTarget] = []
 
         for index in 0..<8 {
@@ -76,6 +76,54 @@ final class MissionSelectionIntegrationTests: XCTestCase {
         XCTAssertTrue(selectedTargets.allSatisfy { targetPool.contains($0) })
         XCTAssertTrue(
             zip(selectedTargets, selectedTargets.dropFirst())
+                .allSatisfy { pair in pair.0 != pair.1 }
+        )
+    }
+
+    func testSelectedQuestPoolPersistsAndAvoidsImmediateMissionRepeats() throws {
+        let selection = try WakeMissionSelection.combining([
+            .makeBed,
+            .handstand(.provisionalDefault)
+        ])
+        let encoded = try JSONEncoder().encode(selection)
+        XCTAssertEqual(
+            try JSONDecoder().decode(WakeMissionSelection.self, from: encoded),
+            selection
+        )
+
+        let alarm = WakeAlarm(
+            label: "Quest rotation",
+            schedule: .oneTime(.init(fireDate: Date(timeIntervalSince1970: 9_000))),
+            sound: AlarmSoundSelection(soundID: AlarmSoundID("soft-chimes")),
+            wakeMission: selection
+        )
+        var state = try AlarmDomainState(alarms: [alarm])
+        var generator = DeterministicRandomNumberGenerator()
+        var occurrences: [WakeMissionIdentifier] = []
+
+        for index in 0..<6 {
+            let run = try state.scheduleWakeRun(
+                for: alarm.id,
+                scheduledFor: Date(timeIntervalSince1970: 9_000 + Double(index)),
+                createdAt: Date(timeIntervalSince1970: 8_900 + Double(index)),
+                using: &generator
+            )
+            switch run.wakeMission {
+            case .makeBed:
+                occurrences.append(.makeBed)
+            case .handstand:
+                occurrences.append(.handstand)
+            case .objectHunt:
+                XCTFail("Object Hunt was not selected.")
+            }
+        }
+
+        XCTAssertEqual(occurrences.count, 6)
+        XCTAssertTrue(
+            occurrences.allSatisfy { [.makeBed, .handstand].contains($0) }
+        )
+        XCTAssertTrue(
+            zip(occurrences, occurrences.dropFirst())
                 .allSatisfy { pair in pair.0 != pair.1 }
         )
     }
@@ -125,7 +173,10 @@ final class MissionSelectionIntegrationTests: XCTestCase {
         // This initializer is a compile-time capability boundary: preview callers can
         // provide only a dismissal callback, never a wake-run completion or emergency
         // callback that can reach alarm persistence, system stopping, or progression.
-        _ = ObjectHuntMissionView(previewing: .book) {
+        _ = ObjectHuntMissionView(
+            previewing: .book,
+            availableTargets: [.book]
+        ) {
             previewDismissals += 1
         }
 
@@ -283,9 +334,13 @@ final class MissionSelectionIntegrationTests: XCTestCase {
     }
 }
 
-private struct ConstantRandomNumberGenerator: RandomNumberGenerator {
+private struct DeterministicRandomNumberGenerator: RandomNumberGenerator {
+    private var state: UInt64 = 0x4B4F_414C_4153_4C50
+
     mutating func next() -> UInt64 {
-        0
+        state = state &* 6_364_136_223_846_793_005
+            &+ 1_442_695_040_888_963_407
+        return state
     }
 }
 

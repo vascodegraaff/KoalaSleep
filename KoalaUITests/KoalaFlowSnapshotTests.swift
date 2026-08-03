@@ -24,23 +24,185 @@ final class KoalaFlowSnapshotTests: XCTestCase {
 
     // MARK: - Diagnostics
 
+    func testCaptureOnboardingMorningPlan() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_FORCE_ONBOARDING",
+            "-KOALA_ONBOARDING_MORNING_PLAN_SNAPSHOT",
+        ])
+
+        XCTAssertTrue(
+            anyIdentifier("onboarding.morning-plan").waitForExistence(timeout: 8)
+        )
+        XCTAssertTrue(waitFor("Your Morning Plan", 3))
+        XCTAssertTrue(
+            app.buttons["onboarding.primary-action"].isHittable
+        )
+        settle()
+        snap("screen/onboarding-plan_reveal")
+    }
+
+    func testCaptureOnboardingAlarmPermission() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_FORCE_ONBOARDING",
+            "-KOALA_ONBOARDING_ALARM_PERMISSION_SNAPSHOT",
+        ])
+
+        XCTAssertTrue(
+            anyIdentifier("onboarding.alarm-permission").waitForExistence(timeout: 8)
+        )
+        XCTAssertEqual(
+            anyIdentifier("onboarding.alarm-permission.status").value as? String,
+            "notDetermined"
+        )
+        XCTAssertEqual(
+            app.buttons["onboarding.primary-action"].label,
+            "Enable Alarm Access"
+        )
+        let promptPreview = anyIdentifier("onboarding.alarm-permission.prompt-preview")
+        XCTAssertEqual(
+            promptPreview.label,
+            "Allow “Koala Sleep” to schedule alarms and timers?"
+        )
+        XCTAssertEqual(
+            promptPreview.value as? String,
+            "This will allow the app to schedule alarms and timers that can play sounds and appear on screen even if a Focus is active. Koala Sleep uses alarms to wake you on time."
+        )
+        settle()
+        snap("screen/onboarding-alarm_permission")
+    }
+
+    func testCaptureWakeAlarmRinging() {
+        launch(["-KOALA_WAKE_ALARM_RINGING_SNAPSHOT"])
+
+        XCTAssertTrue(
+            app.descendants(matching: .any)["wake-alarm.ringing"]
+                .waitForExistence(timeout: 12)
+        )
+        XCTAssertFalse(app.staticTexts["Morning reset"].exists)
+        XCTAssertFalse(app.staticTexts["Morning chimes"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["wake-moment.sound"].exists)
+        XCTAssertTrue(app.staticTexts["It's time to wake up"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["wake-alarm.mascot"].exists)
+        XCTAssertTrue(app.buttons["wake-alarm.snooze"].exists)
+        XCTAssertTrue(app.buttons["wake-alarm.start-mission"].exists)
+        XCTAssertEqual(app.scrollViews.count, 0)
+        settle()
+        snap("cover/alarm-ringing")
+    }
+
+    func testOnboardingMorningComparisonAnimationCompletes() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_FORCE_ONBOARDING",
+            "-KOALA_TYPOGRAPHY_SCREEN",
+            "onboarding-morning-comparison",
+        ])
+
+        let comparison = anyIdentifier("onboarding.morning-comparison")
+        XCTAssertTrue(comparison.waitForExistence(timeout: 8))
+
+        let completion = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "complete"),
+            object: comparison
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [completion], timeout: 5),
+            .completed,
+            "The morning comparison animation did not reach its completed state."
+        )
+    }
+
+    func testSleepScheduleDialEditsWakeTimeAndMovesWholeWindow() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_FORCE_ONBOARDING",
+            "-KOALA_TYPOGRAPHY_SCREEN",
+            "onboarding-question",
+        ])
+
+        for answer in [
+            "25–34",
+            "I keep hitting snooze",
+            "Just five more minutes",
+            "Groggy",
+            "10–15 minutes",
+            "My energy",
+            "Wake up easier",
+            "I use my phone in bed",
+        ] {
+            XCTAssertTrue(tap(answer), "Unable to select \(answer)")
+            XCTAssertTrue(tapOnboardingPrimary(), "Unable to continue after \(answer)")
+            settle(0.2)
+        }
+        XCTAssertTrue(tapOnboardingPrimary(), "Unable to continue past usual wake time")
+
+        let bedtimeHandle = anyIdentifier("sleep-schedule.bedtime-handle")
+        let wakeHandle = anyIdentifier("sleep-schedule.wake-handle")
+        let sleepWindow = anyIdentifier("sleep-schedule.window")
+        XCTAssertTrue(bedtimeHandle.waitForExistence(timeout: 6))
+        XCTAssertTrue(wakeHandle.waitForExistence(timeout: 6))
+        XCTAssertTrue(sleepWindow.waitForExistence(timeout: 6))
+
+        let initialWakeValue = wakeHandle.value as? String
+        wakeHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(
+                forDuration: 0.08,
+                thenDragTo: wakeHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.5)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0
+            )
+        settle(0.3)
+        XCTAssertNotEqual(wakeHandle.value as? String, initialWakeValue)
+
+        let bedtimeBeforeWindowDrag = bedtimeHandle.value as? String
+        let wakeBeforeWindowDrag = wakeHandle.value as? String
+        sleepWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.56))
+            .press(
+                forDuration: 0.08,
+                thenDragTo: sleepWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.76)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0
+            )
+        settle(0.3)
+
+        XCTAssertNotEqual(bedtimeHandle.value as? String, bedtimeBeforeWindowDrag)
+        XCTAssertNotEqual(wakeHandle.value as? String, wakeBeforeWindowDrag)
+    }
+
     func testMainTabOrderAndDestinations() {
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO"])
 
-        let titles = ["Stats", "Alarm", "Home", "Leaderboard", "Profile"]
+        let titles = ["Stats", "Alarm", "Home", "Profile"]
         let tabs = titles.map { app.buttons["tab.\($0)"] }
         for tab in tabs {
             XCTAssertTrue(tab.waitForExistence(timeout: 12))
         }
         XCTAssertEqual(tabs.map(\.frame.minX), tabs.map(\.frame.minX).sorted())
+        XCTAssertFalse(app.buttons["tab.Leaderboard"].exists)
 
         tabs[1].tap()
-        XCTAssertTrue(app.navigationBars["Wake-up alarms"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["Alarms"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["Done"].exists)
 
         tabs[3].tap()
+        XCTAssertTrue(app.staticTexts["Profile"].waitForExistence(timeout: 8))
+    }
+
+    func testLeagueRemainsAvailableBehindLaunchFlag() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_SKIP_ONBOARDING",
+            "-KOALA_SEED_DEMO",
+            "-KOALA_ENABLE_LEAGUES",
+        ])
+
+        let leaderboardTab = app.buttons["tab.Leaderboard"]
+        XCTAssertTrue(leaderboardTab.waitForExistence(timeout: 12))
+        leaderboardTab.tap()
         XCTAssertTrue(
-            app.staticTexts["WEEKLY LEAGUES"].waitForExistence(timeout: 8)
+            app.staticTexts["WEEKLY LEAGUE"].waitForExistence(timeout: 8)
                 || app.staticTexts["YOUR WEEKLY LEAGUE"].waitForExistence(timeout: 2)
         )
         XCTAssertFalse(app.buttons["Back to Profile"].exists)
@@ -50,14 +212,16 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_SKIP_ONBOARDING", "-KOALA_SEED_DEMO"])
 
         XCTAssertTrue(waitForTab("Home", 12))
-        let tonight = anyMatch("Tonight")
-        let lastNight = anyMatch("Last night")
-        XCTAssertTrue(tonight.waitForExistence(timeout: 5))
-        XCTAssertTrue(lastNight.waitForExistence(timeout: 5))
+        // Match the folding-card headers exactly. A broad "Alarm" query can
+        // resolve the persistent Alarm tab instead, whose frame never scrolls.
+        let alarm = app.staticTexts["Alarm"]
+        let weeklySleep = app.staticTexts["Weekly sleep"]
+        XCTAssertTrue(alarm.waitForExistence(timeout: 5))
+        XCTAssertTrue(weeklySleep.waitForExistence(timeout: 5))
 
-        let initialTonightY = tonight.frame.minY
-        let initialLastNightY = lastNight.frame.minY
-        XCTAssertGreaterThan(initialLastNightY, initialTonightY)
+        let initialAlarmY = alarm.frame.minY
+        let initialWeeklySleepY = weeklySleep.frame.minY
+        XCTAssertGreaterThan(initialWeeklySleepY, initialAlarmY)
 
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.84))
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.26))
@@ -69,12 +233,12 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         )
         settle(0.5)
 
-        XCTAssertLessThan(tonight.frame.minY, initialTonightY)
-        XCTAssertLessThan(lastNight.frame.minY, initialLastNightY)
-        XCTAssertGreaterThanOrEqual(lastNight.frame.minY, tonight.frame.minY)
+        XCTAssertLessThan(alarm.frame.minY, initialAlarmY)
+        XCTAssertLessThan(weeklySleep.frame.minY, initialWeeklySleepY)
+        XCTAssertGreaterThanOrEqual(weeklySleep.frame.minY, alarm.frame.minY)
         snap("screen/home-card-folding")
 
-        let foldingLastNightY = lastNight.frame.minY
+        let foldingWeeklySleepY = weeklySleep.frame.minY
         bottom.press(
             forDuration: 0.12,
             thenDragTo: top,
@@ -83,12 +247,119 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         )
         settle(0.5)
 
-        XCTAssertLessThan(lastNight.frame.minY, foldingLastNightY)
+        XCTAssertLessThan(weeklySleep.frame.minY, foldingWeeklySleepY)
         XCTAssertTrue(
-            !tonight.isHittable || tonight.frame.maxY <= lastNight.frame.minY,
+            !alarm.isHittable || alarm.frame.maxY <= weeklySleep.frame.minY,
             "The next compact summary should replace the previous pinned header."
         )
         snap("screen/home-card-replacement")
+    }
+
+    func testHomeAndStatsUseSelectedCardSet() {
+        launchSeededMain()
+
+        for identifier in [
+            "home.card.alarm",
+            "home.card.weekly-sleep",
+            "home.card.consistency",
+            "home.card.weekly-quests",
+        ] {
+            XCTAssertTrue(anyIdentifier(identifier).waitForExistence(timeout: 6), identifier)
+        }
+        XCTAssertFalse(anyMatch("Last night").exists)
+
+        XCTAssertTrue(tapTab("Stats"))
+        for identifier in [
+            "stats.card.sleep-score",
+            "stats.card.sleep-window",
+            "stats.card.sleep-stages",
+            "stats.card.alarm-history",
+            "stats.card.morning-energy",
+            "stats.card.completed-quest",
+        ] {
+            XCTAssertTrue(anyIdentifier(identifier).waitForExistence(timeout: 8), identifier)
+        }
+        for seededDetail in [
+            "Sleep score 86",
+            "Sleep window 8h 4m",
+            "Alarm history. 3m",
+            "Refreshed, 4 out of 5",
+            "Object Hunt complete. Water bottle. 30 experience points earned",
+        ] {
+            XCTAssertTrue(
+                anyMatch(seededDetail).waitForExistence(timeout: 8),
+                "Missing realistic demo detail: \(seededDetail)"
+            )
+        }
+        XCTAssertFalse(anyMatch("Snoring & talking").exists)
+        XCTAssertFalse(anyMatch("Kobi's insight").exists)
+    }
+
+    func testHomeAndStatsShowAlarmRecordsWithoutSleepTracking() {
+        launch([
+            "-KOALA_SKIP_SPLASH",
+            "-KOALA_SKIP_ONBOARDING",
+            "-KOALA_STATS_ALARM_ONLY",
+        ])
+
+        XCTAssertTrue(waitForTab("Home", 12))
+        XCTAssertTrue(anyIdentifier("home.card.weekly-quests").waitForExistence(timeout: 6))
+        XCTAssertTrue(
+            anyMatch("1 / 7").waitForExistence(timeout: 6),
+            "A completed offline morning should count once on Home."
+        )
+
+        XCTAssertTrue(tapTab("Stats"))
+        XCTAssertTrue(anyMatch("No sleep tracked").waitForExistence(timeout: 8))
+        XCTAssertTrue(anyIdentifier("stats.card.alarm-history").waitForExistence(timeout: 8))
+        XCTAssertTrue(anyMatch("2 alarms").waitForExistence(timeout: 8))
+        XCTAssertTrue(anyMatch("Wake Check Completed").waitForExistence(timeout: 8))
+
+        app.swipeUp(velocity: .slow)
+        XCTAssertTrue(anyIdentifier("stats.card.morning-energy").waitForExistence(timeout: 6))
+        XCTAssertTrue(anyMatch("Tired, 2 out of 5").waitForExistence(timeout: 6))
+
+        app.swipeUp(velocity: .slow)
+        XCTAssertTrue(anyIdentifier("stats.card.completed-quest").waitForExistence(timeout: 6))
+        XCTAssertTrue(anyMatch("Saved offline").waitForExistence(timeout: 6))
+    }
+
+    func testStatsCalendarAndPagingRemainResponsive() {
+        launchSeededMain(openingTab: "Stats")
+        XCTAssertTrue(waitFor("Sleep stages", 8), "Stats tab did not load a populated night")
+
+        let dateSelector = anyIdentifier("stats.date-selector")
+        XCTAssertTrue(dateSelector.waitForExistence(timeout: 5))
+
+        // Repeated taps exercise animation interruption instead of waiting for each
+        // calendar expansion/collapse to finish before starting the next one.
+        let togglePoint = dateSelector.coordinate(
+            withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)
+        )
+        for _ in 0..<4 {
+            togglePoint.tap()
+        }
+        settle(0.5)
+        XCTAssertTrue(dateSelector.isHittable)
+
+        // Mirror the quick day paging from the reported recording.
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.48))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.48))
+        for _ in 0..<4 {
+            right.press(
+                forDuration: 0.05,
+                thenDragTo: left,
+                withVelocity: .fast,
+                thenHoldForDuration: 0
+            )
+        }
+
+        settle(0.5)
+        XCTAssertTrue(dateSelector.isHittable)
+        XCTAssertTrue(
+            waitFor("No sleep tracked", 2) || waitFor("Sleep stages", 2),
+            "Stats content did not settle after rapid paging"
+        )
     }
 
     /// Not part of the capture set — prints the accessibility trees of the screens whose
@@ -105,9 +376,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         _ = tapTab("Alarm"); settle(1.0)
         print("===TREE:ALARM===\n\(app.debugDescription)\n===END===")
 
-        _ = tapTab("Leaderboard"); settle(1.0)
-        print("===TREE:LEADERBOARD===\n\(app.debugDescription)\n===END===")
-
         _ = tapTab("Profile"); settle(1.0)
         print("===TREE:PROFILE===\n\(app.debugDescription)\n===END===")
 
@@ -121,10 +389,10 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     }
 
     /// Exercises the shipping sleep journey using only UI-test time compression:
-    /// configuration -> active tracking -> saved night -> Good Morning -> achievement
-    /// -> Challenges -> Home. Audio audibility remains a physical-device check, but the
+    /// configuration -> active tracking -> saved night -> achievement -> Challenges ->
+    /// Home. Audio audibility remains a physical-device check, but the
     /// preview control state and persisted selection are verified here.
-    func testCompleteSleepToMorningJourney() {
+    func testCompleteSleepJourney() {
         addPermissionMonitor()
         launch([
             "-KOALA_SKIP_SPLASH",
@@ -132,9 +400,8 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             "-KOALA_SLEEP_JOURNEY",
         ])
 
-        let startSleep = app.buttons["sleep-journey.start-open"]
+        let startSleep = app.buttons["Track tonight’s sleep"]
         XCTAssertTrue(startSleep.waitForExistence(timeout: 12))
-        XCTAssertEqual(startSleep.label, "Start sleep")
         startSleep.tap()
 
         XCTAssertTrue(app.alerts["Remember"].waitForExistence(timeout: 5))
@@ -154,34 +421,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
 
         let endSession = anyIdentifier("sleep-mode.end-session")
         XCTAssertTrue(endSession.waitForExistence(timeout: 5))
-        endSession.tap()
-        if !anyIdentifier("good-morning.summary").waitForExistence(timeout: 2) {
-            // Some simulator runtimes do not expose SwiftUI's default accessibility
-            // action through XCUIElement.tap(); exercise the shipping drag gesture.
-            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-            bottom.press(
-                forDuration: 0.25,
-                thenDragTo: top,
-                withVelocity: .slow,
-                thenHoldForDuration: 0
-            )
-        }
-
-        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 8))
-        XCTAssertEqual(anyIdentifier("good-morning.score").valueString, "1 out of 100")
-        XCTAssertEqual(anyIdentifier("good-morning.duration").label, "8 hr")
-        XCTAssertTrue(anyMatch("10 experience points earned").exists)
-
-        let refreshed = app.buttons["good-morning.feeling.refreshed"]
-        XCTAssertTrue(refreshed.waitForExistence(timeout: 5))
-        refreshed.tap()
-        XCTAssertEqual(refreshed.valueString, "Selected")
-
-        let summaryCTA = app.buttons["good-morning.primary-action"]
-        XCTAssertTrue(summaryCTA.waitForExistence(timeout: 5))
-        XCTAssertEqual(summaryCTA.label, "See sleep insights")
-        summaryCTA.tap()
+        endSession.press(forDuration: 1.5)
 
         XCTAssertTrue(app.staticTexts["Challenge complete"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["First night"].exists)
@@ -191,7 +431,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         challenges.tap()
 
         XCTAssertTrue(anyIdentifier("challenges.board").waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["1 of 9 unlocked"].exists)
+        XCTAssertTrue(app.staticTexts["First night"].waitForExistence(timeout: 5))
         XCTAssertFalse(
             app.staticTexts["Challenge complete"].waitForExistence(timeout: 2),
             "The completed-night achievement must be presented exactly once."
@@ -200,8 +440,8 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertTrue(tap("Back"))
         XCTAssertTrue(tapTab("Home"))
         XCTAssertTrue(startSleep.waitForExistence(timeout: 8))
-        XCTAssertEqual(startSleep.label, "Start sleep")
-        XCTAssertTrue(anyMatch("Sleep score 1").waitForExistence(timeout: 5))
+        XCTAssertEqual(startSleep.label, "Track tonight’s sleep")
+        XCTAssertFalse(anyIdentifier("sleep-mode.current-time").exists)
     }
 
     // MARK: - Scenarios
@@ -257,23 +497,59 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         settle()
         snap("cover/onboarding-alarm-rehearsal")
 
-        XCTAssertTrue(tap("Start Quest"))
+        XCTAssertTrue(tap("Start Morning Quest"))
         XCTAssertTrue(
             anyIdentifier("onboarding.alarm-rehearsal.active-alarm")
                 .waitForExistence(timeout: 10)
+        )
+        XCTAssertTrue(
+            app.buttons["Shuffle object"].waitForExistence(timeout: 5),
+            "A multi-object onboarding pool must expose shuffle in the alarm quest."
         )
         settle()
         snap("cover/onboarding-alarm-rehearsal-quest")
     }
 
-    /// The complete chaptered onboarding route. This intentionally captures every
-    /// routable screen with deterministic selections, including UI-test checkout.
+    /// The active chaptered onboarding route. This intentionally captures every
+    /// active screen with deterministic selections, including UI-test checkout.
+    func testCaptureOnboardingBeforeAfterHero() {
+        launch(["-KOALA_SKIP_SPLASH", "-KOALA_FORCE_ONBOARDING"])
+
+        guard waitFor("Transform into a morning person in 21 days", 10) else {
+            XCTFail("Onboarding did not appear")
+            return
+        }
+        XCTAssertTrue(tap("Get Started"))
+        XCTAssertTrue(
+            anyIdentifier("onboarding.before-after").waitForExistence(timeout: 3),
+            "The before-and-after outcome screen did not appear after the opening promise."
+        )
+        XCTAssertTrue(app.buttons["Continue"].isHittable)
+        settle(0.45)
+        snap("screen/onboarding-before_after")
+        XCTAssertTrue(tap("Continue"))
+        XCTAssertTrue(
+            anyIdentifier("onboarding.research-proof").waitForExistence(timeout: 3),
+            "The research proof screen did not appear after Before/After."
+        )
+        settle(0.45)
+        snap("screen/onboarding-research_proof")
+        XCTAssertTrue(tap("Let’s Go"))
+        XCTAssertTrue(
+            waitFor("Consistently wake up on time", 3),
+            "The research proof screen did not continue to Sleep Pattern."
+        )
+    }
+
     func testCaptureOnboarding() {
         addPermissionMonitor()
         launch(["-KOALA_SKIP_SPLASH", "-KOALA_FORCE_ONBOARDING"])
 
         func capture(_ name: String) {
-            settle(0.45)
+            // Several onboarding screens animate their header, controls, or standalone
+            // content after the route changes. Capture the settled destination rather
+            // than an in-flight transition keyframe.
+            settle(0.9)
             snap("screen/onboarding-\(name)")
         }
 
@@ -287,17 +563,31 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             XCTFail("Onboarding did not appear"); return
         }
         capture("promise"); advance("Get Started")
-        capture("pain_hook"); advance()
-        capture("morning_loop"); advance()
-        capture("desired_morning"); advance()
-        capture("reframe"); advance()
-        capture("loop_transformation"); advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.before-after").waitForExistence(timeout: 3),
+            "The before-and-after outcome screen did not appear after the opening promise."
+        )
+        capture("before_after"); advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.research-proof").waitForExistence(timeout: 3),
+            "The research proof screen did not appear after Before/After."
+        )
+        capture("research_proof"); advance("Let’s Go")
         capture("sleep_pattern"); advance()
         capture("roadmap"); advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.partner-prelude").waitForExistence(timeout: 3),
+            "The sleep-partner anticipation screen did not appear before Kobi's reveal."
+        )
+        capture("partner_prelude"); advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.koala-name").waitForExistence(timeout: 3),
+            "Kobi's name field did not appear after the character reveal."
+        )
         capture("meet"); advance()
-        capture("name_koala"); advance()
         capture("morning_person"); XCTAssertTrue(tap("Not yet")); advance()
         capture("age_range"); XCTAssertTrue(tap("25–34")); advance()
+        capture("gender"); XCTAssertTrue(tap("Woman")); advance()
         capture("morning_reality"); XCTAssertTrue(tap("I keep hitting snooze")); advance()
         capture("first_alarm_thought"); XCTAssertTrue(tap("Just five more minutes")); advance()
         capture("wake_feeling"); XCTAssertTrue(tap("Groggy")); advance()
@@ -305,28 +595,69 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         capture("emotional_cost"); XCTAssertTrue(tap("My energy")); advance()
         capture("goal"); XCTAssertTrue(tap("Wake up easier")); advance()
         capture("blockers"); XCTAssertTrue(tap("I use my phone in bed")); advance()
+        capture("usual_wake_time"); advance()
         capture("schedule"); advance()
+        settle(1.9) // Let the two timelines and gain counter reach their final state.
+        capture("time_gained"); advance()
         capture("alarm_sound"); XCTAssertTrue(tap("Low pulse")); advance()
         capture("attribution"); XCTAssertTrue(tap("App Store")); advance()
         capture("quest_intro"); advance()
         capture("camera_trust"); advance()
-        capture("quest_choice"); XCTAssertTrue(tap("Object Hunt")); advance()
+        XCTAssertTrue(
+            waitFor("Choose your Morning Quests", 3),
+            "Camera trust did not continue to Morning Quest selection."
+        )
+        capture("quest_choice")
+        XCTAssertTrue(
+            waitFor("Handstand", 5),
+            "Handstand should be available in the onboarding mission selection."
+        )
+        XCTAssertTrue(tap("Handstand"))
+        advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.alarm-permission").waitForExistence(timeout: 3),
+            "Selecting Handstand should require Alarm access before its preview."
+        )
+        XCTAssertFalse(app.staticTexts["Preview Handstand"].exists)
+        XCTAssertEqual(
+            anyIdentifier("onboarding.alarm-permission.status").value as? String,
+            "notDetermined"
+        )
+        capture("alarm_permission")
+        advance()
+        XCTAssertTrue(
+            waitFor("Preview Handstand", 3),
+            "The Handstand preview should open only after Alarm access is enabled."
+        )
+        XCTAssertTrue(tap("Back"))
+        XCTAssertTrue(waitFor("Choose your Morning Quests", 3))
+        XCTAssertTrue(tap("Object Hunt")); advance()
+        capture("quest_target")
+        XCTAssertTrue(tap("Toothbrush"))
+        XCTAssertTrue(tap("Running Faucet"))
+        advance()
+        XCTAssertTrue(
+            anyIdentifier("onboarding.alarm-permission").waitForExistence(timeout: 3),
+            "Object Hunt should also pass through the Alarm access gate."
+        )
+        XCTAssertEqual(
+            anyIdentifier("onboarding.alarm-permission.status").value as? String,
+            "authorized"
+        )
+        advance()
         capture("quest_preview"); advance(); advance()
-        capture("first_achievement"); advance("See league progress")
-        capture("xp_levels"); advance("Continue to sleep tracking")
-        capture("sleep_tracking"); advance()
-        capture("habit_momentum"); advance("See my 21-day path")
-        capture("milestones"); advance("Make my promise")
+        capture("first_achievement"); advance("Continue")
+        capture("habit_momentum"); advance("Continue")
+        capture("milestones"); advance("Continue")
         capture("commitment_lock")
         XCTAssertTrue(drawSignature())
         advance()
         capture("permissions"); advance()
-        XCTAssertTrue(waitFor("Calculating your 21-day sleep reset", 8))
+        app.tap()
+        XCTAssertTrue(waitFor("Analyzing your answers…", 8))
         capture("building_plan")
-        XCTAssertTrue(waitFor("Your 21-day sleep reset is ready", 8))
+        XCTAssertTrue(waitFor("Your Morning Plan", 8))
         capture("plan_reveal"); advance()
-        capture("ready"); advance()
-        capture("premium_bridge"); advance("Keep my plan")
         capture("purchase_success"); advance("Create my account")
         capture("account_provider"); advance("Continue with Apple")
         capture("profile_identity")
@@ -336,7 +667,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         firstName.typeText("Vasco")
         advance("Continue")
         capture("notification_education"); advance("Not now")
-        capture("home_handoff"); advance("Go to Home")
         XCTAssertTrue(waitForTab("Home", 12), "Onboarding did not hand off to Home")
     }
 
@@ -433,7 +763,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertTrue(waitForTab("Home", 12))
         settle()
         snap("screen/dashboard-day")
-        captureHomeProgressionSheets()
+        captureHomeProgressionSurfaces()
         captureStats()
     }
 
@@ -462,11 +792,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         settle()
         snap("sheet/sleep-mode-sound-picker")
 
-        app.terminate()
-        launch(args + ["-KOALA_MORNING_SUMMARY_SNAPSHOT"])
-        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 12))
-        settle()
-        snap("cover/sleep-mode-morning")
     }
 
     func testCaptureAlarmSurfaces() {
@@ -477,21 +802,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         ])
         XCTAssertTrue(waitForTab("Home", 12))
         captureAlarm(expectPopulated: true)
-    }
-
-    func testCaptureLeagueSurfaces() {
-        launch([
-            "-KOALA_SKIP_SPLASH",
-            "-KOALA_SKIP_ONBOARDING",
-            "-KOALA_SEED_DEMO",
-        ])
-        XCTAssertTrue(waitForTab("Home", 12))
-        XCTAssertTrue(tapTab("Leaderboard"))
-        XCTAssertTrue(
-            waitFor("Weekly league", 8) || waitFor("Sleep rhythm standings", 2),
-            "Leaderboard tab did not load"
-        )
-        captureLeague()
     }
 
     func testCaptureProfileSurfaces() {
@@ -512,7 +822,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     func testCaptureHomeDayProgressionSurfaces() {
         launchSeededMain(extraArgs: ["-KOALA_HOME_PHASE", "day"])
         snap("screen/dashboard-day")
-        captureHomeProgressionSheets()
+        captureHomeProgressionSurfaces()
     }
 
     func testCaptureStatsSurfaces() {
@@ -538,13 +848,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertTrue(waitFor("Sleep sound", 6))
         settle()
         snap("sheet/sleep-mode-sound-picker")
-    }
-
-    func testCaptureMorningSummarySurface() {
-        launchSeededMain(extraArgs: ["-KOALA_MORNING_SUMMARY_SNAPSHOT"])
-        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 12))
-        settle()
-        snap("cover/sleep-mode-morning")
     }
 
     func testCaptureAlarmListSurfaces() {
@@ -583,47 +886,20 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertTrue(back(from: "Alarm sound"))
         XCTAssertTrue(waitFor("Edit alarm", 5))
 
-        XCTAssertTrue(tap("Quest"))
-        XCTAssertTrue(waitFor("Wake-up quest", 6))
+        XCTAssertTrue(tap("Morning Quest"))
+        XCTAssertTrue(waitFor("Morning Quest", 6))
         settle()
         snap("screen/alarm-quest-picker")
-        let objectTargets = app.buttons
-            .matching(NSPredicate(format: "label == %@", "Objects"))
-            .firstMatch
+        XCTAssertTrue(
+            waitFor("Preview", 5),
+            "Morning Quest selection should expose an explicit preview action above the save action."
+        )
+        let objectTargets = app.buttons["Configure Object Hunt"]
         XCTAssertTrue(objectTargets.waitForExistence(timeout: 5))
         objectTargets.tap()
         XCTAssertTrue(waitFor("Choose objects", 6))
         settle()
         snap("sheet/alarm-object-targets")
-    }
-
-    func testCaptureLeagueJoinSurface() {
-        launchSeededMain(
-            extraArgs: ["-KOALA_LEAGUE_JOIN_SNAPSHOT"],
-            openingTab: "Leaderboard"
-        )
-        XCTAssertTrue(waitFor("Join this week’s league", 10))
-        settle()
-        snap("screen/league-join")
-    }
-
-    func testCaptureLeagueActiveSurface() {
-        launchSeededMain(
-            extraArgs: ["-KOALA_LEAGUE_ACTIVE_SNAPSHOT"],
-            openingTab: "Leaderboard"
-        )
-        XCTAssertTrue(waitFor("Sleep rhythm standings", 10))
-        settle()
-        snap("screen/league-active")
-    }
-
-    func testCaptureLeagueMemberSurfaces() {
-        launchSeededMain(
-            extraArgs: ["-KOALA_LEAGUE_ACTIVE_SNAPSHOT"],
-            openingTab: "Leaderboard"
-        )
-        XCTAssertTrue(waitFor("Sleep rhythm standings", 10))
-        captureLeagueSheets()
     }
 
     func testCaptureProfileOverviewAndSettingsSurfaces() {
@@ -692,22 +968,15 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         // start clean rather than risk a lingering cover corrupting the tab captures.
         app.terminate()
 
-        // --- Segment B: daytime Home + Stats + Alarm + Leaderboard + Profile ---
+        // --- Segment B: daytime Home + Stats + Alarm + Profile ---
         launch(args + ["-KOALA_HOME_PHASE", "day"])
         guard waitForTab("Home", 12) else { return }
         settle()
         snap("screen/dashboard-day")
-        captureHomeProgressionSheets()
+        captureHomeProgressionSurfaces()
 
         captureStats()
         captureAlarm(expectPopulated: true)
-
-        XCTAssertTrue(tapTab("Leaderboard"))
-        XCTAssertTrue(
-            waitFor("Weekly league", 8) || waitFor("Sleep rhythm standings", 2),
-            "Leaderboard tab did not load"
-        )
-        captureLeague()
 
         captureProfile()
     }
@@ -773,7 +1042,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         )
         capture(
             screen: "onboarding-explainer",
-            waitFor: "Look for patterns, not perfect scores",
+            waitFor: "Consistently wake up on time",
             onboarding: true
         )
         capture(
@@ -818,7 +1087,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     /// camera/checking/failure/success states without touching AVFoundation.
     func testCaptureQuestScreens() {
         launch(["-KOALA_QUEST_SNAPSHOT", "configuration"])
-        guard waitFor("Select your objects", 8) else {
+        guard waitFor("Choose objects", 8) else {
             XCTFail("Quest configuration snapshot did not load")
             return
         }
@@ -844,7 +1113,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         }
 
         let makeBedStates: [(route: String, waitFor: String, key: String)] = [
-            ("makeBedConfiguration", "Wake-up quest", "screen/make-bed-configuration"),
+            ("makeBedConfiguration", "Morning Quest", "screen/make-bed-configuration"),
             ("makeBedCamera", "Camera viewfinder", "cover/make-bed-camera"),
             ("makeBedChecking", "Checking photo", "cover/make-bed-checking"),
             ("makeBedFailure", "Bed not confirmed", "cover/make-bed-failure"),
@@ -858,6 +1127,12 @@ final class KoalaFlowSnapshotTests: XCTestCase {
                 waitFor(state.waitFor, 8),
                 "\(state.route) quest snapshot did not reach \(state.waitFor)"
             )
+            if state.route == "makeBedConfiguration" {
+                XCTAssertTrue(
+                    app.buttons["Preview Make the Bed"].waitForExistence(timeout: 5),
+                    "A single selected Morning Quest should expose a direct preview action."
+                )
+            }
             settle()
             snap(state.key)
         }
@@ -886,8 +1161,8 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     // MARK: - Sleep Mode flow (shared)
 
     private func captureSleepMode() {
-        // Start a session from Home: "Start sleep" -> "Remember" alert -> Sleep Mode.
-        let startSleep = app.buttons["sleep-journey.start-open"]
+        // Start a session from Home: "Track tonight’s sleep" -> "Remember" alert -> Sleep Mode.
+        let startSleep = app.buttons["Track tonight’s sleep"]
         XCTAssertTrue(startSleep.waitForExistence(timeout: 8))
         XCTAssertTrue(
             scrollUpUntilHittable(startSleep, maxSwipes: 3),
@@ -926,24 +1201,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertFalse(anyIdentifier("sleep-mode.wake-chime").exists)
         XCTAssertFalse(anyIdentifier("sleep-mode.wake-time").exists)
 
-        // Slide up the "Slide to stop" handle -> morning summary. Slide-to-confirm needs a
-        // deliberate, slow drag across most of the screen height.
-        let endSession = app.buttons["sleep-mode.end-session"].firstMatch
-        XCTAssertTrue(endSession.waitForExistence(timeout: 5))
-        endSession.tap()
-        if !anyIdentifier("good-morning.summary").waitForExistence(timeout: 2) {
-            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-            bottom.press(
-                forDuration: 0.25,
-                thenDragTo: top,
-                withVelocity: .slow,
-                thenHoldForDuration: 0
-            )
-        }
-        XCTAssertTrue(anyIdentifier("good-morning.summary").waitForExistence(timeout: 8))
-        settle()
-        snap("cover/sleep-mode-morning")
         // No teardown needed — the caller relaunches the app after this segment.
     }
 
@@ -979,7 +1236,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
     private func captureAlarm(expectPopulated: Bool) {
         XCTAssertTrue(tapTab("Alarm"))
         XCTAssertTrue(
-            app.navigationBars["Wake-up alarms"].waitForExistence(timeout: 8),
+            app.navigationBars["Alarms"].waitForExistence(timeout: 8),
             "Alarm tab did not load"
         )
         settle()
@@ -1017,13 +1274,11 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             XCTAssertTrue(back(from: "Alarm sound"))
             XCTAssertTrue(waitFor("Edit alarm", 5))
 
-            XCTAssertTrue(tap("Quest"))
-            XCTAssertTrue(waitFor("Wake-up quest", 6))
+            XCTAssertTrue(tap("Morning Quest"))
+            XCTAssertTrue(waitFor("Morning Quest", 6))
             settle()
             snap("screen/alarm-quest-picker")
-            let objectTargets = app.buttons
-                .matching(NSPredicate(format: "label == %@", "Objects"))
-                .firstMatch
+            let objectTargets = app.buttons["Configure Object Hunt"]
             XCTAssertTrue(objectTargets.waitForExistence(timeout: 5))
             objectTargets.tap()
             XCTAssertTrue(waitFor("Choose objects", 6))
@@ -1031,7 +1286,7 @@ final class KoalaFlowSnapshotTests: XCTestCase {
             snap("sheet/alarm-object-targets")
             XCTAssertTrue(tap("Done"))
             XCTAssertTrue(waitUntilGone("Choose objects", 5))
-            XCTAssertTrue(back(from: "Wake-up quest"))
+            XCTAssertTrue(back(from: "Morning Quest"))
             XCTAssertTrue(waitFor("Edit alarm", 5))
             XCTAssertTrue(tap("Cancel"))
             XCTAssertTrue(waitUntilGone("Edit alarm", 5))
@@ -1087,47 +1342,17 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         XCTAssertTrue(waitUntilGone("Name your koala", 5))
     }
 
-    private func captureLeague() {
-        if waitFor("Join this week’s league", 2) {
-            settle()
-            snap("screen/league-join")
-            guard tap("Join this week’s league") else {
-                XCTFail("Unable to join the weekly league")
-                return
-            }
-            guard waitFor("Sleep rhythm standings", 8) || waitFor("YOUR WEEKLY LEAGUE", 2) else {
-                XCTFail("Joined league did not reveal the standings")
-                return
-            }
-            settle()
-            snap("screen/league-active")
-            captureLeagueSheets()
-            return
-        }
-
-        // League participation is intentionally persistent. If a prior test run joined,
-        // capture that state first, leave, then capture the deterministic join state.
-        guard waitFor("Sleep rhythm standings", 5) || waitFor("YOUR WEEKLY LEAGUE", 2) else {
-            XCTFail("Leaderboard showed neither its join nor standings state")
-            return
-        }
+    private func captureHomeProgressionSurfaces() {
+        let livesButton = anyIdentifier("home.lives")
+        XCTAssertTrue(livesButton.waitForExistence(timeout: 5))
+        livesButton.tap()
+        XCTAssertTrue(anyIdentifier("home.lives.screen").waitForExistence(timeout: 6))
+        XCTAssertFalse(anyIdentifier("home.streak.sheet").exists)
         settle()
-        snap("screen/league-active")
-        captureLeagueSheets()
-        guard scrollUpUntilHittable(best("Leave weekly league"), maxSwipes: 6) else {
-            XCTFail("Leave weekly league remained below the fold")
-            return
-        }
-        XCTAssertTrue(tap("Leave weekly league"))
-        guard waitFor("Join this week’s league", 5) else {
-            XCTFail("Leaving the weekly league did not restore the join state")
-            return
-        }
-        settle()
-        snap("screen/league-join")
-    }
+        snap("cover/home-hearts")
+        app.buttons["home.lives.screen.dismiss"].tap()
+        XCTAssertTrue(waitUntilGone(anyIdentifier("home.lives.screen"), 5))
 
-    private func captureHomeProgressionSheets() {
         let streakButton = anyIdentifier("home.streak-details")
         XCTAssertTrue(streakButton.waitForExistence(timeout: 5))
         streakButton.tap()
@@ -1145,26 +1370,6 @@ final class KoalaFlowSnapshotTests: XCTestCase {
         snap("sheet/home-xp")
         app.buttons["home.xp.sheet.close"].tap()
         XCTAssertTrue(waitUntilGone(anyIdentifier("home.xp.sheet"), 5))
-    }
-
-    private func captureLeagueSheets() {
-        let member = app.buttons
-            .matching(NSPredicate(format: "label CONTAINS[c] %@", "View member details"))
-            .firstMatch
-        XCTAssertTrue(member.waitForExistence(timeout: 5))
-        member.tap()
-        XCTAssertTrue(waitFor("LEAGUE MEMBER", 6))
-        settle()
-        snap("sheet/league-member")
-
-        let badge = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH[c] %@ AND label ENDSWITH[c] %@", "View ", " badge"))
-            .firstMatch
-        XCTAssertTrue(badge.waitForExistence(timeout: 5))
-        badge.tap()
-        XCTAssertTrue(waitFor("Close badge details", 6))
-        settle()
-        snap("sheet/league-badge")
     }
 
     // MARK: - Launch

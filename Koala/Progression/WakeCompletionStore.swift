@@ -13,12 +13,73 @@ enum WakeSleepSummaryState: String, Codable, Equatable, Sendable {
     case delivered
 }
 
+enum WakeCheckState: String, Codable, Equatable, Sendable {
+    case pending
+    case completed
+    case emergency
+    case schedulingFailed
+
+    var allowsMorningCheckIn: Bool {
+        self != .pending
+    }
+}
+
+struct WakeCheckChallenge: Codable, Equatable, Sendable {
+    let phrase: String
+
+    static func make(for runID: WakeRunID) -> WakeCheckChallenge {
+        let digits = runID.rawValue.uuidString.filter(\.isNumber)
+        let suffix = String((digits + "27").prefix(2))
+        return WakeCheckChallenge(phrase: "Morning Kobi \(suffix)")
+    }
+
+    func matches(_ answer: String) -> Bool {
+        normalized(answer) == normalized(phrase)
+    }
+
+    private func normalized(_ value: String) -> String {
+        value
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+}
+
+struct WakeCheckRecord: Codable, Equatable, Sendable {
+    let systemAlarmID: UUID
+    let scheduledFor: Date
+    let challenge: WakeCheckChallenge
+    private(set) var state: WakeCheckState
+    private(set) var resolvedAt: Date?
+
+    init(
+        systemAlarmID: UUID = UUID(),
+        scheduledFor: Date,
+        challenge: WakeCheckChallenge,
+        state: WakeCheckState = .pending,
+        resolvedAt: Date? = nil
+    ) {
+        self.systemAlarmID = systemAlarmID
+        self.scheduledFor = scheduledFor
+        self.challenge = challenge
+        self.state = state
+        self.resolvedAt = resolvedAt
+    }
+
+    fileprivate mutating func resolve(as state: WakeCheckState, at date: Date) {
+        guard self.state == .pending else { return }
+        self.state = state
+        resolvedAt = date
+    }
+}
+
 struct WakeCompletionRecord: Identifiable, Codable, Equatable, Sendable {
     var id: WakeRunID { runID }
 
     let runID: WakeRunID
     let createdAt: Date
     let missionAwardedXP: Int
+    private(set) var wakeCheck: WakeCheckRecord?
     private(set) var checkInState: WakeCheckInState
     private(set) var sleepSummaryState: WakeSleepSummaryState
 
@@ -34,6 +95,13 @@ struct WakeCompletionRecord: Identifiable, Codable, Equatable, Sendable {
         if sleepSummaryState == .pending {
             sleepSummaryState = .delivered
         }
+    }
+
+    fileprivate mutating func resolveWakeCheck(
+        as state: WakeCheckState,
+        at date: Date
+    ) {
+        wakeCheck?.resolve(as: state, at: date)
     }
 }
 
@@ -72,6 +140,52 @@ final class WakeCompletionStore: ObservableObject {
         }
     }
 
+    static func makeForLaunch() -> WakeCompletionStore {
+        guard AppConfiguration.isUITest else { return WakeCompletionStore() }
+
+        let suiteName = "koala.wake-completions.uitest"
+        let suite = UserDefaults(suiteName: suiteName) ?? .standard
+        suite.removePersistentDomain(forName: suiteName)
+        let store = WakeCompletionStore(defaults: suite)
+
+        if AppConfiguration.seedDemo || AppConfiguration.alarmOnlyStatsSnapshot {
+            let fixtures = AppConfiguration.alarmOnlyStatsSnapshot
+                ? WakeAlarmDemoFixture.alarmOnlyRuns
+                : WakeAlarmDemoFixture.runs
+
+            for (index, fixture) in fixtures.enumerated() {
+                let ringingAt = WakeAlarmDemoFixture.ringingDate(for: fixture)
+                let finishedAt = ringingAt.addingTimeInterval(fixture.finishDelay)
+                let wakeCheck: WakeCheckRecord? = AppConfiguration.alarmOnlyStatsSnapshot
+                    ? WakeCheckRecord(
+                        scheduledFor: finishedAt.addingTimeInterval(
+                            TimeInterval(index == 0 ? 5 : 10) * 60
+                        ),
+                        challenge: WakeCheckChallenge.make(for: fixture.id)
+                    )
+                    : nil
+                _ = store.recordCompletion(
+                    runID: fixture.id,
+                    missionAwardedXP: AppConfiguration.alarmOnlyStatsSnapshot
+                        ? 0
+                        : XPRewardKind.wakeMission.xpValue,
+                    shouldOpenSleepSummary: false,
+                    wakeCheck: wakeCheck,
+                    at: finishedAt
+                )
+                if let wakeCheck {
+                    store.completeWakeCheck(
+                        runID: fixture.id,
+                        at: wakeCheck.scheduledFor.addingTimeInterval(54)
+                    )
+                }
+                store.answerCheckIn(runID: fixture.id, energy: fixture.energy)
+            }
+        }
+
+        return store
+    }
+
     func record(for runID: WakeRunID) -> WakeCompletionRecord? {
         records.first { $0.runID == runID }
     }
@@ -81,6 +195,7 @@ final class WakeCompletionStore: ObservableObject {
         runID: WakeRunID,
         missionAwardedXP: Int,
         shouldOpenSleepSummary: Bool,
+        wakeCheck: WakeCheckRecord? = nil,
         at date: Date = Date()
     ) -> WakeCompletionRecord {
         if let existing = record(for: runID) {
@@ -91,6 +206,7 @@ final class WakeCompletionStore: ObservableObject {
             runID: runID,
             createdAt: date,
             missionAwardedXP: missionAwardedXP,
+            wakeCheck: wakeCheck,
             checkInState: .pending,
             sleepSummaryState: shouldOpenSleepSummary ? .pending : .notNeeded
         )
@@ -121,10 +237,39 @@ final class WakeCompletionStore: ObservableObject {
         save()
     }
 
+    func completeWakeCheck(runID: WakeRunID, at date: Date = Date()) {
+        resolveWakeCheck(runID: runID, as: .completed, at: date)
+    }
+
+    func endWakeCheckWithEmergency(runID: WakeRunID, at date: Date = Date()) {
+        resolveWakeCheck(runID: runID, as: .emergency, at: date)
+    }
+
+    func markWakeCheckSchedulingFailed(runID: WakeRunID, at date: Date = Date()) {
+        resolveWakeCheck(runID: runID, as: .schedulingFailed, at: date)
+    }
+
+    func pendingWakeChecks(since cutoff: Date) -> [WakeCompletionRecord] {
+        records
+            .filter { record in
+                record.createdAt >= cutoff && record.wakeCheck?.state == .pending
+            }
+            .sorted { lhs, rhs in
+                guard let lhsDate = lhs.wakeCheck?.scheduledFor,
+                      let rhsDate = rhs.wakeCheck?.scheduledFor
+                else {
+                    return lhs.createdAt < rhs.createdAt
+                }
+                return lhsDate < rhsDate
+            }
+    }
+
     func pendingCheckIn(since cutoff: Date) -> WakeCompletionRecord? {
         records
             .filter { record in
-                record.createdAt >= cutoff && record.checkInState == .pending
+                record.createdAt >= cutoff
+                    && record.checkInState == .pending
+                    && (record.wakeCheck?.state.allowsMorningCheckIn ?? true)
             }
             .min { $0.createdAt < $1.createdAt }
     }
@@ -137,6 +282,21 @@ final class WakeCompletionStore: ObservableObject {
                     && record.sleepSummaryState == .pending
             }
             .min { $0.createdAt < $1.createdAt }
+    }
+
+    private func resolveWakeCheck(
+        runID: WakeRunID,
+        as state: WakeCheckState,
+        at date: Date
+    ) {
+        guard state != .pending,
+              let index = records.firstIndex(where: { $0.runID == runID }),
+              records[index].wakeCheck != nil
+        else {
+            return
+        }
+        records[index].resolveWakeCheck(as: state, at: date)
+        save()
     }
 
     private func save() {

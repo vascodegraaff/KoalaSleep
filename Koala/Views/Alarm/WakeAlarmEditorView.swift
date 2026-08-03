@@ -11,6 +11,7 @@ struct WakeAlarmEditorView: View {
     private let onPreviewSound: (AlarmSound) -> Void
 
     @State private var draft: WakeAlarmDraft
+    @State private var activeSheet: WakeAlarmEditorSheet?
 
     init(
         alarm: WakeAlarm? = nil,
@@ -42,11 +43,9 @@ struct WakeAlarmEditorView: View {
                     VStack(spacing: 16) {
                         scheduleCard
                         wakeChoicesCard
-                        trackingCard
-                        noSnoozeCard
 
-                        if let validationMessage {
-                            Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
+                        if let visibleValidationMessage {
+                            Label(visibleValidationMessage, systemImage: "exclamationmark.triangle.fill")
                                 .font(KoalaTypography.system(size: 13, weight: .semibold))
                                 .foregroundStyle(KoalaTheme.amber)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,7 +54,7 @@ struct WakeAlarmEditorView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
-                    .padding(.bottom, 36)
+                    .padding(.bottom, 12)
                 }
             }
             .navigationTitle(isEditing ? "Edit alarm" : "New alarm")
@@ -65,14 +64,21 @@ struct WakeAlarmEditorView: View {
             .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(KoalaTypography.symbol(size: 15, weight: .bold))
+                    }
+                    .accessibilityLabel("Cancel")
                 }
 
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .font(KoalaTypography.style(.body, weight: .bold))
-                        .disabled(!canSave)
+                ToolbarItem(placement: .principal) {
+                    AlarmNavigationTitle(isEditing ? "Edit alarm" : "New alarm")
                 }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                saveButton
             }
             .navigationDestination(for: WakeAlarmEditorDestination.self) { destination in
                 switch destination {
@@ -83,42 +89,55 @@ struct WakeAlarmEditorView: View {
                     )
                 case .mission:
                     WakeMissionConfigurationView(
-                        missionKind: $draft.missionKind,
+                        missionKinds: $draft.missionKinds,
                         objectHuntTargets: $draft.objectHuntTargets
                     )
+                }
+            }
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .wakeCheck:
+                    WakeCheckSettingsSheet(selection: $draft.wakeCheckDelay)
+                        .presentationDetents([.medium])
+                        .presentationDragIndicator(.visible)
                 }
             }
         }
     }
 
     private var scheduleCard: some View {
-        WakeAlarmEditorCard(title: "Alarm", symbol: "alarm.fill", tint: KoalaTheme.amber) {
+        HomeCard(padding: 18) {
             VStack(spacing: 16) {
-                Toggle(isOn: $draft.isEnabled) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Alarm enabled")
-                            .font(KoalaTypography.system(size: 17, weight: .bold))
-                            .foregroundStyle(KoalaTheme.ink)
-                        Text("You can turn it off later without deleting it.")
-                            .font(KoalaTypography.system(size: 13, weight: .semibold))
-                            .foregroundStyle(KoalaTheme.inkMuted)
-                    }
+                HStack(spacing: 12) {
+                    Image(systemName: "alarm.fill")
+                        .font(KoalaTypography.symbol(size: 17, weight: .bold))
+                        .foregroundStyle(KoalaTheme.amber)
+                        .frame(width: 40, height: 40)
+                        .background(KoalaTheme.amber.opacity(0.14), in: Circle())
+
+                    TextField("Alarm name", text: $draft.label)
+                        .font(KoalaTypography.system(size: 17, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.ink)
+                        .textInputAutocapitalization(.sentences)
                 }
-                .tint(KoalaTheme.iris)
 
                 alarmDivider
 
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Label")
-                        .font(KoalaTypography.system(size: 13, weight: .bold))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                    TextField("Morning alarm", text: $draft.label)
-                        .font(KoalaTypography.system(size: 17, weight: .bold))
+                HStack {
+                    Text("Time")
+                        .font(KoalaTypography.system(size: 17, weight: .semibold))
                         .foregroundStyle(KoalaTheme.ink)
-                        .textInputAutocapitalization(.sentences)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 12)
-                        .background(KoalaTheme.cardTrack, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    Spacer()
+
+                    DatePicker(
+                        "Time",
+                        selection: alarmTimeBinding,
+                        displayedComponents: .hourAndMinute
+                    )
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .environment(\.locale, Locale.current.koala24HourClock)
                 }
 
                 alarmDivider
@@ -131,54 +150,36 @@ struct WakeAlarmEditorView: View {
                 .pickerStyle(.segmented)
 
                 if draft.scheduleKind == .oneTime {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Date & time")
-                            .font(KoalaTypography.system(size: 13, weight: .bold))
-                            .foregroundStyle(KoalaTheme.inkMuted)
+                    HStack {
+                        Text("Date")
+                            .font(KoalaTypography.system(size: 17, weight: .semibold))
+                            .foregroundStyle(KoalaTheme.ink)
+
+                        Spacer()
+
                         DatePicker(
-                            "Date and time",
+                            "Date",
                             selection: $draft.oneTimeDate,
-                            displayedComponents: [.date, .hourAndMinute]
+                            displayedComponents: .date
                         )
                         .datePickerStyle(.compact)
                         .labelsHidden()
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("Wake time")
-                                .font(KoalaTypography.system(size: 13, weight: .bold))
-                                .foregroundStyle(KoalaTheme.inkMuted)
-                            Spacer()
-                            DatePicker(
-                                "Wake time",
-                                selection: $draft.repeatingTime,
-                                displayedComponents: .hourAndMinute
-                            )
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                        }
-
-                        weekdayPicker
-
-                        Text(WakeAlarmPresentation.weekdaySummary(for: draft.weekdays))
-                            .font(KoalaTypography.system(size: 13, weight: .semibold))
-                            .foregroundStyle(KoalaTheme.inkSub)
-                    }
+                    weekdayPicker
                 }
             }
         }
+        .environment(\.colorScheme, .light)
     }
 
     private var wakeChoicesCard: some View {
-        WakeAlarmEditorCard(title: "Wake-up choices", symbol: "sunrise.fill", tint: KoalaTheme.teal) {
-            VStack(spacing: 4) {
+        HomeCard(padding: 18) {
+            VStack(spacing: 8) {
                 NavigationLink(value: WakeAlarmEditorDestination.sound) {
                     WakeAlarmChoiceRow(
                         title: "Sound",
                         value: selectedSound.title,
-                        detail: "What you’ll hear",
                         symbol: selectedSound.symbol,
                         tint: selectedSound.tint
                     )
@@ -190,64 +191,80 @@ struct WakeAlarmEditorView: View {
 
                 NavigationLink(value: WakeAlarmEditorDestination.mission) {
                     WakeAlarmChoiceRow(
-                        title: "Quest",
-                        value: draft.missionKind.title,
-                        detail: missionDetail,
-                        symbol: draft.missionKind.symbol,
+                        title: "Morning Quest",
+                        value: missionSummary,
+                        symbol: missionSummarySymbol,
                         tint: KoalaTheme.teal
                     )
                 }
                 .buttonStyle(.plain)
-            }
-        }
-    }
 
-    private var trackingCard: some View {
-        WakeAlarmEditorCard(title: "After waking", symbol: "moon.zzz.fill", tint: KoalaTheme.iris) {
-            Toggle(isOn: $draft.isSleepTrackingEnabled) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Sleep tracking")
-                        .font(KoalaTypography.system(size: 17, weight: .bold))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text(
-                        draft.isSleepTrackingEnabled
-                            ? "Show your sleep summary after the quest when a sleep session is active."
-                            : "Optional — the alarm and quest work without tracking sleep."
+                alarmDivider
+                    .padding(.vertical, 6)
+
+                Button {
+                    activeSheet = .wakeCheck
+                } label: {
+                    WakeAlarmChoiceRow(
+                        title: "Wake Check",
+                        value: draft.wakeCheckDelay?.alarmEditorSummary ?? "Off",
+                        symbol: "alarm.waves.left.and.right.fill",
+                        tint: KoalaTheme.coral
                     )
-                    .font(KoalaTypography.system(size: 13, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            .tint(KoalaTheme.iris)
-        }
-    }
-
-    private var noSnoozeCard: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Image(systemName: "lock.fill")
-                .font(KoalaTypography.system(size: 16, weight: .heavy))
-                .foregroundStyle(KoalaTheme.coral)
-                .frame(width: 36, height: 36)
-                .background(KoalaTheme.coral.opacity(0.13), in: Circle())
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("No snooze")
-                    .font(KoalaTypography.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                Text(
-                    "Finish \(draft.missionKind.title) to end the wake-up. "
-                        + "If you leave Koala, a system backup alarm rings again."
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("alarm-editor.wake-check")
+                .accessibilityHint(
+                    "Sets a simpler second alarm after the Morning Quest."
                 )
-                    .font(KoalaTypography.system(size: 13, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
 
-            Spacer(minLength: 0)
+                alarmDivider
+                    .padding(.vertical, 6)
+
+                Toggle(isOn: $draft.isSleepTrackingEnabled) {
+                    HStack(spacing: 13) {
+                        Image(systemName: "moon.zzz.fill")
+                            .font(KoalaTypography.symbol(size: 17, weight: .bold))
+                            .foregroundStyle(KoalaTheme.iris)
+                            .frame(width: 40, height: 40)
+                            .background(KoalaTheme.iris.opacity(0.14), in: Circle())
+
+                        Text("Sleep tracking")
+                            .font(KoalaTypography.system(size: 17, weight: .semibold))
+                            .foregroundStyle(KoalaTheme.ink)
+                    }
+                }
+                .tint(KoalaTheme.iris)
+
+                alarmDivider
+                    .padding(.vertical, 6)
+
+                Toggle(isOn: $draft.isSnoozeEnabled) {
+                    HStack(spacing: 13) {
+                        Image(systemName: "moon.zzz.fill")
+                            .font(KoalaTypography.symbol(size: 17, weight: .bold))
+                            .foregroundStyle(KoalaTheme.lavender)
+                            .frame(width: 40, height: 40)
+                            .background(KoalaTheme.lavender.opacity(0.14), in: Circle())
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Snooze")
+                                .font(KoalaTypography.system(size: 17, weight: .semibold))
+                                .foregroundStyle(KoalaTheme.ink)
+                            Text("Up to three 5-minute snoozes")
+                                .font(KoalaTypography.system(size: 13, weight: .semibold))
+                                .foregroundStyle(KoalaTheme.inkMuted)
+                        }
+                    }
+                }
+                .tint(KoalaTheme.iris)
+                .accessibilityHint(
+                    draft.isSnoozeEnabled
+                        ? "The Morning Quest is still required after the third snooze."
+                        : "The alarm goes directly to the Morning Quest."
+                )
+            }
         }
-        .padding(18)
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .environment(\.colorScheme, .light)
     }
 
@@ -296,16 +313,29 @@ struct WakeAlarmEditorView: View {
         AlarmSound.option(for: draft.soundID.rawValue)
     }
 
-    private var missionDetail: String {
-        switch draft.missionKind {
-        case .objectHunt:
-            let count = draft.objectHuntTargets.count
-            return count == 1 ? "Random from 1 object" : "Random from \(count) objects"
-        case .makeBed:
-            return "Take one photo of your made bed"
-        case .handstand:
-            return "Do a handstand against a wall"
+    private var missionSummary: String {
+        if draft.missionKinds.isEmpty {
+            return "Choose Morning Quests"
         }
+        if draft.missionKinds.contains(.objectHunt), draft.objectHuntTargets.isEmpty {
+            return "Choose objects"
+        }
+        if draft.missionKinds.count == 1 {
+            return draft.orderedMissionKinds[0].title
+        }
+        return "\(draft.missionKinds.count) Morning Quests"
+    }
+
+    private var missionSummarySymbol: String {
+        draft.missionKinds.count == 1
+            ? draft.orderedMissionKinds[0].symbol
+            : "square.grid.2x2.fill"
+    }
+
+    private var alarmTimeBinding: Binding<Date> {
+        draft.scheduleKind == .oneTime
+            ? $draft.oneTimeDate
+            : $draft.repeatingTime
     }
 
     private var alarmDivider: some View {
@@ -321,14 +351,44 @@ struct WakeAlarmEditorView: View {
         if draft.scheduleKind == .repeating, draft.weekdays.isEmpty {
             return "Choose at least one repeat day."
         }
-        if draft.missionKind == .objectHunt, draft.objectHuntTargets.isEmpty {
+        if draft.missionKinds.isEmpty {
+            return "Choose at least one Morning Quest."
+        }
+        if draft.missionKinds.contains(.objectHunt), draft.objectHuntTargets.isEmpty {
             return "Choose at least one Object Hunt target."
         }
         return nil
     }
 
+    private var visibleValidationMessage: String? {
+        if draft.missionKinds.contains(.objectHunt), draft.objectHuntTargets.isEmpty {
+            return nil
+        }
+        return validationMessage
+    }
+
     private var canSave: Bool {
         validationMessage == nil && draft.makeAlarm(id: alarmID) != nil
+    }
+
+    private var saveButton: some View {
+        Button(action: save) {
+            Text(isEditing ? "Save changes" : "Save alarm")
+                .font(KoalaTypography.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 15)
+                .background(
+                    canSave ? KoalaTheme.iris : KoalaTheme.inkMuted,
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+        .disabled(!canSave)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(KoalaTheme.appCanvas)
     }
 
     private func save() {
@@ -357,12 +417,6 @@ struct WakeAlarmSoundPickerView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Sound and quest are independent. Tap a sound to choose it for this alarm.")
-                        .font(KoalaTypography.system(size: 14, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
-
                     ForEach(AlarmSound.options) { sound in
                         soundRow(sound)
                     }
@@ -374,6 +428,11 @@ struct WakeAlarmSoundPickerView: View {
         .navigationTitle("Alarm sound")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.light, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                AlarmNavigationTitle("Alarm sound")
+            }
+        }
     }
 
     private func soundRow(_ sound: AlarmSound) -> some View {
@@ -391,15 +450,9 @@ struct WakeAlarmSoundPickerView: View {
                     .frame(width: 44, height: 44)
                     .background(sound.tint.opacity(0.14), in: Circle())
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(sound.title)
-                        .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text(sound.detail)
-                        .font(KoalaTypography.system(size: 13, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(sound.title)
+                    .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
+                    .foregroundStyle(KoalaTheme.ink)
 
                 Spacer(minLength: 8)
 
@@ -443,7 +496,9 @@ private enum WakeMissionConfigurationSheet: String, Identifiable {
 }
 
 struct WakeMissionConfigurationView: View {
-    @Binding var missionKind: WakeAlarmMissionKind
+    @Environment(\.dismiss) private var dismiss
+
+    @Binding var missionKinds: Set<WakeAlarmMissionKind>
     @Binding var objectHuntTargets: Set<ObjectHuntTarget>
     @State private var activePreview: WakeMissionPreview?
     @State private var activeSheet: WakeMissionConfigurationSheet?
@@ -455,19 +510,11 @@ struct WakeMissionConfigurationView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    missionChoice(
-                        .objectHunt,
-                        detail: "Find a randomly chosen object."
-                    )
-
-                    missionChoice(
-                        .makeBed,
-                        detail: "Make your bed, then prove it with one photo."
-                    )
-
-                    missionChoice(
-                        .handstand,
-                        detail: "Do a handstand against a wall"
+                    WakeMissionSelectionGrid(
+                        selectedKinds: $missionKinds,
+                        detail: \.alarmEditorDetail,
+                        configurationLabel: configurationLabel,
+                        configurationAction: configure
                     )
                 }
                 .padding(.horizontal, 16)
@@ -475,11 +522,16 @@ struct WakeMissionConfigurationView: View {
                 .padding(.bottom, 84)
             }
         }
-        .navigationTitle("Wake-up quest")
+        .navigationTitle("Morning Quest")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.light, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                AlarmNavigationTitle("Morning Quest")
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            previewButton
+            footerActions
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -494,7 +546,10 @@ struct WakeMissionConfigurationView: View {
         .fullScreenCover(item: $activePreview) { preview in
             switch preview {
             case .objectHunt(let target):
-                ObjectHuntMissionView(previewing: target) {
+                ObjectHuntMissionView(
+                    previewing: target,
+                    availableTargets: objectHuntTargets
+                ) {
                     activePreview = nil
                 }
                 .preferredColorScheme(.dark)
@@ -507,157 +562,272 @@ struct WakeMissionConfigurationView: View {
         }
     }
 
-    private func missionChoice(
-        _ kind: WakeAlarmMissionKind,
-        detail: String
-    ) -> some View {
-        let isSelected = missionKind == kind
-
-        return VStack(spacing: 0) {
-            Button {
-                missionKind = kind
-                Haptics.impact(.light)
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: kind.symbol)
-                        .font(KoalaTypography.system(size: 21, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.teal)
-                        .frame(width: 48, height: 48)
-                        .background(KoalaTheme.teal.opacity(0.14), in: Circle())
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(kind.title)
-                            .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
-                            .foregroundStyle(KoalaTheme.ink)
-                        Text(detail)
-                            .font(KoalaTypography.system(size: 13, weight: .semibold))
-                            .foregroundStyle(KoalaTheme.inkMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    Spacer(minLength: 8)
-
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(KoalaTypography.system(size: 24, weight: .semibold))
-                        .foregroundStyle(isSelected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5))
-                }
-                .padding(18)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(kind.title). \(detail)")
-            .accessibilityValue(isSelected ? "Selected quest" : "Not selected")
-            .accessibilityHint("Selects this wake-up quest.")
-
-            if kind == .objectHunt, isSelected {
-                Divider()
-                    .padding(.horizontal, 18)
-
-                objectHuntSelectionRow
-            }
-        }
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(isSelected ? KoalaTheme.goodGreen.opacity(0.5) : .clear, lineWidth: 2)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .environment(\.colorScheme, .light)
-    }
-
-    private var objectHuntSelectionRow: some View {
-        Button {
-            activeSheet = .objectHuntTargets
-            Haptics.impact(.light)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "square.grid.2x2.fill")
-                    .font(KoalaTypography.system(size: 14, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.teal)
-
-                Text("Objects")
-                    .font(KoalaTypography.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-
-                Spacer(minLength: 8)
-
-                Text(objectHuntSelectionSummary)
-                    .font(KoalaTypography.system(size: 13, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkMuted)
-
-                Image(systemName: "chevron.right")
-                    .font(KoalaTypography.system(size: 12, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.teal)
-            }
-            .padding(.horizontal, 18)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Objects")
-        .accessibilityValue(objectHuntSelectionSummary)
-        .accessibilityHint("Opens a sheet where you can select the objects used for Object Hunt.")
-    }
-
     private var objectHuntSelectionSummary: String {
         if objectHuntTargets.isEmpty {
-            return "None selected"
+            return "Choose objects"
         }
-        return "\(objectHuntTargets.count) selected"
+        let count = objectHuntTargets.count
+        return "\(count) \(count == 1 ? "object" : "objects")"
+    }
+
+    private func configurationLabel(_ kind: WakeAlarmMissionKind) -> String? {
+        kind == .objectHunt ? objectHuntSelectionSummary : nil
+    }
+
+    private func configure(_ kind: WakeAlarmMissionKind) {
+        guard kind == .objectHunt else { return }
+        missionKinds.insert(.objectHunt)
+        activeSheet = .objectHuntTargets
+        Haptics.impact(.light)
     }
 
     private var previewTarget: ObjectHuntTarget? {
         ObjectHuntTarget.objectHuntCases.first(where: objectHuntTargets.contains)
     }
 
-    private var previewButton: some View {
-        Button {
-            switch missionKind {
-            case .objectHunt:
-                guard let previewTarget else { return }
-                activePreview = .objectHunt(previewTarget)
-            case .makeBed:
-                activePreview = .objectHunt(.madeBed)
-            case .handstand:
-                activePreview = .handstand(.provisionalDefault)
+    private func preview(_ kind: WakeAlarmMissionKind) {
+        switch kind {
+        case .objectHunt:
+            guard let previewTarget else {
+                configure(.objectHunt)
+                return
             }
-            Haptics.impact(.medium)
+            activePreview = .objectHunt(previewTarget)
+        case .makeBed:
+            activePreview = .objectHunt(.madeBed)
+        case .handstand:
+            activePreview = .handstand(.provisionalDefault)
+        }
+        Haptics.impact(.medium)
+    }
+
+    private var footerActions: some View {
+        VStack(spacing: 10) {
+            previewControl
+            doneButton
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(KoalaTheme.appCanvas)
+    }
+
+    @ViewBuilder
+    private var previewControl: some View {
+        let kinds = WakeAlarmMissionKind.allCases.filter(missionKinds.contains)
+
+        if kinds.count > 1 {
+            Menu {
+                ForEach(kinds) { kind in
+                    Button {
+                        preview(kind)
+                    } label: {
+                        Label("Preview \(kind.title)", systemImage: kind.symbol)
+                    }
+                }
+            } label: {
+                previewButtonLabel("Preview a Morning Quest")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the selected Morning Quests available to preview.")
+        } else {
+            Button {
+                guard let kind = kinds.first else { return }
+                preview(kind)
+            } label: {
+                previewButtonLabel(
+                    kinds.first.map { "Preview \($0.title)" }
+                        ?? "Preview a Morning Quest"
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(kinds.isEmpty)
+            .opacity(kinds.isEmpty ? 0.48 : 1)
+            .accessibilityHint("Opens a safe preview without completing a live Morning Quest.")
+        }
+    }
+
+    private func previewButtonLabel(_ title: String) -> some View {
+        Label(title, systemImage: "play.fill")
+            .font(KoalaTypography.system(size: 16, weight: .heavy))
+            .foregroundStyle(KoalaTheme.iris)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(KoalaTheme.cardSurface, in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(KoalaTheme.iris.opacity(0.42), lineWidth: 1.5)
+            }
+    }
+
+    private var doneButton: some View {
+        Button {
+            dismiss()
         } label: {
-            Label(previewButtonTitle, systemImage: previewButtonSymbol)
+            Label(doneButtonTitle, systemImage: "checkmark")
                 .font(KoalaTypography.system(size: 17, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
                 .background(
-                    canPreview ? KoalaTheme.teal : KoalaTheme.inkMuted,
+                    canFinish ? KoalaTheme.iris : KoalaTheme.inkMuted,
                     in: Capsule()
                 )
         }
         .buttonStyle(.plain)
-        .disabled(!canPreview)
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
-        .accessibilityHint("Opens the selected quest preview without scheduling an alarm.")
+        .disabled(!canFinish)
+        .accessibilityHint("Keeps the selected Morning Quests.")
     }
 
-    private var previewButtonTitle: String {
-        switch missionKind {
-        case .objectHunt: "Preview Object Hunt"
-        case .makeBed: "Preview Make the Bed"
-        case .handstand: "Preview Handstand"
+    private var doneButtonTitle: String {
+        let count = missionKinds.count
+        return "Use \(count) \(count == 1 ? "Morning Quest" : "Morning Quests")"
+    }
+
+    private var canFinish: Bool {
+        !missionKinds.isEmpty
+            && (!missionKinds.contains(.objectHunt) || !objectHuntTargets.isEmpty)
+    }
+}
+
+struct WakeMissionSelectionGrid: View {
+    @Binding var selectedKinds: Set<WakeAlarmMissionKind>
+    let detail: KeyPath<WakeAlarmMissionKind, String>
+    var configurationLabel: ((WakeAlarmMissionKind) -> String?)?
+    var configurationAction: ((WakeAlarmMissionKind) -> Void)?
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Select one or more")
+                .font(KoalaTypography.style(.subheadline, weight: .heavy))
+                .foregroundStyle(KoalaTheme.ink)
+
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(WakeAlarmMissionKind.allCases) { kind in
+                    WakeMissionSelectionCard(
+                        kind: kind,
+                        detail: kind[keyPath: detail],
+                        isSelected: selectedKinds.contains(kind),
+                        selectionAction: { toggle(kind) },
+                        configurationLabel: configurationLabel?(kind),
+                        configurationAction: configurationAction.map { action in
+                            { action(kind) }
+                        }
+                    )
+                }
+            }
         }
     }
 
-    private var previewButtonSymbol: String {
-        switch missionKind {
-        case .handstand: "video.fill"
-        case .objectHunt, .makeBed: "camera.fill"
+    private func toggle(_ kind: WakeAlarmMissionKind) {
+        if selectedKinds.contains(kind) {
+            selectedKinds.remove(kind)
+        } else {
+            selectedKinds.insert(kind)
         }
+        Haptics.impact(.light)
     }
+}
 
-    private var canPreview: Bool {
-        missionKind != .objectHunt || previewTarget != nil
+private struct WakeMissionSelectionCard: View {
+    let kind: WakeAlarmMissionKind
+    let detail: String
+    let isSelected: Bool
+    let selectionAction: () -> Void
+    let configurationLabel: String?
+    let configurationAction: (() -> Void)?
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .bottomLeading) {
+                Button(action: selectionAction) {
+                    ZStack(alignment: .topLeading) {
+                        Image(kind.artworkAssetName)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(
+                                width: geometry.size.width,
+                                height: geometry.size.height
+                            )
+                            .clipped()
+
+                        LinearGradient(
+                            colors: [
+                                Color.black.opacity(0.64),
+                                Color.black.opacity(0.08),
+                                Color.clear
+                            ],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+
+                        Text(kind.title)
+                            .font(KoalaTypography.system(size: 20, weight: .black, role: .display))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.78)
+                            .padding(14)
+                    }
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .background(KoalaTheme.nightDeep)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .stroke(isSelected ? Color.white : Color.clear, lineWidth: 2)
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .stroke(
+                                isSelected ? KoalaTheme.iris : Color.black.opacity(0.07),
+                                lineWidth: isSelected ? 4 : 1
+                            )
+                            .padding(isSelected ? -4 : 0)
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+                .buttonStyle(WakeMissionCardPressStyle())
+                .accessibilityLabel(kind.title)
+                .accessibilityValue(isSelected ? "Selected" : "Not selected")
+                .accessibilityHint("\(detail). Double tap to toggle.")
+
+                if let configurationLabel, let configurationAction {
+                    Button(action: configurationAction) {
+                        Label(configurationLabel, systemImage: "slider.horizontal.3")
+                            .font(KoalaTypography.system(size: 11, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .background(Color.black.opacity(0.62), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(12)
+                    .accessibilityLabel("Configure Object Hunt")
+                    .accessibilityValue(configurationLabel)
+                    .accessibilityHint("Opens the Object Hunt object picker.")
+                }
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+private struct WakeMissionCardPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
+            .brightness(configuration.isPressed ? -0.035 : 0)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78),
+                value: configuration.isPressed
+            )
     }
 }
 
@@ -674,7 +844,6 @@ struct ObjectHuntMissionConfigurationView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
-                        missionIntroduction
                         selectionControls
                         targetGrid
                     }
@@ -686,36 +855,15 @@ struct ObjectHuntMissionConfigurationView: View {
             .navigationTitle("Choose objects")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    AlarmNavigationTitle("Choose objects")
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 doneButton
             }
         }
-    }
-
-    private var missionIntroduction: some View {
-        HomeCard(padding: 20) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "camera.viewfinder")
-                    .font(KoalaTypography.system(size: 22, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.teal)
-                    .frame(width: 50, height: 50)
-                    .background(KoalaTheme.teal.opacity(0.14), in: Circle())
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Select your objects")
-                        .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text("Choose the objects Koala can ask you to find each morning.")
-                        .font(KoalaTypography.system(size: 13, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 0)
-            }
-        }
-        .environment(\.colorScheme, .light)
-        .accessibilitySortPriority(4)
     }
 
     private var selectionControls: some View {
@@ -819,7 +967,7 @@ struct ObjectHuntMissionConfigurationView: View {
         .environment(\.colorScheme, .light)
         .accessibilityLabel("\(target.displayName). \(target.accessibilityDescription)")
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint("Toggles this object in the random quest pool.")
+        .accessibilityHint("Toggles this object in the Object Hunt rotation.")
     }
 
     private var doneButton: some View {
@@ -851,7 +999,13 @@ private enum WakeAlarmEditorDestination: Hashable {
     case mission
 }
 
-enum WakeAlarmMissionKind: String, CaseIterable, Identifiable {
+private enum WakeAlarmEditorSheet: String, Identifiable {
+    case wakeCheck
+
+    var id: String { rawValue }
+}
+
+enum WakeAlarmMissionKind: String, CaseIterable, Identifiable, Hashable {
     case objectHunt
     case makeBed
     case handstand
@@ -871,6 +1025,30 @@ enum WakeAlarmMissionKind: String, CaseIterable, Identifiable {
         case .objectHunt: "camera.viewfinder"
         case .makeBed: "bed.double.fill"
         case .handstand: "figure.gymnastics"
+        }
+    }
+
+    var artworkAssetName: String {
+        switch self {
+        case .objectHunt: "QuestCardObjectHunt"
+        case .makeBed: "QuestCardMakeBed"
+        case .handstand: "QuestCardHandstand"
+        }
+    }
+
+    var alarmEditorDetail: String {
+        switch self {
+        case .objectHunt: "Find a randomly chosen object."
+        case .makeBed: "Make your bed, then prove it with one photo."
+        case .handstand: "Do a handstand against a wall"
+        }
+    }
+
+    var onboardingDetail: String {
+        switch self {
+        case .objectHunt: "Find and scan an object in your room"
+        case .makeBed: "Get up and show your finished bed"
+        case .handstand: "Do a handstand against a wall"
         }
     }
 }
@@ -897,9 +1075,15 @@ struct WakeAlarmDraft {
     var repeatingTime: Date
     var weekdays: Set<AlarmWeekday>
     var soundID: AlarmSoundID
-    var missionKind: WakeAlarmMissionKind
+    var missionKinds: Set<WakeAlarmMissionKind>
     var objectHuntTargets: Set<ObjectHuntTarget>
+    var wakeCheckDelay: WakeCheckDelay?
+    var isSnoozeEnabled: Bool
     var isSleepTrackingEnabled: Bool
+
+    var orderedMissionKinds: [WakeAlarmMissionKind] {
+        WakeAlarmMissionKind.allCases.filter(missionKinds.contains)
+    }
 
     init(alarm: WakeAlarm?, now: Date, calendar: Calendar) {
         let defaultWakeDate = Self.defaultWakeDate(after: now, calendar: calendar)
@@ -910,23 +1094,41 @@ struct WakeAlarmDraft {
         repeatingTime = defaultWakeDate
         weekdays = Set(AlarmWeekday.allCases)
         soundID = alarm?.sound.soundID ?? AlarmSoundID(AlarmSound.defaultID)
-        missionKind = .objectHunt
-        objectHuntTargets = Set(ObjectHuntTarget.objectHuntCases)
+        missionKinds = [.objectHunt]
+        // Object ownership is an explicit user choice. A new alarm must not assume
+        // every supported target is available in the user's home.
+        objectHuntTargets = []
+        wakeCheckDelay = alarm?.wakeCheckDelay
+        isSnoozeEnabled = alarm?.isSnoozeEnabled ?? true
         isSleepTrackingEnabled = alarm?.isSleepTrackingEnabled ?? false
+        scheduleKind = .repeating
 
-        guard let alarm else {
-            scheduleKind = .repeating
-            return
-        }
+        guard let alarm else { return }
 
         switch alarm.wakeMission {
         case let .objectHunt(configuration):
-            missionKind = .objectHunt
+            missionKinds = [.objectHunt]
             objectHuntTargets = configuration.targetPool
         case .makeBed:
-            missionKind = .makeBed
+            missionKinds = [.makeBed]
         case .handstand:
-            missionKind = .handstand
+            missionKinds = [.handstand]
+        case let .pool(pool):
+            missionKinds = Set(
+                pool.missions.compactMap { selection in
+                    switch selection {
+                    case let .objectHunt(configuration):
+                        objectHuntTargets = configuration.targetPool
+                        return .objectHunt
+                    case .makeBed:
+                        return .makeBed
+                    case .handstand:
+                        return .handstand
+                    case .pool:
+                        return nil
+                    }
+                }
+            )
         }
 
         switch alarm.schedule {
@@ -970,19 +1172,26 @@ struct WakeAlarmDraft {
             schedule = .repeating(repeatingSchedule)
         }
 
-        let wakeMission: WakeMissionSelection
-        switch missionKind {
-        case .objectHunt:
-            guard let configuration = try? ObjectHuntConfiguration(
-                targetPool: objectHuntTargets
-            ) else {
-                return nil
+        let selections: [WakeMissionSelection] = orderedMissionKinds.compactMap { kind in
+            switch kind {
+            case .objectHunt:
+                guard let configuration = try? ObjectHuntConfiguration(
+                    targetPool: objectHuntTargets
+                ) else {
+                    return nil
+                }
+                return .objectHunt(configuration)
+            case .makeBed:
+                return .makeBed
+            case .handstand:
+                return .handstand(.provisionalDefault)
             }
-            wakeMission = .objectHunt(configuration)
-        case .makeBed:
-            wakeMission = .makeBed
-        case .handstand:
-            wakeMission = .handstand(.provisionalDefault)
+        }
+        guard
+            selections.count == missionKinds.count,
+            let wakeMission = try? WakeMissionSelection.combining(selections)
+        else {
+            return nil
         }
 
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -993,6 +1202,8 @@ struct WakeAlarmDraft {
             schedule: schedule,
             sound: AlarmSoundSelection(soundID: soundID),
             wakeMission: wakeMission,
+            wakeCheckDelay: wakeCheckDelay,
+            isSnoozeEnabled: isSnoozeEnabled,
             isSleepTrackingEnabled: isSleepTrackingEnabled
         )
     }
@@ -1013,49 +1224,114 @@ struct WakeAlarmDraft {
     }
 }
 
-private struct WakeAlarmEditorCard<Content: View>: View {
-    let title: String
-    let symbol: String
-    let tint: Color
-    let content: Content
+private struct WakeCheckSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var selection: WakeCheckDelay?
 
-    init(
-        title: String,
-        symbol: String,
-        tint: Color,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        self.symbol = symbol
-        self.tint = tint
-        self.content = content()
+    private var isEnabled: Binding<Bool> {
+        Binding(
+            get: { selection != nil },
+            set: { isEnabled in
+                selection = isEnabled ? (selection ?? .tenMinutes) : nil
+            }
+        )
+    }
+
+    private var selectedDelay: Binding<WakeCheckDelay> {
+        Binding(
+            get: { selection ?? .tenMinutes },
+            set: { selection = $0 }
+        )
     }
 
     var body: some View {
-        HomeCard(padding: 20) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 9) {
-                    Image(systemName: symbol)
-                        .font(KoalaTypography.system(size: 14, weight: .heavy))
-                        .foregroundStyle(tint)
-                        .frame(width: 30, height: 30)
-                        .background(tint.opacity(0.14), in: Circle())
-                    Text(title)
-                        .font(KoalaTypography.system(size: 18, weight: .heavy, design: .rounded))
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Wake Check")
+                        .font(KoalaTypography.textStyle(.sectionTitle))
                         .foregroundStyle(KoalaTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
+
+                    Text(
+                        "A simpler second alarm after your Morning Quest helps make sure you stay up."
+                    )
+                    .font(KoalaTypography.style(.subheadline))
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
-                content
+                Toggle(isOn: isEnabled) {
+                    HStack(spacing: 13) {
+                        Image(systemName: "alarm.waves.left.and.right.fill")
+                            .font(KoalaTypography.symbol(size: 18, weight: .bold))
+                            .foregroundStyle(KoalaTheme.coral)
+                            .frame(width: 42, height: 42)
+                            .background(KoalaTheme.coral.opacity(0.14), in: Circle())
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Enable Wake Check")
+                                .font(KoalaTypography.style(.headline, weight: .bold))
+                                .foregroundStyle(KoalaTheme.ink)
+                            Text("Type a quick phrase to dismiss it")
+                                .font(KoalaTypography.style(.caption))
+                                .foregroundStyle(KoalaTheme.inkMuted)
+                        }
+                    }
+                }
+                .tint(KoalaTheme.iris)
+                .accessibilityIdentifier("wake-check-settings.enabled")
+
+                if selection != nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("When should it ring?")
+                            .font(KoalaTypography.style(.subheadline, weight: .bold))
+                            .foregroundStyle(KoalaTheme.ink)
+
+                        Picker("Wake Check delay", selection: selectedDelay) {
+                            ForEach(WakeCheckDelay.allCases) { delay in
+                                Text(delay.title).tag(delay)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("wake-check-settings.delay")
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Done")
+                        .font(KoalaTypography.style(.headline, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                        .background(KoalaTheme.iris, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("wake-check-settings.done")
             }
+            .padding(.horizontal, 22)
+            .padding(.top, 12)
+            .padding(.bottom, 18)
+            .background(KoalaTheme.appCanvas.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    AlarmNavigationTitle("Wake Check")
+                }
+            }
+            .toolbarColorScheme(.light, for: .navigationBar)
         }
-        .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
+        .accessibilityIdentifier("wake-check-settings")
     }
 }
 
 private struct WakeAlarmChoiceRow: View {
     let title: String
     let value: String
-    let detail: String
     let symbol: String
     let tint: Color
 
@@ -1074,9 +1350,6 @@ private struct WakeAlarmChoiceRow: View {
                 Text(value)
                     .font(KoalaTypography.system(size: 17, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
-                Text(detail)
-                    .font(KoalaTypography.system(size: 12, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
             }
 
             Spacer(minLength: 8)

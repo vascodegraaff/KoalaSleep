@@ -100,6 +100,21 @@ final class AchievementPresentationStoreTests: XCTestCase {
         XCTAssertTrue(store.pendingAchievementIDs.isEmpty)
     }
 
+    func testWakeQuestUnlockEventQueuesBadgeOnlyOnce() {
+        let store = makeStore()
+
+        store.recordUnlockEvent(
+            eventID: "wake-quest-1",
+            achievementIDs: ["first-wake-quest", "first-wake-quest"]
+        )
+        store.recordUnlockEvent(
+            eventID: "wake-quest-2",
+            achievementIDs: ["first-wake-quest"]
+        )
+
+        XCTAssertEqual(store.pendingAchievementIDs, ["first-wake-quest"])
+    }
+
     private func makeStore() -> AchievementPresentationStore {
         AchievementPresentationStore(
             defaults: defaults,

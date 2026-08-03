@@ -54,21 +54,21 @@ struct OnboardingPremiumValueItem: Identifiable {
             title: "Complete sleep insights",
             detail: "See sleep phases, patterns, and progress across your tracked nights.",
             systemImage: "chart.xyaxis.line",
-            tint: KoalaTheme.sky
+            tint: OnboardingTheme.brand
         ),
         OnboardingPremiumValueItem(
             id: "tools",
             title: "Every sleep tool",
             detail: "Use the full sound library, Smart Wake controls, and guided challenges.",
             systemImage: "moon.stars.fill",
-            tint: KoalaTheme.lavender
+            tint: OnboardingTheme.brand
         ),
         OnboardingPremiumValueItem(
             id: "privacy",
             title: "Private by design",
             detail: "Sleep notes and recordings stay on this device.",
             systemImage: "lock.shield.fill",
-            tint: KoalaTheme.teal
+            tint: OnboardingTheme.brand
         )
     ]
 }
@@ -116,25 +116,25 @@ struct OnboardingPremiumUnlockItem: Identifiable {
             id: "tracking",
             title: "Sleep tracking",
             systemImage: "moon.stars.fill",
-            tint: KoalaTheme.lavender
+            tint: OnboardingTheme.success
         ),
         OnboardingPremiumUnlockItem(
             id: "insights",
             title: "Complete insights",
             systemImage: "chart.xyaxis.line",
-            tint: KoalaTheme.sky
+            tint: OnboardingTheme.success
         ),
         OnboardingPremiumUnlockItem(
             id: "smart-wake",
             title: "Smart Wake",
             systemImage: "sparkles",
-            tint: KoalaTheme.amber
+            tint: OnboardingTheme.success
         ),
         OnboardingPremiumUnlockItem(
             id: "challenges",
             title: "Guided challenges",
             systemImage: "rosette",
-            tint: KoalaTheme.goodGreen
+            tint: OnboardingTheme.success
         )
     ]
 }
@@ -142,6 +142,7 @@ struct OnboardingPremiumUnlockItem: Identifiable {
 // MARK: - First Object Found
 
 struct OnboardingFirstObjectFoundRewardView: View {
+    let achievement: Achievement
     let state: OnboardingFirstObjectFoundRewardState
     let rewardXP: Int
     let primaryActionTitle: String
@@ -190,19 +191,18 @@ struct OnboardingFirstObjectFoundRewardView: View {
     private var rewardSubtitle: String {
         switch state {
         case .locked:
-            "Complete your first Object Hunt to reveal this achievement."
+            "Complete your first Object Hunt."
         case .revealing:
-            "The object matched. Your first wake quest just became a real achievement."
+            "Object found. Morning Quest complete."
         case .earned:
-            "You got out of bed, found the target, and completed your first morning quest."
+            "You completed your first Morning Quest."
         }
     }
 
     private var stateTint: Color {
         switch state {
         case .locked: KoalaTheme.inkMuted
-        case .revealing: KoalaTheme.amber
-        case .earned: KoalaTheme.goodGreen
+        case .revealing, .earned: OnboardingTheme.success
         }
     }
 
@@ -230,7 +230,12 @@ struct OnboardingFirstObjectFoundRewardView: View {
                 .trim(from: 0, to: medallionProgress)
                 .stroke(
                     AngularGradient(
-                        colors: [KoalaTheme.amber, KoalaTheme.iris, KoalaTheme.teal, KoalaTheme.amber],
+                        colors: [
+                            stateTint.opacity(0.45),
+                            stateTint,
+                            stateTint.opacity(0.70),
+                            stateTint
+                        ],
                         center: .center
                     ),
                     style: StrokeStyle(lineWidth: 16, lineCap: .round)
@@ -253,33 +258,17 @@ struct OnboardingFirstObjectFoundRewardView: View {
                 )
                 .frame(width: 190, height: 190)
 
-            VStack(spacing: 11) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .fill(stateTint.opacity(0.14))
-                        .frame(width: 92, height: 92)
-
-                    Image(systemName: state == .locked ? "lock.fill" : "camera.viewfinder")
-                        .font(KoalaTypography.system(size: 40, weight: .black))
-                        .foregroundStyle(stateTint)
-                        .contentTransition(.symbolEffect(.replace))
-
-                    if state != .locked {
-                        Image(systemName: "shippingbox.fill")
-                            .font(KoalaTypography.system(size: 20, weight: .bold))
-                            .foregroundStyle(KoalaTheme.iris)
-                            .offset(x: 34, y: 31)
-                            .padding(6)
-                            .background(Color.white, in: Circle())
-                    }
-                }
-
-                Text("FIRST OBJECT FOUND")
-                    .font(KoalaTypography.style(.caption, weight: .black))
-                    .tracking(0.85)
-                    .foregroundStyle(KoalaTheme.ink)
-                    .multilineTextAlignment(.center)
-            }
+            Image(achievement.assetName)
+                .resizable()
+                .scaledToFit()
+                .saturation(state == .locked ? 0.06 : 1)
+                .opacity(state == .locked ? 0.42 : 1)
+                .frame(width: 168, height: 168)
+                .scaleEffect(isPresented ? 1 : 0.82)
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.62, dampingFraction: 0.72),
+                    value: isPresented
+                )
 
             if state == .earned {
                 Image(systemName: "checkmark.circle.fill")
@@ -294,7 +283,11 @@ struct OnboardingFirstObjectFoundRewardView: View {
                 ForEach(0..<7, id: \.self) { index in
                     Image(systemName: "sparkle")
                         .font(KoalaTypography.system(size: index.isMultiple(of: 2) ? 16 : 11, weight: .bold))
-                        .foregroundStyle(index.isMultiple(of: 2) ? KoalaTheme.amber : KoalaTheme.iris)
+                        .foregroundStyle(
+                            index.isMultiple(of: 2)
+                                ? OnboardingTheme.success
+                                : OnboardingTheme.brand
+                        )
                         .offset(
                             x: CGFloat(cos(Double(index) * .pi * 2 / 7)) * 132,
                             y: CGFloat(sin(Double(index) * .pi * 2 / 7)) * 118
@@ -317,7 +310,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
         .animation(.spring(response: 0.62, dampingFraction: 0.76), value: isPresented)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "First Object Found achievement. \(state.accessibilityDescription) Reward: \(rewardXP) Rest experience points."
+            "\(achievement.title) achievement. \(state.accessibilityDescription) Reward: \(rewardXP) Rest experience points."
         )
     }
 
@@ -339,7 +332,7 @@ struct OnboardingFirstObjectFoundRewardView: View {
             rewardDetail(
                 symbol: "sparkles",
                 title: "+\(rewardXP) Rest XP",
-                tint: KoalaTheme.iris
+                tint: OnboardingTheme.brand
             )
         }
     }
@@ -478,7 +471,7 @@ struct OnboardingPersonalizedPlanBridgeView: View {
             planDivider
             planRow(
                 symbol: "camera.viewfinder",
-                label: "Wake quest",
+                label: "Morning Quest",
                 value: wakeQuest,
                 tint: KoalaTheme.coral
             )
@@ -573,6 +566,7 @@ struct OnboardingKoalaPlusValueBridgeView: View {
             primaryActionTitle: primaryActionTitle,
             primaryActionAccessibilityIdentifier: "onboarding.koala-plus-value.continue",
             primaryButtonTint: KoalaTheme.iris,
+            extendsBackgroundUnderChrome: true,
             onPrimaryAction: onPrimaryAction
         ) {
             VStack(spacing: 22) {
@@ -593,13 +587,12 @@ struct OnboardingKoalaPlusValueBridgeView: View {
                     .frame(width: 164, height: 164)
                     .blur(radius: isPresented && !reduceMotion ? 5 : 0)
 
-                ZStack {
-                    KoalaRiveCharacter(mood: .victory)
-                        .frame(width: 228, height: 164)
-                        .scaleEffect(1.72)
-                }
-                .frame(width: 228, height: 164)
-                .clipped()
+                KoalaRiveTransientViewport(
+                    mood: .victory,
+                    contentScale: 2.18,
+                    verticalOffset: 0.04
+                )
+                .frame(width: 228, height: 184)
                 .shadow(color: KoalaTheme.lavender.opacity(0.32), radius: 24, y: 12)
                 .scaleEffect(isPresented ? 1 : 0.94)
 
@@ -615,7 +608,7 @@ struct OnboardingKoalaPlusValueBridgeView: View {
             OnboardingChapterHeader(
                 eyebrow: "KOALA PLUS",
                 title: title,
-                subtitle: subtitle,
+                subtitle: "",
                 eyebrowColor: KoalaTheme.lavender,
                 textColor: .white,
                 secondaryTextColor: KoalaTheme.secondaryText
@@ -649,6 +642,7 @@ struct OnboardingKoalaPlusValueBridgeView: View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: feature.systemImage)
                 .font(KoalaTypography.style(.headline, weight: .bold))
+                .symbolRenderingMode(.monochrome)
                 .foregroundStyle(feature.tint)
                 .frame(width: 40, height: 40)
                 .background(feature.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -658,10 +652,6 @@ struct OnboardingKoalaPlusValueBridgeView: View {
                 Text(feature.title)
                     .font(KoalaTypography.style(.headline, weight: .bold))
                     .foregroundStyle(.white)
-                Text(feature.detail)
-                    .font(KoalaTypography.style(.subheadline, weight: .medium))
-                    .foregroundStyle(KoalaTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 0)
@@ -852,7 +842,6 @@ struct OnboardingPurchaseSuccessUnlockView: View {
             VStack(spacing: 22) {
                 successHero
                 unlockedGrid
-                successNote
             }
         }
         .onAppear(perform: present)
@@ -952,17 +941,6 @@ struct OnboardingPurchaseSuccessUnlockView: View {
         }
     }
 
-    private var successNote: some View {
-        Label(
-            "\(displayMascotName) is ready. Your next screen can begin the saved plan.",
-            systemImage: "arrow.right.circle.fill"
-        )
-        .font(KoalaTypography.style(.subheadline, weight: .semibold))
-        .foregroundStyle(KoalaTheme.inkSub)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
     private func unlockTile(
         _ item: OnboardingPremiumUnlockItem,
         index: Int
@@ -970,6 +948,7 @@ struct OnboardingPurchaseSuccessUnlockView: View {
         VStack(spacing: 10) {
             Image(systemName: item.systemImage)
                 .font(KoalaTypography.style(.title3, weight: .bold))
+                .symbolRenderingMode(.monochrome)
                 .foregroundStyle(item.tint)
                 .frame(width: 46, height: 46)
                 .background(item.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -980,9 +959,10 @@ struct OnboardingPurchaseSuccessUnlockView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Label("Unlocked", systemImage: "checkmark.circle.fill")
+            Image(systemName: "checkmark.circle.fill")
                 .font(KoalaTypography.style(.caption, weight: .black))
                 .foregroundStyle(KoalaTheme.goodGreen)
+                .accessibilityHidden(true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 142)
@@ -1015,6 +995,7 @@ private struct OnboardingChapterScaffold<Content: View>: View {
     let primaryActionTitle: String
     let primaryActionAccessibilityIdentifier: String
     let primaryButtonTint: Color
+    let extendsBackgroundUnderChrome: Bool
     let onPrimaryAction: () -> Void
     let content: Content
 
@@ -1023,6 +1004,7 @@ private struct OnboardingChapterScaffold<Content: View>: View {
         primaryActionTitle: String,
         primaryActionAccessibilityIdentifier: String,
         primaryButtonTint: Color = KoalaTheme.ink,
+        extendsBackgroundUnderChrome: Bool = false,
         onPrimaryAction: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -1030,6 +1012,7 @@ private struct OnboardingChapterScaffold<Content: View>: View {
         self.primaryActionTitle = primaryActionTitle
         self.primaryActionAccessibilityIdentifier = primaryActionAccessibilityIdentifier
         self.primaryButtonTint = primaryButtonTint
+        self.extendsBackgroundUnderChrome = extendsBackgroundUnderChrome
         self.onPrimaryAction = onPrimaryAction
         self.content = content()
     }
@@ -1073,7 +1056,16 @@ private struct OnboardingChapterScaffold<Content: View>: View {
             .padding(.horizontal, 24)
             .padding(.top, 10)
             .padding(.bottom, 8)
-            .background(.ultraThinMaterial)
+            .background {
+                if extendsBackgroundUnderChrome {
+                    Rectangle()
+                        .fill(KoalaTheme.background)
+                        .ignoresSafeArea(edges: .bottom)
+                } else {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                }
+            }
         }
     }
 }
@@ -1100,11 +1092,13 @@ private struct OnboardingChapterHeader: View {
                 .minimumScaleFactor(0.76)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text(subtitle)
-                .font(KoalaTypography.style(.title3, weight: .medium))
-                .foregroundStyle(secondaryTextColor)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(KoalaTypography.style(.title3, weight: .medium))
+                    .foregroundStyle(secondaryTextColor)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -1114,9 +1108,10 @@ private struct OnboardingChapterHeader: View {
 
 #Preview("First Object Found — reveal") {
     OnboardingFirstObjectFoundRewardView(
+        achievement: .firstWakeQuest(completedCount: 1),
         state: .revealing,
         rewardXP: 10,
-        primaryActionTitle: "Reveal my plan",
+        primaryActionTitle: "Continue",
         onPrimaryAction: {}
     )
 }
@@ -1126,9 +1121,9 @@ private struct OnboardingChapterHeader: View {
         mascotName: "Kobi",
         selectedGoal: "Make my timing more consistent",
         firstHabit: "Same wake time",
-        sleepWindow: "11:30 PM – 7:30 AM",
+        sleepWindow: "23:30 – 07:30",
         wakeQuest: "Object Hunt · Book",
-        primaryActionTitle: "See Koala Plus",
+        primaryActionTitle: "Continue",
         onPrimaryAction: {}
     )
 }
@@ -1138,7 +1133,7 @@ private struct OnboardingChapterHeader: View {
         title: "Keep your full plan moving",
         subtitle: "Koala Plus brings the tracking, insights, and guided tools together.",
         features: OnboardingPremiumValueItem.koalaPlusDefaults,
-        primaryActionTitle: "See my offer",
+        primaryActionTitle: "Continue",
         onPrimaryAction: {}
     )
 }

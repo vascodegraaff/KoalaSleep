@@ -2,6 +2,27 @@ import XCTest
 @testable import Koala
 
 final class OnboardingSleepProfileTests: XCTestCase {
+    func testAlarmPermissionGateRequiresAuthorizedStatus() {
+        XCTAssertFalse(
+            OnboardingAlarmPermissionGate.allowsQuestPreview(status: .notDetermined)
+        )
+        XCTAssertFalse(
+            OnboardingAlarmPermissionGate.allowsQuestPreview(status: .denied)
+        )
+        XCTAssertTrue(
+            OnboardingAlarmPermissionGate.allowsQuestPreview(status: .authorized)
+        )
+    }
+
+    func testAlarmPermissionGateAllowsOnlyExplicitUITestOverride() {
+        XCTAssertTrue(
+            OnboardingAlarmPermissionGate.allowsQuestPreview(
+                status: .notDetermined,
+                isUITestAuthorizationGranted: true
+            )
+        )
+    }
+
     @MainActor
     func testNewUsersStartWithFiveLivesAndKeepThemAfterRelaunch() throws {
         let suiteName = "NewUserLivesTests.\(UUID().uuidString)"
@@ -57,9 +78,11 @@ final class OnboardingSleepProfileTests: XCTestCase {
         XCTAssertNil(profile.attributionOtherDetail)
         XCTAssertNil(profile.morningPersonIdentity)
         XCTAssertNil(profile.ageRange)
+        XCTAssertNil(profile.gender)
         XCTAssertNil(profile.alarmFirstThought)
         XCTAssertNil(profile.wakeFeeling)
         XCTAssertNil(profile.wakeLatency)
+        XCTAssertNil(profile.usualWakeTimeMinutesSinceMidnight)
     }
 
     func testOtherAttributionIsPersistedLocallyAndNormalized() throws {
@@ -88,9 +111,11 @@ final class OnboardingSleepProfileTests: XCTestCase {
         let profile = SleepProfile(
             morningPersonIdentity: .notYet,
             ageRange: .age25To34,
+            gender: .other,
             alarmFirstThought: .fiveMoreMinutes,
             wakeFeeling: .groggy,
-            wakeLatency: .tenToFifteenMinutes
+            wakeLatency: .tenToFifteenMinutes,
+            usualWakeTimeMinutesSinceMidnight: (8 * 60) + 15
         )
 
         let decoded = try JSONDecoder().decode(
@@ -99,6 +124,92 @@ final class OnboardingSleepProfileTests: XCTestCase {
         )
 
         XCTAssertEqual(decoded, profile)
+    }
+
+    func testLegacyGenderValuesDecodeAsOther() throws {
+        let profile = try JSONDecoder().decode(
+            SleepProfile.self,
+            from: #"{"gender":"non_binary"}"#.data(using: .utf8)!
+        )
+
+        XCTAssertEqual(profile.gender, .other)
+    }
+
+    func testWakeTimeGainUsesEarlierTargetAndSelectedWeeklySchedule() {
+        let gain = WakeTimeGain(
+            usualWakeTimeMinutes: 8 * 60,
+            targetWakeTimeMinutes: (7 * 60) + 30
+        )
+
+        XCTAssertEqual(gain.dailyMinutes, 30)
+        XCTAssertEqual(gain.weeklyMinutes(activeDays: 5), 2 * 60 + 30)
+    }
+
+    func testWakeTimeGainDoesNotClaimTimeWhenTargetIsLater() {
+        let gain = WakeTimeGain(
+            usualWakeTimeMinutes: 7 * 60,
+            targetWakeTimeMinutes: 8 * 60
+        )
+
+        XCTAssertEqual(gain.dailyMinutes, 0)
+        XCTAssertEqual(gain.weeklyMinutes(activeDays: 7), 0)
+    }
+
+    func testWakeTimeGainHandlesAnEarlierTargetAcrossMidnight() {
+        let gain = WakeTimeGain(
+            usualWakeTimeMinutes: 15,
+            targetWakeTimeMinutes: (23 * 60) + 45
+        )
+
+        XCTAssertEqual(gain.dailyMinutes, 30)
+    }
+
+    func testWakeTimeGainClampsWeeklyScheduleToSevenDays() {
+        let gain = WakeTimeGain(
+            usualWakeTimeMinutes: 8 * 60,
+            targetWakeTimeMinutes: 7 * 60
+        )
+
+        XCTAssertEqual(gain.weeklyMinutes(activeDays: -1), 0)
+        XCTAssertEqual(gain.weeklyMinutes(activeDays: 9), 7 * 60)
+    }
+
+    func testSleepScheduleWindowDragPreservesDurationAcrossMidnight() {
+        let shifted = SleepScheduleDialMath.shiftedWindow(
+            bedtime: (23 * 60) + 15,
+            wakeTime: (7 * 60) + 15,
+            by: 2 * 60
+        )
+
+        XCTAssertEqual(shifted.bedtime, (1 * 60) + 15)
+        XCTAssertEqual(shifted.wakeTime, (9 * 60) + 15)
+    }
+
+    func testSleepScheduleWindowDragUsesShortestDeltaAcrossMidnight() {
+        XCTAssertEqual(
+            SleepScheduleDialMath.shortestDelta(
+                from: (23 * 60) + 45,
+                to: 15
+            ),
+            30
+        )
+        XCTAssertEqual(
+            SleepScheduleDialMath.shortestDelta(
+                from: 15,
+                to: (23 * 60) + 45
+            ),
+            -30
+        )
+    }
+
+    func testUsualWakeTimeIsClampedWhenDecodingUnexpectedLegacyData() throws {
+        let data = try XCTUnwrap(
+            #"{"usualWakeTimeMinutesSinceMidnight":1800}"#.data(using: .utf8)
+        )
+
+        let profile = try JSONDecoder().decode(SleepProfile.self, from: data)
+
+        XCTAssertEqual(profile.usualWakeTimeMinutesSinceMidnight, (24 * 60) - 1)
     }
 
     @MainActor
@@ -156,6 +267,22 @@ final class OnboardingSleepProfileTests: XCTestCase {
         XCTAssertEqual(reloadedStore.habits, originalHabits)
         XCTAssertEqual(reloadedStore.sleepProfile, originalProfile)
         XCTAssertEqual(reloadedStore.selectedSoundID, originalSoundID)
+    }
+}
+
+final class HomeMascotHealthStateResolverTests: XCTestCase {
+    func testLifeCountsUseExpectedRiveStates() {
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 5), .victory)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 4), .proud)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 3), .idle)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 2), .sleepy)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 1), .tired)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 0), .tired)
+    }
+
+    func testOutOfRangeLifeCountsClampToEndpointStates() {
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: 99), .victory)
+        XCTAssertEqual(HomeMascotHealthStateResolver.state(forLives: -1), .tired)
     }
 }
 

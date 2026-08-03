@@ -300,7 +300,7 @@ struct OnboardingAccountPrivacyView: View {
                 text: "Production account sync and community APIs must enforce these boundaries before this chapter can ship."
             )
         } actions: {
-            OnboardingChapterPrimaryButton(title: "I understand", action: onContinue)
+            OnboardingChapterPrimaryButton(title: "Continue", action: onContinue)
         }
     }
 }
@@ -321,7 +321,7 @@ struct OnboardingLeagueIntroductionView: View {
                 OnboardingChapterFeatureCard(
                     symbol: "checkmark.seal.fill",
                     title: "Consistency earns Rest XP",
-                    detail: "Complete your sleep routine, wake quest, and morning check-in to climb.",
+                    detail: "Complete your sleep routine, your Morning Quest, and your morning check-in to climb.",
                     tint: KoalaTheme.iris
                 )
                 OnboardingChapterFeatureCard(
@@ -362,7 +362,7 @@ struct OnboardingRestXPRulesView: View {
                 )
                 xpRule(
                     symbol: "sunrise.fill",
-                    title: "Complete a wake mission",
+                    title: "Complete your Morning Quest",
                     value: XPRewardKind.wakeMission.xpValue
                 )
                 xpRule(
@@ -395,7 +395,7 @@ struct OnboardingRestXPRulesView: View {
                 tint: KoalaTheme.sky
             )
         } actions: {
-            OnboardingChapterPrimaryButton(title: "Preview my first league", action: onContinue)
+            OnboardingChapterPrimaryButton(title: "Continue", action: onContinue)
         }
     }
 
@@ -488,7 +488,7 @@ struct OnboardingFirstLeaguePreviewView: View {
             OnboardingChapterFeatureCard(
                 symbol: "arrow.up.right.circle.fill",
                 title: "Your next consistent action moves you up",
-                detail: "Track tonight, complete your wake quest, and come back tomorrow.",
+                detail: "Track tonight, complete your Morning Quest, and come back tomorrow.",
                 tint: KoalaTheme.goodGreen
             )
         } actions: {
@@ -672,7 +672,7 @@ struct OnboardingLeagueJoinedRewardView: View {
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
         } actions: {
-            OnboardingChapterPrimaryButton(title: "Choose notifications", action: onContinue)
+            OnboardingChapterPrimaryButton(title: "Continue", action: onContinue)
         }
         .onAppear {
             if reduceMotion {
@@ -701,161 +701,33 @@ struct OnboardingNotificationEducationView: View {
         OnboardingChapterScaffold(
             eyebrow: "OPTIONAL REMINDERS",
             title: "Get nudges at useful moments",
-            subtitle: "Choose whether Koala may ask iOS for notification access."
+            subtitle: nil
         ) {
             VStack(spacing: 12) {
                 OnboardingChapterFeatureCard(
                     symbol: "moon.fill",
                     title: "Wind-down reminder",
-                    detail: "A quiet prompt before your \(bedtime) bedtime.",
-                    tint: KoalaTheme.lavender
+                    detail: nil,
+                    tint: OnboardingTheme.brand
                 )
                 OnboardingChapterFeatureCard(
                     symbol: "sunrise.fill",
                     title: "Morning follow-through",
-                    detail: "A reminder around your \(wakeTime) wake time when one is useful.",
-                    tint: KoalaTheme.amber
-                )
-                OnboardingChapterFeatureCard(
-                    symbol: "trophy.fill",
-                    title: "League updates",
-                    detail: "Optional progress updates without exposing private sleep data.",
-                    tint: KoalaTheme.goodGreen
+                    detail: nil,
+                    tint: OnboardingTheme.brand
                 )
             }
 
-            OnboardingPrivacyBoundaryRow(
-                title: "You can change this anytime",
-                detail: "Notification access is controlled in iOS Settings. Choosing Not now does not block your plan.",
-                symbol: "gearshape.fill",
-                tint: KoalaTheme.teal
-            )
-
-            OnboardingPrototypeDisclosure(
-                text: "The primary callback should present the real iOS permission prompt. This prototype does not request permission itself."
-            )
+            Label("You can change this anytime in Settings.", systemImage: "gearshape.fill")
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
+                .foregroundStyle(KoalaTheme.inkSub)
         } actions: {
             OnboardingChapterPrimaryButton(
-                title: "Continue to notification request",
+                title: "Enable notifications",
                 action: onContinueToSystemPrompt
             )
             OnboardingChapterSecondaryButton(title: "Not now", action: onNotNow)
         }
-    }
-}
-
-struct OnboardingFirstHomeHandoffView: View {
-    let mascotName: String
-    let firstHabit: String
-    let bedtime: String
-    let wakeTime: String
-    let restXP: Int
-    let leagueName: String?
-    let onOpenTonightPlan: () -> Void
-    let onGoHome: () -> Void
-
-    var body: some View {
-        OnboardingChapterScaffold(
-            eyebrow: "SETUP COMPLETE",
-            title: "Tonight’s plan is ready",
-            subtitle: "Start with one useful action. Everything else can wait until it is time."
-        ) {
-            OnboardingChapterMascot()
-
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("YOUR FIRST HOME")
-                        .font(KoalaTypography.style(.caption, weight: .black))
-                        .tracking(1.0)
-                        .foregroundStyle(KoalaTheme.iris)
-                    Spacer()
-                    Text("\(restXP) XP")
-                        .font(KoalaTypography.style(.caption, weight: .black))
-                        .foregroundStyle(KoalaTheme.goodGreen)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(KoalaTheme.goodGreen.opacity(0.11), in: Capsule())
-                }
-
-                handoffRow(
-                    symbol: "sparkles",
-                    title: "First habit",
-                    value: firstHabit,
-                    tint: KoalaTheme.goodGreen
-                )
-                handoffRow(
-                    symbol: "moon.fill",
-                    title: "Bedtime",
-                    value: bedtime,
-                    tint: KoalaTheme.lavender
-                )
-                handoffRow(
-                    symbol: "sunrise.fill",
-                    title: "Wake time",
-                    value: wakeTime,
-                    tint: KoalaTheme.amber
-                )
-
-                if let leagueName, !leagueName.isEmpty {
-                    handoffRow(
-                        symbol: "person.3.fill",
-                        title: "League",
-                        value: leagueName,
-                        tint: KoalaTheme.iris
-                    )
-                }
-            }
-            .padding(20)
-            .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .stroke(Color.white, lineWidth: 1)
-            }
-            .shadow(color: Color.black.opacity(0.07), radius: 18, y: 10)
-
-            Text("\(cleanMascotName) will keep the next step visible without asking for a perfect night.")
-                .font(KoalaTypography.style(.headline, weight: .semibold))
-                .foregroundStyle(KoalaTheme.inkSub)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        } actions: {
-            OnboardingChapterPrimaryButton(title: "Open tonight’s plan", action: onOpenTonightPlan)
-            OnboardingChapterSecondaryButton(title: "Go to Home", action: onGoHome)
-        }
-    }
-
-    private var cleanMascotName: String {
-        let trimmed = mascotName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Your koala" : trimmed
-    }
-
-    private func handoffRow(
-        symbol: String,
-        title: String,
-        value: String,
-        tint: Color
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(KoalaTypography.style(.subheadline, weight: .bold))
-                .foregroundStyle(tint)
-                .frame(width: 38, height: 38)
-                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityHidden(true)
-
-            Text(title)
-                .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                .foregroundStyle(KoalaTheme.inkSub)
-
-            Spacer()
-
-            Text(value)
-                .font(KoalaTypography.style(.headline, weight: .bold))
-                .foregroundStyle(KoalaTheme.ink)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -979,13 +851,14 @@ private struct OnboardingChapterMascot: View {
 private struct OnboardingChapterFeatureCard: View {
     let symbol: String
     let title: String
-    let detail: String
+    let detail: String?
     let tint: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(KoalaTypography.style(.headline, weight: .bold))
+                .symbolRenderingMode(.monochrome)
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -997,10 +870,12 @@ private struct OnboardingChapterFeatureCard: View {
                     .foregroundStyle(KoalaTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(detail)
-                    .font(KoalaTypography.style(.subheadline))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(KoalaTypography.style(.subheadline))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Spacer(minLength: 0)
@@ -1165,16 +1040,4 @@ private struct OnboardingChapterPressStyle: ButtonStyle {
     )
 }
 
-#Preview("First Home handoff") {
-    OnboardingFirstHomeHandoffView(
-        mascotName: "Kobi",
-        firstHabit: "Screen-free wind-down",
-        bedtime: "11:30 PM",
-        wakeTime: "7:30 AM",
-        restXP: 10,
-        leagueName: "Moonbeam League",
-        onOpenTonightPlan: {},
-        onGoHome: {}
-    )
-}
 #endif

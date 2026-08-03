@@ -47,7 +47,10 @@ struct ContentView: View {
     @State private var activeAchievementUnlock: Achievement?
     @State private var shouldOpenChallengesBoard = false
     @State private var didPresentPaywallSnapshot = false
+    @State private var activeWakeGateway: WakeAlarmRingingPresentation?
+    @State private var wakeGatewayAction: WakeAlarmRingingAction?
     @State private var activeWakeMission: WakeRun?
+    @State private var activeWakeCheck: WakeCheckPresentation?
     @State private var saferObjectHuntHandoff: SaferObjectHuntHandoff?
     @State private var wakeCompletionPrompt: WakeCompletionPrompt? =
         AppConfiguration.morningCheckInSnapshot ? .snapshot : nil
@@ -89,6 +92,24 @@ struct ContentView: View {
                 SplashView()
                     .zIndex(1)
             }
+
+            if let wakeGateway = activeWakeGateway {
+                WakeAlarmRingingView(
+                    presentation: wakeGateway,
+                    pendingAction: wakeGatewayAction,
+                    onStartMission: {
+                        Task { await startWakeMission(from: wakeGateway) }
+                    },
+                    onSnooze: {
+                        Task { await snoozeWakeAlarm(from: wakeGateway) }
+                    }
+                )
+                .task(id: wakeGateway.id) {
+                    await superviseWakeGatewayAudio(for: wakeGateway)
+                }
+                .transition(.opacity)
+                .zIndex(3)
+            }
         }
         .fullScreenCover(item: $activeAchievementUnlock, onDismiss: presentNextAchievementUnlock) { achievement in
             AchievementUnlockView(
@@ -102,6 +123,20 @@ struct ContentView: View {
                 .task(id: wakeRun.id) {
                     await superviseWakeMissionAudio(for: wakeRun)
                 }
+        }
+        .fullScreenCover(item: $activeWakeCheck) { wakeCheck in
+            WakeCheckView(
+                presentation: wakeCheck,
+                onCompleted: {
+                    completeWakeCheck(wakeCheck)
+                },
+                onEmergency: {
+                    endWakeCheckWithEmergency(wakeCheck)
+                }
+            )
+            .task(id: wakeCheck.id) {
+                await superviseWakeCheckAudio(for: wakeCheck)
+            }
         }
         .sheet(item: $wakeCompletionPrompt) { prompt in
             MorningCheckInSheet(
@@ -157,10 +192,18 @@ struct ContentView: View {
                 analyticsConsent.accept()
             }
         } message: {
-            Text("Help improve Koala by sharing anonymous product analytics. Koala never sends sleep notes, onboarding answers, or audio recordings to Mixpanel.")
+            Text("Help improve Koala by sharing optional product analytics. With your permission, Koala includes category-only answers used for attribution, such as how you found Koala and optional gender. It never sends sleep notes, times, free-text answers, names, or audio to Mixpanel.")
         }
         .task {
             await prepareWakeAlarmsIfNeeded()
+        }
+        .task(id: subscriptions.shouldDisableAlarmsForExpiredSubscription) {
+            await disableWakeAlarmsForExpiredSubscriptionIfNeeded()
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await subscriptions.refreshCustomerInfo()
+            await disableWakeAlarmsForExpiredSubscriptionIfNeeded()
         }
         // The legacy sleep settings now own only the optional bedtime reminder.
         // Morning wake-ups are registered through AlarmKit from WakeAlarmStore.
@@ -174,14 +217,27 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {
-                    resumeActiveWakeMissionAlarmIfNeeded()
-                    if missionGuardWasExpedited,
-                       let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
+                    resumeActiveWakeAudioIfNeeded()
+                    if missionGuardWasExpedited, let wakeGateway = activeWakeGateway {
+                        missionGuardWasExpedited = false
+                        await wakeAlarmCoordinator.renewMissionGuardLease(
+                            for: wakeGateway.alarm
+                        )
+                    } else if missionGuardWasExpedited,
+                              let wakeCheck = activeWakeCheck {
+                        missionGuardWasExpedited = false
+                        await wakeAlarmCoordinator.renewWakeCheckGuardLease(
+                            for: wakeCheck.run
+                        )
+                    } else if missionGuardWasExpedited,
+                              let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
                         missionGuardWasExpedited = false
                         await wakeAlarmCoordinator.restoreMissionGuard(for: run)
                     }
                     await handleWakeActivation()
-                    if activeWakeMission == nil {
+                    if activeWakeMission == nil,
+                       activeWakeGateway == nil,
+                       activeWakeCheck == nil {
                         let activeSessionStartedAt = store.activeSession?.startDate
                         let unlockedAchievementIDsBefore = currentUnlockedAchievementIDs
                         store.finalizeAbandonedSessionIfNeeded()
@@ -196,7 +252,28 @@ struct ContentView: View {
                             )
                         }
                         await wakeAlarmCoordinator.synchronize(wakeAlarms.alarms)
+                        await restorePendingWakeChecks()
                         await handleWakeActivation()
+                    }
+                }
+            } else if let wakeCheck = activeWakeCheck {
+                wakeMissionAlarmPlayer.resumeRingingIfNeeded()
+                if !missionGuardWasExpedited {
+                    missionGuardWasExpedited = true
+                    Task {
+                        await wakeAlarmCoordinator.expediteWakeCheckGuard(
+                            for: wakeCheck.run
+                        )
+                    }
+                }
+            } else if let wakeGateway = activeWakeGateway {
+                wakeMissionAlarmPlayer.resumeRingingIfNeeded()
+                if !missionGuardWasExpedited {
+                    missionGuardWasExpedited = true
+                    Task {
+                        await wakeAlarmCoordinator.expediteMissionGuard(
+                            for: wakeGateway.alarm
+                        )
                     }
                 }
             } else if let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
@@ -251,6 +328,41 @@ struct ContentView: View {
         !AppConfiguration.isUITest || AppConfiguration.subscriptionGateTest
     }
 
+    private func disableWakeAlarmsForExpiredSubscriptionIfNeeded() async {
+        guard subscriptions.shouldDisableAlarmsForExpiredSubscription else { return }
+
+        let disabledAlarms: [WakeAlarm]
+        do {
+            disabledAlarms = try wakeAlarms.disableAllEnabledAlarms()
+        } catch {
+            wakeFlowErrorMessage =
+                "Koala Plus ended, but Koala could not disable your saved alarms. \(error.localizedDescription)"
+            return
+        }
+
+        guard !disabledAlarms.isEmpty else { return }
+
+        var systemCancellationFailed = false
+        for alarm in disabledAlarms {
+            do {
+                try await wakeAlarmCoordinator.apply(alarm)
+            } catch {
+                systemCancellationFailed = true
+            }
+        }
+
+        // A failed individual cancellation gets one full reconciliation retry. The
+        // local definitions are already disabled, so this can only remove stale system
+        // registrations; it cannot recreate the expired subscriber's alarms.
+        if systemCancellationFailed {
+            await wakeAlarmCoordinator.synchronize(wakeAlarms.alarms)
+            if let message = wakeAlarmCoordinator.lastErrorMessage {
+                wakeFlowErrorMessage =
+                    "Koala Plus ended. Your alarms are disabled in Koala, but a system alarm could not be removed. \(message)"
+            }
+        }
+    }
+
     private func prepareWakeAlarmsIfNeeded() async {
         guard !didPrepareWakeAlarms else { return }
         didPrepareWakeAlarms = true
@@ -266,11 +378,19 @@ struct ContentView: View {
         }
 
         await wakeAlarmCoordinator.synchronize(wakeAlarms.alarms)
+        await restorePendingWakeChecks()
         await handleWakeActivation()
+        await restorePendingWakeChecks()
     }
 
     private func handleWakeActivation() async {
-        guard !isHandlingWakeActivation, activeWakeMission == nil else { return }
+        guard !isHandlingWakeActivation,
+              activeWakeMission == nil,
+              activeWakeGateway == nil,
+              activeWakeCheck == nil
+        else {
+            return
+        }
         isHandlingWakeActivation = true
         defer { isHandlingWakeActivation = false }
 
@@ -286,8 +406,34 @@ struct ContentView: View {
 
         do {
             while let signal = try await PendingWakeRouteSignalStore.shared.peekNext() {
+                if let runID = WakeCheckRoute.runID(from: signal.missionID) {
+                    guard let run = wakeAlarms.wakeRun(withID: runID),
+                          let completion = wakeCompletions.record(for: runID),
+                          let wakeCheck = completion.wakeCheck,
+                          wakeCheck.state == .pending
+                    else {
+                        if let run = wakeAlarms.wakeRun(withID: runID) {
+                            await wakeAlarmCoordinator.endWakeCheck(for: run)
+                        }
+                        try await PendingWakeRouteSignalStore.shared.acknowledge(
+                            signalID: signal.id
+                        )
+                        continue
+                    }
+
+                    _ = await wakeAlarmCoordinator.renewWakeCheckGuardLease(for: run)
+                    presentWakeCheck(
+                        WakeCheckPresentation(
+                            signalID: signal.id,
+                            run: run,
+                            record: wakeCheck
+                        )
+                    )
+                    return
+                }
+
                 let alarmID = AlarmID(signal.alarmID)
-                guard wakeAlarms.alarm(withID: alarmID) != nil else {
+                guard let alarm = wakeAlarms.alarm(withID: alarmID) else {
                     try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
                     continue
                 }
@@ -300,14 +446,12 @@ struct ContentView: View {
                     try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
                     continue
                 }
-                let run = try wakeAlarms.beginMission(
-                    for: alarmID,
-                    scheduledFor: signal.createdAt,
-                    at: Date()
+                presentWakeGateway(
+                    WakeAlarmRingingPresentation(
+                        alarm: alarm,
+                        signal: signal
+                    )
                 )
-                await wakeAlarmCoordinator.ensureMissionGuard(for: run)
-                try presentWakeMission(for: run)
-                try await PendingWakeRouteSignalStore.shared.acknowledge(signalID: signal.id)
                 return
             }
         } catch {
@@ -316,30 +460,111 @@ struct ContentView: View {
         }
 
         await wakeAlarmCoordinator.refreshAuthorizationStatus()
-        if let alertingAlarmID = await wakeAlarmCoordinator.alertingAlarmIDs().first,
-           wakeAlarms.alarm(withID: alertingAlarmID) != nil {
-            do {
-                let run = try wakeAlarms.beginMission(for: alertingAlarmID)
-                await wakeAlarmCoordinator.ensureMissionGuard(for: run)
-                try presentWakeMission(for: run)
-                return
-            } catch WakeAlarmStoreError.duplicateTerminalHandoff {
-                // A crash can happen after mission completion is persisted but before
-                // AlarmKit receives stop. A terminal duplicate means the mission was
-                // already enforced, so finish stopping that same system occurrence.
-                await wakeAlarmCoordinator.stopAlertingOccurrence(id: alertingAlarmID)
-            } catch {
-                wakeFlowErrorMessage = error.localizedDescription
+        for registration in await wakeAlarmCoordinator.alertingWakeChecks() {
+            guard let run = wakeAlarms.wakeRun(withID: registration.runID),
+                  let completion = wakeCompletions.record(for: registration.runID),
+                  let wakeCheck = completion.wakeCheck,
+                  wakeCheck.state == .pending
+            else {
+                continue
             }
+            _ = await wakeAlarmCoordinator.renewWakeCheckGuardLease(for: run)
+            presentWakeCheck(
+                WakeCheckPresentation(
+                    signalID: nil,
+                    run: run,
+                    record: wakeCheck
+                )
+            )
+            return
+        }
+
+        if let alertingAlarmID = await wakeAlarmCoordinator.alertingAlarmIDs().first,
+           let alarm = wakeAlarms.alarm(withID: alertingAlarmID) {
+            presentWakeGateway(
+                WakeAlarmRingingPresentation(
+                    recovering: alarm,
+                    alertAlarmID: alertingAlarmID.rawValue
+                )
+            )
+            return
         }
 
         reconcileWakeRewardsAndPresentation()
     }
 
-    private func resumeActiveWakeMissionAlarmIfNeeded() {
-        guard let run = activeWakeMission ?? wakeAlarms.activeWakeRun else { return }
-        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+    private func resumeActiveWakeAudioIfNeeded() {
+        let soundID: String
+        if let wakeCheck = activeWakeCheck {
+            soundID = wakeCheck.run.sound.soundID.rawValue
+        } else if let wakeGateway = activeWakeGateway {
+            soundID = wakeGateway.alarm.sound.soundID.rawValue
+        } else if let run = activeWakeMission ?? wakeAlarms.activeWakeRun {
+            soundID = run.sound.soundID.rawValue
+        } else {
+            return
+        }
+        let sound = AlarmSound.option(for: soundID)
         wakeMissionAlarmPlayer.start(sound: sound)
+    }
+
+    private func restorePendingWakeChecks() async {
+        let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+        let pendingCompletions = wakeCompletions.pendingWakeChecks(since: cutoff)
+        await wakeAlarmCoordinator.reconcileWakeCheckRegistrations(
+            keeping: Set(pendingCompletions.map(\.runID))
+        )
+
+        for completion in pendingCompletions {
+            guard let wakeCheck = completion.wakeCheck,
+                  let run = wakeAlarms.wakeRun(withID: completion.runID)
+            else {
+                wakeCompletions.markWakeCheckSchedulingFailed(runID: completion.runID)
+                continue
+            }
+
+            do {
+                try await wakeAlarmCoordinator.scheduleWakeCheck(
+                    for: run,
+                    record: wakeCheck
+                )
+            } catch {
+                wakeFlowErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func superviseWakeGatewayAudio(
+        for presentation: WakeAlarmRingingPresentation
+    ) async {
+        let sound = AlarmSound.option(
+            for: presentation.alarm.sound.soundID.rawValue
+        )
+        let clock = ContinuousClock()
+        let renewalInterval = Duration.seconds(
+            WakeMissionGuardController.foregroundLeaseRenewalInterval
+        )
+        var nextGuardRenewal = clock.now
+
+        while !Task.isCancelled,
+              activeWakeGateway?.id == presentation.id {
+            wakeMissionAlarmPlayer.start(sound: sound)
+
+            if scenePhase == .active, clock.now >= nextGuardRenewal {
+                _ = await wakeAlarmCoordinator.renewMissionGuardLease(
+                    for: presentation.alarm
+                )
+                nextGuardRenewal = clock.now.advanced(by: renewalInterval)
+            }
+
+            do {
+                try await Task.sleep(
+                    for: WakeMissionAudioPolicy.supervisionInterval
+                )
+            } catch {
+                return
+            }
+        }
     }
 
     /// The AlarmKit presentation hands audio ownership to Koala when the quest opens.
@@ -380,6 +605,38 @@ struct ContentView: View {
         }
     }
 
+    private func superviseWakeCheckAudio(
+        for presentation: WakeCheckPresentation
+    ) async {
+        let sound = AlarmSound.option(for: presentation.run.sound.soundID.rawValue)
+        let clock = ContinuousClock()
+        let renewalInterval = Duration.seconds(
+            WakeMissionGuardController.foregroundLeaseRenewalInterval
+        )
+        var nextGuardRenewal = clock.now
+
+        while !Task.isCancelled,
+              activeWakeCheck?.id == presentation.id,
+              wakeCompletions.record(for: presentation.run.id)?.wakeCheck?.state == .pending {
+            wakeMissionAlarmPlayer.start(sound: sound)
+
+            if scenePhase == .active, clock.now >= nextGuardRenewal {
+                _ = await wakeAlarmCoordinator.renewWakeCheckGuardLease(
+                    for: presentation.run
+                )
+                nextGuardRenewal = clock.now.advanced(by: renewalInterval)
+            }
+
+            do {
+                try await Task.sleep(
+                    for: WakeMissionAudioPolicy.supervisionInterval
+                )
+            } catch {
+                return
+            }
+        }
+    }
+
     private func presentWakeMission(for pendingRun: WakeRun) throws {
         let run: WakeRun
         switch pendingRun.state {
@@ -396,12 +653,109 @@ struct ContentView: View {
 
         selectedTab = .home
         activeAchievementUnlock = nil
+        activeWakeGateway = nil
+        wakeGatewayAction = nil
         wakeCompletionPrompt = nil
         paywalls.dismiss()
         let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
         wakeMissionAlarmPlayer.start(sound: sound)
         saferObjectHuntHandoff = nil
         activeWakeMission = run
+    }
+
+    private func presentWakeGateway(
+        _ presentation: WakeAlarmRingingPresentation
+    ) {
+        showingSplash = false
+        selectedTab = .home
+        activeAchievementUnlock = nil
+        wakeCompletionPrompt = nil
+        paywalls.dismiss()
+        saferObjectHuntHandoff = nil
+        wakeGatewayAction = nil
+        let sound = AlarmSound.option(
+            for: presentation.alarm.sound.soundID.rawValue
+        )
+        wakeMissionAlarmPlayer.start(sound: sound)
+        activeWakeGateway = presentation
+    }
+
+    private func presentWakeCheck(_ presentation: WakeCheckPresentation) {
+        showingSplash = false
+        selectedTab = .home
+        activeAchievementUnlock = nil
+        activeWakeGateway = nil
+        wakeGatewayAction = nil
+        wakeCompletionPrompt = nil
+        paywalls.dismiss()
+        saferObjectHuntHandoff = nil
+        let sound = AlarmSound.option(for: presentation.run.sound.soundID.rawValue)
+        wakeMissionAlarmPlayer.start(sound: sound)
+        activeWakeCheck = presentation
+    }
+
+    private func startWakeMission(
+        from presentation: WakeAlarmRingingPresentation
+    ) async {
+        guard activeWakeGateway?.id == presentation.id,
+              wakeGatewayAction == nil
+        else {
+            return
+        }
+
+        wakeGatewayAction = .startingMission
+        do {
+            let run = try wakeAlarms.beginMission(
+                for: presentation.alarm.id,
+                scheduledFor: presentation.firedAt,
+                at: Date()
+            )
+            await wakeAlarmCoordinator.ensureMissionGuard(for: run)
+            if let signalID = presentation.signalID {
+                _ = try? await PendingWakeRouteSignalStore.shared.acknowledge(
+                    signalID: signalID
+                )
+            }
+            missionGuardWasExpedited = false
+            try presentWakeMission(for: run)
+        } catch {
+            wakeGatewayAction = nil
+            wakeFlowErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func snoozeWakeAlarm(
+        from presentation: WakeAlarmRingingPresentation
+    ) async {
+        guard activeWakeGateway?.id == presentation.id,
+              wakeGatewayAction == nil,
+              let snoozesRemaining = presentation.snoozesRemaining
+        else {
+            return
+        }
+
+        wakeGatewayAction = .snoozing
+        do {
+            try await wakeAlarmCoordinator.snoozeFromWakeScreen(
+                alarm: presentation.alarm,
+                alertAlarmID: presentation.alertAlarmID,
+                missionID: presentation.missionID,
+                snoozesRemaining: snoozesRemaining
+            )
+            if let signalID = presentation.signalID {
+                _ = try? await PendingWakeRouteSignalStore.shared.acknowledge(
+                    signalID: signalID
+                )
+            }
+            wakeMissionAlarmPlayer.stop()
+            activeWakeGateway = nil
+            wakeGatewayAction = nil
+            missionGuardWasExpedited = false
+            await handleWakeActivation()
+        } catch {
+            wakeGatewayAction = nil
+            wakeFlowErrorMessage = error.localizedDescription
+        }
     }
 
     @ViewBuilder
@@ -492,14 +846,36 @@ struct ContentView: View {
             } else {
                 missionAwardedXP = previouslyAwardedXP ?? 0
             }
-            wakeCompletions.recordCompletion(
+            let finishedAt = run.finishedAt ?? Date()
+            let wakeCheck = run.wakeCheckDelay.map { delay in
+                WakeCheckRecord(
+                    scheduledFor: finishedAt.addingTimeInterval(delay.duration),
+                    challenge: WakeCheckChallenge.make(for: run.id)
+                )
+            }
+            let completion = wakeCompletions.recordCompletion(
                 runID: run.id,
                 missionAwardedXP: missionAwardedXP,
                 shouldOpenSleepSummary: run.isSleepTrackingEnabled && store.activeSession != nil,
-                at: run.finishedAt ?? Date()
+                wakeCheck: wakeCheck,
+                at: finishedAt
             )
 
             Task { @MainActor in
+                if let wakeCheck = completion.wakeCheck,
+                   wakeCheck.state == .pending {
+                    do {
+                        try await wakeAlarmCoordinator.scheduleWakeCheck(
+                            for: run,
+                            record: wakeCheck
+                        )
+                    } catch {
+                        wakeCompletions.markWakeCheckSchedulingFailed(runID: run.id)
+                        wakeFlowErrorMessage =
+                            "Your quest is complete, but Wake Check could not be scheduled. "
+                            + error.localizedDescription
+                    }
+                }
                 await wakeAlarmCoordinator.endMissionGuard(for: run.alarmID)
                 await wakeAlarmCoordinator.stopAlertingOccurrence(id: run.alarmID)
                 activeWakeMission = nil
@@ -511,6 +887,42 @@ struct ContentView: View {
             }
         } catch {
             wakeFlowErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func completeWakeCheck(_ presentation: WakeCheckPresentation) {
+        guard activeWakeCheck?.id == presentation.id else { return }
+        wakeCompletions.completeWakeCheck(runID: presentation.run.id)
+        progression.award(
+            .wakeCheck,
+            sourceEventID: .wakeCheck(runID: presentation.run.id)
+        )
+        finishWakeCheck(presentation)
+    }
+
+    private func endWakeCheckWithEmergency(
+        _ presentation: WakeCheckPresentation
+    ) {
+        guard activeWakeCheck?.id == presentation.id else { return }
+        wakeCompletions.endWakeCheckWithEmergency(runID: presentation.run.id)
+        finishWakeCheck(presentation)
+    }
+
+    private func finishWakeCheck(_ presentation: WakeCheckPresentation) {
+        wakeMissionAlarmPlayer.stop()
+        activeWakeCheck = nil
+        missionGuardWasExpedited = false
+        selectedTab = .home
+
+        Task { @MainActor in
+            if let signalID = presentation.signalID {
+                _ = try? await PendingWakeRouteSignalStore.shared.acknowledge(
+                    signalID: signalID
+                )
+            }
+            await wakeAlarmCoordinator.endWakeCheck(for: presentation.run)
+            try? await Task.sleep(for: .milliseconds(300))
+            await handleWakeActivation()
         }
     }
 
@@ -539,7 +951,12 @@ struct ContentView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300))
             await handleWakeActivation()
-            guard activeWakeMission == nil else { return }
+            guard activeWakeMission == nil,
+                  activeWakeGateway == nil,
+                  activeWakeCheck == nil
+            else {
+                return
+            }
             if prompt.shouldOpenSleepSummary {
                 wakeFlowRouter.requestSleepSummary(for: prompt.run.id)
             } else {
@@ -580,6 +997,12 @@ struct ContentView: View {
                     runID: run.id,
                     missionAwardedXP: missionAwardedXP,
                     shouldOpenSleepSummary: run.isSleepTrackingEnabled && store.activeSession != nil,
+                    wakeCheck: run.wakeCheckDelay.map { delay in
+                        WakeCheckRecord(
+                            scheduledFor: finishedAt.addingTimeInterval(delay.duration),
+                            challenge: WakeCheckChallenge.make(for: run.id)
+                        )
+                    },
                     at: finishedAt
                 )
             } else {
@@ -597,6 +1020,13 @@ struct ContentView: View {
                 progression.award(
                     .morningCheckIn,
                     sourceEventID: .morningCheckIn(runID: run.id)
+                )
+            }
+
+            if record?.wakeCheck?.state == .completed {
+                progression.award(
+                    .wakeCheck,
+                    sourceEventID: .wakeCheck(runID: run.id)
                 )
             }
 
@@ -620,7 +1050,24 @@ struct ContentView: View {
             }
         }
 
-        guard activeWakeMission == nil, wakeCompletionPrompt == nil else { return }
+        if let firstVerifiedWakeQuest = wakeAlarms.state.wakeRuns
+            .filter({ $0.state == .complete && $0.awardsQuestXP })
+            .min(by: {
+                ($0.finishedAt ?? $0.createdAt) < ($1.finishedAt ?? $1.createdAt)
+            }) {
+            achievementPresentations.recordUnlockEvent(
+                eventID: "wake-quest:\(firstVerifiedWakeQuest.id.rawValue.uuidString)",
+                achievementIDs: ["first-wake-quest"]
+            )
+        }
+
+        guard activeWakeMission == nil,
+              activeWakeGateway == nil,
+              activeWakeCheck == nil,
+              wakeCompletionPrompt == nil
+        else {
+            return
+        }
 
         if let record = wakeCompletions.pendingCheckIn(since: recentCutoff),
            let run = wakeAlarms.wakeRun(withID: record.runID) {
@@ -668,7 +1115,7 @@ struct ContentView: View {
     }
 
     private var currentUnlockedAchievementIDs: [String] {
-        Achievement.all(for: store)
+        Achievement.all(for: store, wakeRuns: wakeAlarms.state.wakeRuns)
             .filter(\.isUnlocked)
             .map(\.id)
     }
@@ -691,8 +1138,8 @@ struct ContentView: View {
                     source: .onboarding,
                     personalization: KoalaPaywallPersonalization(
                         goal: "Wake up easier",
-                        bedtime: "11:15 PM",
-                        wakeTime: "7:15 AM",
+                        bedtime: "23:15",
+                        wakeTime: "07:15",
                         firstHabit: "Put my phone away before bed",
                         wakeQuest: "Object Hunt · Book"
                     )
@@ -718,6 +1165,8 @@ struct ContentView: View {
     private func presentNextAchievementUnlock() {
         guard activeAchievementUnlock == nil,
               activeWakeMission == nil,
+              activeWakeGateway == nil,
+              activeWakeCheck == nil,
               wakeCompletionPrompt == nil,
               wakeFlowRouter.sleepSummaryRequest == nil,
               paywalls.activePaywall == nil,
@@ -730,7 +1179,10 @@ struct ContentView: View {
         }
 
         let achievementsByID = Dictionary(
-            uniqueKeysWithValues: Achievement.all(for: store)
+            uniqueKeysWithValues: Achievement.all(
+                for: store,
+                wakeRuns: wakeAlarms.state.wakeRuns
+            )
                 .filter(\.isUnlocked)
                 .map { ($0.id, $0) }
         )
@@ -778,6 +1230,7 @@ struct ContentView: View {
             WakeAlarmManagementHost(showsDismissButton: false)
         case .home:
             DashboardView {
+                guard AppConfiguration.leaguesEnabled else { return }
                 selectedTab = .leaderboard
             }
         case .leaderboard:
@@ -812,6 +1265,12 @@ private enum MainTab: Hashable, CaseIterable {
     case leaderboard
     case profile
 
+    static var visibleCases: [Self] {
+        allCases.filter { tab in
+            tab != .leaderboard || AppConfiguration.leaguesEnabled
+        }
+    }
+
     var title: String {
         switch self {
         case .home: "Home"
@@ -838,7 +1297,7 @@ private struct MainPillTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(MainTab.allCases, id: \.self) { tab in
+            ForEach(MainTab.visibleCases, id: \.self) { tab in
                 Button {
                     guard selectedTab != tab else { return }
                     Haptics.impact(.light)

@@ -195,7 +195,7 @@ struct PersonalizedPlanStoryView: View {
                 planDivider
                 planRow(
                     symbol: "camera.viewfinder",
-                    title: "Wake-up quest",
+                    title: "Morning Quest",
                     value: wakeQuest,
                     detail: "Your selected morning action",
                     tint: KoalaTheme.coral
@@ -407,11 +407,11 @@ struct PersonalizedPlanStoryView: View {
             "My bedtime changes night to night",
             "I use my phone in bed"
         ],
-        bedtime: "11:30 PM",
-        wakeTime: "7:30 AM",
+        bedtime: "23:30",
+        wakeTime: "07:30",
         firstHabit: "Screen-free wind-down",
         wakeQuest: "Object Hunt · Book",
-        continueTitle: "Put my plan together",
+        continueTitle: "Continue",
         onContinue: {}
     )
 }

@@ -67,7 +67,7 @@ struct WakeAlarmHomeCard: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(fireDate.formatted(date: .omitted, time: .shortened))
+                Text(fireDate.koalaTimeLabel())
                     .font(KoalaTypography.system(size: 42, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
                     .minimumScaleFactor(0.72)
@@ -94,16 +94,24 @@ struct WakeAlarmHomeCard: View {
                 )
             }
 
-            Text("No snooze · backup alarms continue until the quest is finished")
+            Text(
+                alarm.isSnoozeEnabled
+                    ? "Up to 3 × 5 min snoozes · Morning Quest required"
+                    : "No snooze · Morning Quest required"
+            )
                 .font(KoalaTypography.system(size: 13, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "Next alarm, \(fireDate.formatted(date: .abbreviated, time: .shortened)). "
-                + "\(WakeAlarmPresentation.missionTitle(for: alarm.wakeMission)) quest. "
-                + "No snooze; backup alarms continue until completion."
+            "Next alarm, \(fireDate.formatted(date: .abbreviated, time: .omitted)) at \(fireDate.koalaTimeLabel()). "
+                + "Morning Quest: \(WakeAlarmPresentation.missionTitle(for: alarm.wakeMission)). "
+                + (
+                    alarm.isSnoozeEnabled
+                        ? "Up to three five-minute snoozes; Morning Quest required."
+                        : "No snooze; Morning Quest required."
+                )
         )
     }
 
@@ -119,7 +127,7 @@ struct WakeAlarmHomeCard: View {
                 Text("Set a wake-up alarm")
                     .font(KoalaTypography.system(size: 19, weight: .heavy, design: .rounded))
                     .foregroundStyle(KoalaTheme.ink)
-                Text("Choose a sound and a wake-up quest.")
+                Text("Choose a sound and a Morning Quest.")
                     .font(KoalaTypography.system(size: 13, weight: .semibold))
                     .foregroundStyle(KoalaTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -158,6 +166,8 @@ struct WakeAlarmHomeCard: View {
             "bed.double.fill"
         case .handstand:
             "figure.gymnastics"
+        case .pool:
+            "square.grid.2x2.fill"
         }
     }
 }

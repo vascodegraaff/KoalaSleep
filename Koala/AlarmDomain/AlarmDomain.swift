@@ -54,6 +54,10 @@ enum AlarmDomainError: Error, Hashable, Codable, Sendable {
     case emptyRepeatingWeekdays
     case emptyObjectHuntPool
     case targetOutsideObjectHuntPool(ObjectHuntTarget)
+    case emptyWakeMissionSelection
+    case wakeMissionPoolRequiresMultipleMissions
+    case duplicateWakeMission(String)
+    case nestedWakeMissionPool
     case duplicateAlarmID(AlarmID)
     case alarmNotFound(AlarmID)
     case alarmIsDisabled(AlarmID)
@@ -274,12 +278,92 @@ struct ObjectHuntConfiguration: Hashable, Codable, Sendable {
     }
 }
 
+enum WakeMissionIdentifier: String, Hashable, Codable, Sendable {
+    case objectHunt = "object-hunt"
+    case makeBed = "make-bed"
+    case handstand
+}
+
+struct WakeMissionPool: Hashable, Codable, Sendable {
+    let missions: [WakeMissionSelection]
+
+    init(missions: [WakeMissionSelection]) throws {
+        guard missions.count >= 2 else {
+            throw AlarmDomainError.wakeMissionPoolRequiresMultipleMissions
+        }
+        guard missions.allSatisfy({ !$0.isMissionPool }) else {
+            throw AlarmDomainError.nestedWakeMissionPool
+        }
+
+        var identifiers = Set<WakeMissionIdentifier>()
+        for mission in missions {
+            guard let identifier = mission.singleMissionIdentifier else {
+                throw AlarmDomainError.nestedWakeMissionPool
+            }
+            guard identifiers.insert(identifier).inserted else {
+                throw AlarmDomainError.duplicateWakeMission(identifier.rawValue)
+            }
+        }
+
+        self.missions = missions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case missions
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let missions = try container.decode(
+            [WakeMissionSelection].self,
+            forKey: .missions
+        )
+
+        do {
+            try self.init(missions: missions)
+        } catch {
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "A wake mission pool must contain at least two unique, concrete missions.",
+                    underlyingError: error
+                )
+            )
+        }
+    }
+}
+
 enum WakeMissionSelection: Hashable, Codable, Sendable {
     case objectHunt(ObjectHuntConfiguration)
     case makeBed
     case handstand(HandstandMissionConfiguration)
+    case pool(WakeMissionPool)
+
+    static func combining(_ missions: [WakeMissionSelection]) throws -> WakeMissionSelection {
+        guard let first = missions.first else {
+            throw AlarmDomainError.emptyWakeMissionSelection
+        }
+        if missions.count == 1 {
+            return first
+        }
+        return .pool(try WakeMissionPool(missions: missions))
+    }
+
+    var missionIdentifiers: [WakeMissionIdentifier] {
+        switch self {
+        case .objectHunt:
+            [.objectHunt]
+        case .makeBed:
+            [.makeBed]
+        case .handstand:
+            [.handstand]
+        case let .pool(pool):
+            pool.missions.compactMap(\.singleMissionIdentifier)
+        }
+    }
 
     fileprivate func makeOccurrence<Generator: RandomNumberGenerator>(
+        avoiding previousMission: WakeMissionIdentifier?,
         avoiding previousTarget: ObjectHuntTarget?,
         using generator: inout Generator
     ) -> WakeMissionOccurrence {
@@ -298,7 +382,40 @@ enum WakeMissionSelection: Hashable, Codable, Sendable {
             return .makeBed
         case let .handstand(configuration):
             return .handstand(configuration)
+        case let .pool(pool):
+            let alternatives = pool.missions.filter {
+                $0.singleMissionIdentifier != previousMission
+            }
+            let candidates = alternatives.isEmpty ? pool.missions : alternatives
+            let selected = candidates[
+                Int.random(in: candidates.indices, using: &generator)
+            ]
+            return selected.makeOccurrence(
+                avoiding: previousMission,
+                avoiding: previousMission == .objectHunt ? previousTarget : nil,
+                using: &generator
+            )
         }
+    }
+
+    fileprivate var singleMissionIdentifier: WakeMissionIdentifier? {
+        switch self {
+        case .objectHunt:
+            .objectHunt
+        case .makeBed:
+            .makeBed
+        case .handstand:
+            .handstand
+        case .pool:
+            nil
+        }
+    }
+
+    fileprivate var isMissionPool: Bool {
+        if case .pool = self {
+            return true
+        }
+        return false
     }
 }
 
@@ -365,6 +482,26 @@ enum WakeMissionOccurrence: Hashable, Codable, Sendable {
     case handstand(HandstandMissionConfiguration)
 }
 
+enum WakeCheckDelay: Int, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case fiveMinutes = 5
+    case tenMinutes = 10
+    case fifteenMinutes = 15
+
+    var id: Int { rawValue }
+
+    var duration: TimeInterval {
+        TimeInterval(rawValue * 60)
+    }
+
+    var title: String {
+        "\(rawValue) min"
+    }
+
+    var alarmEditorSummary: String {
+        "\(rawValue) min after quest"
+    }
+}
+
 // MARK: - Alarm definition
 
 struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
@@ -374,6 +511,8 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
     var schedule: AlarmSchedule
     var sound: AlarmSoundSelection
     var wakeMission: WakeMissionSelection
+    var wakeCheckDelay: WakeCheckDelay?
+    var isSnoozeEnabled: Bool
     var isSleepTrackingEnabled: Bool
 
     init(
@@ -383,6 +522,8 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
         schedule: AlarmSchedule,
         sound: AlarmSoundSelection,
         wakeMission: WakeMissionSelection,
+        wakeCheckDelay: WakeCheckDelay? = nil,
+        isSnoozeEnabled: Bool = true,
         isSleepTrackingEnabled: Bool = false
     ) {
         self.id = id
@@ -391,6 +532,8 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
         self.schedule = schedule
         self.sound = sound
         self.wakeMission = wakeMission
+        self.wakeCheckDelay = wakeCheckDelay
+        self.isSnoozeEnabled = isSnoozeEnabled
         self.isSleepTrackingEnabled = isSleepTrackingEnabled
     }
 
@@ -401,6 +544,8 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
         case schedule
         case sound
         case wakeMission
+        case wakeCheckDelay
+        case isSnoozeEnabled
         case isSleepTrackingEnabled
     }
 
@@ -419,6 +564,14 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
             WakeMissionSelection.self,
             forKey: .wakeMission
         ) ?? .objectHunt(.allV1Targets)
+        wakeCheckDelay = try container.decodeIfPresent(
+            WakeCheckDelay.self,
+            forKey: .wakeCheckDelay
+        )
+        isSnoozeEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .isSnoozeEnabled
+        ) ?? true
         isSleepTrackingEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .isSleepTrackingEnabled
@@ -433,6 +586,8 @@ struct WakeAlarm: Identifiable, Hashable, Codable, Sendable {
         try container.encode(schedule, forKey: .schedule)
         try container.encode(sound, forKey: .sound)
         try container.encode(wakeMission, forKey: .wakeMission)
+        try container.encodeIfPresent(wakeCheckDelay, forKey: .wakeCheckDelay)
+        try container.encode(isSnoozeEnabled, forKey: .isSnoozeEnabled)
         try container.encode(isSleepTrackingEnabled, forKey: .isSleepTrackingEnabled)
     }
 }
@@ -472,6 +627,7 @@ struct WakeRun: Identifiable, Hashable, Codable, Sendable {
     let scheduledFor: Date
     let sound: AlarmSoundSelection
     let wakeMission: WakeMissionOccurrence
+    let wakeCheckDelay: WakeCheckDelay?
     let isSleepTrackingEnabled: Bool
     let createdAt: Date
 
@@ -494,6 +650,7 @@ struct WakeRun: Identifiable, Hashable, Codable, Sendable {
         alarm: WakeAlarm,
         scheduledFor: Date,
         createdAt: Date,
+        previousMission: WakeMissionIdentifier?,
         previousObjectHuntTarget: ObjectHuntTarget?,
         using generator: inout Generator
     ) {
@@ -502,9 +659,11 @@ struct WakeRun: Identifiable, Hashable, Codable, Sendable {
         self.scheduledFor = scheduledFor
         sound = alarm.sound
         wakeMission = alarm.wakeMission.makeOccurrence(
+            avoiding: previousMission,
             avoiding: previousObjectHuntTarget,
             using: &generator
         )
+        wakeCheckDelay = alarm.wakeCheckDelay
         isSleepTrackingEnabled = alarm.isSleepTrackingEnabled
         self.createdAt = createdAt
         state = .scheduled
@@ -678,12 +837,16 @@ struct AlarmDomainState: Hashable, Codable, Sendable {
         let previousObjectHuntTarget = wakeRuns
             .last { $0.alarmID == alarmID }?
             .objectHuntTarget
+        let previousMission = wakeRuns
+            .last { $0.alarmID == alarmID }?
+            .missionIdentifier
 
         let wakeRun = WakeRun(
             id: wakeRunID,
             alarm: alarm,
             scheduledFor: scheduledFor,
             createdAt: createdAt,
+            previousMission: previousMission,
             previousObjectHuntTarget: previousObjectHuntTarget,
             using: &generator
         )
@@ -766,6 +929,17 @@ struct AlarmDomainState: Hashable, Codable, Sendable {
 }
 
 private extension WakeRun {
+    var missionIdentifier: WakeMissionIdentifier {
+        switch wakeMission {
+        case .objectHunt:
+            .objectHunt
+        case .makeBed:
+            .makeBed
+        case .handstand:
+            .handstand
+        }
+    }
+
     var objectHuntTarget: ObjectHuntTarget? {
         switch wakeMission {
         case let .objectHunt(occurrence):

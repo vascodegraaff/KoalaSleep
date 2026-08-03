@@ -4,6 +4,7 @@ enum XPRewardKind: String, CaseIterable, Codable, Sendable {
     case quest
     case sleepTracking
     case wakeMission
+    case wakeCheck
     case morningCheckIn
     case completeNightBonus
 
@@ -15,6 +16,8 @@ enum XPRewardKind: String, CaseIterable, Codable, Sendable {
             10
         case .wakeMission:
             30
+        case .wakeCheck:
+            5
         case .morningCheckIn:
             10
         case .completeNightBonus:

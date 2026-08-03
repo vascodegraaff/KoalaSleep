@@ -269,6 +269,57 @@ final class WakeAlarmStoreTests: XCTestCase {
         XCTAssertEqual(upcoming?.alarm.id, sooner.id)
     }
 
+    func testExpiredSubscriptionEvidenceRequiresInactiveEntitlementRecord() {
+        XCTAssertFalse(
+            SubscriptionStore.shouldDisableAlarmsForExpiredSubscription(
+                hasEntitlementRecord: false,
+                entitlementIsActive: false
+            )
+        )
+        XCTAssertFalse(
+            SubscriptionStore.shouldDisableAlarmsForExpiredSubscription(
+                hasEntitlementRecord: true,
+                entitlementIsActive: true
+            )
+        )
+        XCTAssertTrue(
+            SubscriptionStore.shouldDisableAlarmsForExpiredSubscription(
+                hasEntitlementRecord: true,
+                entitlementIsActive: false
+            )
+        )
+    }
+
+    func testDisablingAllEnabledAlarmsPreservesDefinitionsAndPersists() throws {
+        let store = makeStore()
+        let enabled = try makeAlarm(label: "Weekday wake-up")
+        var alreadyDisabled = try makeAlarm(label: "Weekend wake-up")
+        alreadyDisabled.isEnabled = false
+        try store.add(enabled)
+        try store.add(alreadyDisabled)
+
+        let changed = try store.disableAllEnabledAlarms()
+
+        XCTAssertEqual(changed.map(\.id), [enabled.id])
+        XCTAssertTrue(changed.allSatisfy { !$0.isEnabled })
+        XCTAssertEqual(store.alarms.map(\.label), [enabled.label, alreadyDisabled.label])
+        XCTAssertTrue(store.alarms.allSatisfy { !$0.isEnabled })
+
+        let restored = makeStore()
+        XCTAssertTrue(restored.alarms.allSatisfy { !$0.isEnabled })
+        XCTAssertEqual(restored.alarm(withID: enabled.id)?.schedule, enabled.schedule)
+        XCTAssertEqual(restored.alarm(withID: enabled.id)?.wakeMission, enabled.wakeMission)
+    }
+
+    func testDisablingAllEnabledAlarmsIsIdempotent() throws {
+        let store = makeStore()
+        let alarm = try makeAlarm()
+        try store.add(alarm)
+
+        XCTAssertEqual(try store.disableAllEnabledAlarms().map(\.id), [alarm.id])
+        XCTAssertTrue(try store.disableAllEnabledAlarms().isEmpty)
+    }
+
     private func makeStore(calendar: Calendar = .current) -> WakeAlarmStore {
         WakeAlarmStore(
             defaults: defaults,

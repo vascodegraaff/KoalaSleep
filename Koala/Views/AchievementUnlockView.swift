@@ -193,6 +193,8 @@ struct AchievementUnlockView: View {
 
     private var supportingText: String {
         switch achievement.id {
+        case "first-wake-quest":
+            return "You completed your first verified Morning Quest."
         case "score-90":
             return "Great sleep quality. Keep the rhythm going."
         case "deep-1h":

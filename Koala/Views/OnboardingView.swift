@@ -3,6 +3,7 @@ import MetalKit
 import class RiveRuntime.RiveModel
 import class RiveRuntime.RiveView
 import class RiveRuntime.RiveViewModel
+import protocol RiveRuntime.RivePlayerDelegate
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -20,6 +21,7 @@ private enum OnboardingMotion {
 struct SafeTestAlarmPreviewConfiguration: Equatable {
     let alarmSound: AlarmSound
     let target: ObjectHuntTarget
+    let availableTargets: Set<ObjectHuntTarget>
 
     static let playbackVolume = AlarmPlayer.safeTestPreviewVolume
     static let maximumPlaybackDuration = AlarmPlayer.safeTestPreviewMaximumDuration
@@ -34,22 +36,37 @@ private enum OnboardingAlarmTestState: Equatable {
     case failed(message: String)
 }
 
+enum OnboardingAlarmPermissionGate {
+    static func allowsQuestPreview(
+        status: WakeAlarmAuthorizationStatus,
+        isUITestAuthorizationGranted: Bool = false
+    ) -> Bool {
+        status == .authorized || isUITestAuthorizationGranted
+    }
+}
+
 private struct OnboardingAlarmRehearsalConfiguration: Identifiable, Equatable {
     let id: UUID
     let alarmSound: AlarmSound
+    let missionKind: WakeAlarmMissionKind
     let questTitle: String
     let target: ObjectHuntTarget
+    let availableTargets: Set<ObjectHuntTarget>
 
     init(
         id: UUID = UUID(),
         alarmSound: AlarmSound,
+        missionKind: WakeAlarmMissionKind,
         questTitle: String,
-        target: ObjectHuntTarget
+        target: ObjectHuntTarget,
+        availableTargets: Set<ObjectHuntTarget>
     ) {
         self.id = id
         self.alarmSound = alarmSound
+        self.missionKind = missionKind
         self.questTitle = questTitle
         self.target = target
+        self.availableTargets = availableTargets
     }
 }
 
@@ -69,8 +86,11 @@ struct OnboardingView: View {
 
     @State private var step: OnboardingStep
     @State private var koalaName = "Kobi"
+    @State private var hasRevealedSleepPartner = false
+    @State private var showsKoalaNameField = false
     @State private var selectedMorningPersonIdentity: MorningPersonIdentity?
     @State private var selectedAgeRange: OnboardingAgeRange?
+    @State private var selectedGender: OnboardingGender?
     @State private var selectedMorningPain: MorningPainPoint?
     @State private var selectedAlarmFirstThought: AlarmFirstThought?
     @State private var selectedWakeFeeling: MorningWakeFeeling?
@@ -82,14 +102,21 @@ struct OnboardingView: View {
     @State private var selectedAttributionSource: OnboardingAttributionSource?
     @State private var attributionOtherDetail = ""
     @State private var bedtime = Self.timeToday(hour: 23, minute: 30)
+    @State private var usualWakeTime = Self.timeToday(hour: 8, minute: 0)
     @State private var wakeTime = Self.timeToday(hour: 7, minute: 30)
+    @State private var hasCustomizedWakeTarget = false
     @State private var selectedAlarmWeekdays: Set<AlarmWeekday> = [
         .monday, .tuesday, .wednesday, .thursday, .friday
     ]
     @State private var selectedAlarmSoundID = AlarmSound.defaultID
+    @State private var isRequestingAlarmPermission = false
+    @State private var alarmPermissionErrorMessage: String?
+    @State private var hasGrantedAlarmPermissionForUITest = false
     @State private var alarmTestState: OnboardingAlarmTestState = .idle
-    @State private var selectedQuestType: OnboardingQuestType?
+    @State private var selectedQuestType: WakeAlarmMissionKind?
+    @State private var selectedQuestTypes: Set<WakeAlarmMissionKind> = []
     @State private var selectedQuestTarget: ObjectHuntTarget = .book
+    @State private var selectedQuestTargets: Set<ObjectHuntTarget> = []
     @State private var activeAlarmRehearsal: OnboardingAlarmRehearsalConfiguration?
     @State private var alarmTestPresentationTask: Task<Void, Never>?
     @State private var isPreparingQuestPreview = false
@@ -115,16 +142,30 @@ struct OnboardingView: View {
     @AppStorage("koala.community.display-name.v1") private var savedCommunityDisplayName = ""
     @AppStorage("koala.league.opted-in.v1") private var hasJoinedWeeklyLeague = false
 
+    private static let suggestedKoalaNames = [
+        "Kobi", "Mochi", "Miso", "Nori", "Pebble", "Pippin", "Sunny", "Wattle"
+    ]
+
     init(onFinish: @escaping () -> Void) {
         self.onFinish = onFinish
         let initialStep: OnboardingStep
-        switch AppConfiguration.typographyStudyScreen {
-        case .onboardingExplainer:
-            initialStep = .sleepPattern
-        case .onboardingQuestion:
-            initialStep = .ageRange
-        case .home, .profile, .streaks, .none:
-            initialStep = .promise
+        if AppConfiguration.onboardingMorningPlanSnapshot {
+            initialStep = .planReveal
+        } else if AppConfiguration.onboardingAlarmPermissionSnapshot {
+            initialStep = .alarmPermission
+        } else {
+            switch AppConfiguration.typographyStudyScreen {
+            case .onboardingExplainer:
+                initialStep = .sleepPattern
+            case .onboardingMorningComparison:
+                initialStep = .timeGained
+            case .onboardingQuestion:
+                initialStep = .ageRange
+            case .onboardingSchedule:
+                initialStep = .schedule
+            case .home, .profile, .streaks, .none:
+                initialStep = .promise
+            }
         }
         _step = State(initialValue: initialStep)
     }
@@ -133,6 +174,10 @@ struct OnboardingView: View {
         Group {
             if step == .promise {
                 promiseStep
+                    .id(step)
+                    .transition(stepTransition)
+            } else if step == .beforeAfter {
+                beforeAfterStep
                     .id(step)
                     .transition(stepTransition)
             } else if step.usesStandalonePresentation {
@@ -148,15 +193,26 @@ struct OnboardingView: View {
                     }
             } else {
                 ZStack {
-                    OnboardingAmbientBackground(palette: step.palette, sceneID: step.rawValue)
-                        .ignoresSafeArea()
+                    if step == .alarmPermission {
+                        Color(uiColor: .systemBackground)
+                            .ignoresSafeArea()
+                    } else {
+                        OnboardingAmbientBackground(
+                            palette: step == .planReveal ? OnboardingTheme.standardPalette : step.palette,
+                            sceneID: step.rawValue
+                        )
+                            .ignoresSafeArea()
+                    }
 
                     VStack(spacing: 0) {
-                        progressHeader
+                        if step != .planReveal {
+                            progressHeader
+                        }
 
                         onboardingStepContent
+                            .frame(maxHeight: step == .planReveal ? .infinity : nil)
 
-                        if step != .buildingPlan {
+                        if step != .buildingPlan && step != .planReveal {
                             primaryButton
                                 .padding(.horizontal, 22)
                                 .padding(.top, 8)
@@ -164,10 +220,30 @@ struct OnboardingView: View {
                         }
                     }
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if step == .planReveal {
+                        primaryButton
+                            .padding(.horizontal, 22)
+                            .padding(.top, 8)
+                            .padding(.bottom, 16)
+                            .background {
+                                OnboardingTheme.canvas.opacity(0.96)
+                                    .ignoresSafeArea(edges: .bottom)
+                            }
+                    }
+                }
             }
         }
-        .foregroundStyle(KoalaTheme.ink)
-        .preferredColorScheme(.light)
+        .foregroundStyle(
+            step == .alarmPermission
+                ? Color.primary
+                : KoalaTheme.ink
+        )
+        .preferredColorScheme(
+            step == .alarmPermission
+                ? nil
+                : .light
+        )
         .transaction { transaction in
             if reduceMotion {
                 transaction.disablesAnimations = true
@@ -223,6 +299,14 @@ struct OnboardingView: View {
             guard newPhase == .active else { return }
             cameraPermissionGranted = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
             Task {
+            if !AppConfiguration.isUITest,
+               (step == .alarmPermission || step == .questPreview) {
+                    await wakeAlarmCoordinator.refreshAuthorizationStatus()
+                }
+                if step == .questPreview, !alarmPermissionIsGranted {
+                    move(to: .alarmPermission)
+                    return
+                }
                 await presentPendingOnboardingAlarmTestIfNeeded()
                 presentElapsedOnboardingAlarmTestIfNeeded()
             }
@@ -247,8 +331,15 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var onboardingStepContent: some View {
-        OnboardingVerticalFit {
-            paddedCurrentStepView
+        if step.usesVerticalScroll {
+            ScrollView(.vertical, showsIndicators: false) {
+                paddedCurrentStepView
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            OnboardingVerticalFit {
+                paddedCurrentStepView
+            }
         }
     }
 
@@ -267,6 +358,10 @@ struct OnboardingView: View {
         switch step {
         case .promise:
             promiseStep
+        case .beforeAfter:
+            beforeAfterStep
+        case .researchProof:
+            researchProofStep
         case .painHook:
             painHookStep
         case .morningLoop:
@@ -281,14 +376,16 @@ struct OnboardingView: View {
             sleepPatternStep
         case .roadmap:
             roadmapStep
+        case .partnerPrelude:
+            partnerPreludeStep
         case .meet:
             meetStep
-        case .nameKoala:
-            nameKoalaStep
         case .morningPerson:
             morningPersonStep
         case .ageRange:
             ageRangeStep
+        case .gender:
+            genderStep
         case .morningReality:
             morningRealityStep
         case .firstThought:
@@ -305,14 +402,16 @@ struct OnboardingView: View {
             blockersStep
         case .routineStyle:
             routineStyleStep
+        case .usualWakeTime:
+            usualWakeTimeStep
         case .schedule:
             scheduleStep
+        case .timeGained:
+            timeGainedStep
         case .alarmSound:
             alarmSoundStep
         case .attribution:
             attributionStep
-        case .sleepTracking:
-            sleepTrackingStep
         case .trackingTrust:
             trackingTrustStep
         case .questIntro:
@@ -321,13 +420,17 @@ struct OnboardingView: View {
             cameraTrustStep
         case .questChoice:
             questChoiceStep
+        case .questTarget:
+            questTargetStep
+        case .alarmPermission:
+            alarmPermissionStep
         case .questPreview:
             questPreviewStep
         case .firstAchievement, .xpLevels, .recoveryHearts,
              .sleepStreak, .badges, .milestones, .personalizedSummary,
-             .premiumBridge, .purchaseSuccess,
+             .purchaseSuccess,
              .accountProvider, .profileIdentity, .privacy,
-             .leagueIntro, .leaguePreview, .notificationEducation, .homeHandoff:
+             .leagueIntro, .leaguePreview, .notificationEducation:
             EmptyView()
         case .socialProof:
             socialProofStep
@@ -353,41 +456,45 @@ struct OnboardingView: View {
         switch step {
         case .firstAchievement:
             OnboardingFirstObjectFoundRewardView(
+                achievement: .firstWakeQuest(completedCount: 1),
                 state: .earned,
                 rewardXP: 10,
-                primaryActionTitle: "See league progress"
+                primaryActionTitle: "Continue"
             ) {
-                move(to: .xpLevels)
+                move(to: .sleepStreak)
             }
         case .xpLevels:
             OnboardingLeagueProgressExplainer(
                 currentXP: 10,
                 requiredXP: 10,
-                continueTitle: "Continue to sleep tracking"
+                continueTitle: "Continue"
             ) {
-                move(to: .sleepTracking)
+                move(to: .sleepStreak)
             }
         case .recoveryHearts:
             OnboardingRecoveryHeartsExplainer(
                 mascotName: displayName,
                 exampleStartingHearts: 3,
                 heartCapacity: 5,
-                continueTitle: "Build my rhythm"
+                continueTitle: "Continue"
             ) {
                 move(to: .sleepStreak)
             }
         case .sleepStreak:
             OnboardingHabitMomentumExplainer(
-                continueTitle: "See my 21-day path"
+                continueTitle: "Continue"
             ) {
                 move(to: .milestones)
             }
         case .badges:
             OnboardingBadgesChallengesExplainer(
-                achievements: Achievement.all(for: store),
+                achievements: Achievement.all(
+                    for: store,
+                    wakeRuns: wakeAlarms.state.wakeRuns
+                ),
                 suggestion: .first(from: builtSleepProfile),
                 previewAchievementIDs: ["first-night", "streak-7", "habit-7", "goal-7"],
-                continueTitle: "Map my 21 days"
+                continueTitle: "Continue"
             ) {
                 move(to: .milestones)
             }
@@ -398,7 +505,7 @@ struct OnboardingView: View {
                     selectedGoal: goalLabel,
                     firstHabit: recommendedWindDownTitle ?? "Start bedtime on time"
                 ),
-                continueTitle: "Make my promise"
+                continueTitle: "Continue"
             ) {
                 move(to: .commitmentLock)
             }
@@ -411,24 +518,15 @@ struct OnboardingView: View {
                 wakeTime: timeText(wakeTime),
                 firstHabit: recommendedWindDownTitle ?? "Start bedtime on time",
                 wakeQuest: selectedQuestSummary,
-                continueTitle: "Make this my plan"
+                continueTitle: "Continue"
             ) {
                 move(to: .commitment)
-            }
-        case .premiumBridge:
-            OnboardingKoalaPlusValueBridgeView(
-                title: "Your plan for \(goalLabel.lowercased()) is ready",
-                subtitle: "Built around the routine and wake-up quest you just chose.",
-                features: personalizedPremiumValueItems,
-                primaryActionTitle: "Keep my plan"
-            ) {
-                handleCheckoutAction()
             }
         case .purchaseSuccess:
             OnboardingPurchaseSuccessUnlockView(
                 mascotName: displayName,
                 title: "Your complete reset is unlocked",
-                subtitle: "Your first night, wake quest, insights, and guided challenges are ready.",
+                subtitle: "",
                 unlockedItems: OnboardingPremiumUnlockItem.koalaPlusDefaults,
                 primaryActionTitle: "Create my account"
             ) {
@@ -479,19 +577,8 @@ struct OnboardingView: View {
                     Task { await requestNotificationAndContinue() }
                 },
                 onNotNow: {
-                    move(to: .homeHandoff)
+                    completeOnboarding()
                 }
-            )
-        case .homeHandoff:
-            OnboardingFirstHomeHandoffView(
-                mascotName: displayName,
-                firstHabit: recommendedWindDownTitle ?? "Start bedtime on time",
-                bedtime: timeText(bedtime),
-                wakeTime: timeText(wakeTime),
-                restXP: hasJoinedWeeklyLeague ? max(10, progression.currentWeekXP) : 0,
-                leagueName: hasJoinedWeeklyLeague ? KoalaLeagueRules.firstLeagueName : nil,
-                onOpenTonightPlan: completeOnboarding,
-                onGoHome: completeOnboarding
             )
         default:
             EmptyView()
@@ -519,10 +606,21 @@ struct OnboardingView: View {
         )
     }
 
+    private var beforeAfterStep: some View {
+        OnboardingBeforeAfterView {
+            Haptics.impact(.medium)
+            Task { await advance() }
+        }
+    }
+
+    private var researchProofStep: some View {
+        OnboardingResearchProofView()
+    }
+
     private var morningPersonStep: some View {
         OnboardingStepLayout(
             title: "Do you feel like a morning person?",
-            subtitle: "No right answer—this helps Koala meet you where you are.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -536,8 +634,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: answer.symbol,
                             title: answer.label,
-                            detail: answer.detail,
-                            tint: answer.tint,
+                            detail: nil,
                             isSelected: selectedMorningPersonIdentity == answer
                         )
                     }
@@ -550,7 +647,7 @@ struct OnboardingView: View {
     private var ageRangeStep: some View {
         OnboardingStepLayout(
             title: "What’s your age range?",
-            subtitle: "Sleep needs change over time. We use this only to tailor your plan.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 10) {
@@ -565,8 +662,34 @@ struct OnboardingView: View {
                             symbol: answer.symbol,
                             title: answer.label,
                             detail: nil,
-                            tint: KoalaTheme.iris,
                             isSelected: selectedAgeRange == answer
+                        )
+                    }
+                    .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.99, pressedBrightness: -0.025))
+                }
+            }
+        }
+    }
+
+    private var genderStep: some View {
+        OnboardingStepLayout(
+            title: "How do you describe your gender?",
+            subtitle: nil,
+            promptStyle: .conversation
+        ) {
+            VStack(spacing: 12) {
+                ForEach(OnboardingGender.allCases) { answer in
+                    Button {
+                        Haptics.impact(.light)
+                        withAnimation(reduceMotion ? nil : OnboardingMotion.selection) {
+                            selectedGender = answer
+                        }
+                    } label: {
+                        OnboardingSelectionRow(
+                            symbol: answer.symbol,
+                            title: answer.label,
+                            detail: nil,
+                            isSelected: selectedGender == answer
                         )
                     }
                     .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.99, pressedBrightness: -0.025))
@@ -578,7 +701,7 @@ struct OnboardingView: View {
     private var painHookStep: some View {
         OnboardingStepLayout(
             title: "Mornings shouldn’t feel this hard",
-            subtitle: "When one snooze turns into a rushed start, it can feel like a motivation problem. Usually, the loop started the night before."
+            subtitle: nil
         ) {
             OnboardingMorningPainAnimation()
         }
@@ -601,9 +724,9 @@ struct OnboardingView: View {
             OnboardingDesiredMorningChapter()
 
             HStack(spacing: 10) {
-                desiredMorningChip("Energy", symbol: "bolt.fill", tint: KoalaTheme.amber)
-                desiredMorningChip("Calm", symbol: "leaf.fill", tint: KoalaTheme.teal)
-                desiredMorningChip("Focus", symbol: "scope", tint: KoalaTheme.iris)
+                desiredMorningChip("Energy", symbol: "bolt.fill")
+                desiredMorningChip("Calm", symbol: "leaf.fill")
+                desiredMorningChip("Focus", symbol: "scope")
             }
         }
     }
@@ -611,7 +734,7 @@ struct OnboardingView: View {
     private var morningRealityStep: some View {
         OnboardingStepLayout(
             title: "What happens when your alarm rings?",
-            subtitle: "Be honest—there’s no judgment here.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -625,8 +748,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: painPoint.symbol,
                             title: painPoint.title,
-                            detail: painPoint.detail,
-                            tint: painPoint.tint,
+                            detail: nil,
                             isSelected: selectedMorningPain == painPoint
                         )
                     }
@@ -639,7 +761,7 @@ struct OnboardingView: View {
     private var firstThoughtStep: some View {
         OnboardingStepLayout(
             title: "What’s your first thought when the alarm goes off?",
-            subtitle: "Choose the thought that shows up most often.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -654,7 +776,6 @@ struct OnboardingView: View {
                             symbol: answer.symbol,
                             title: answer.label,
                             detail: nil,
-                            tint: answer.tint,
                             isSelected: selectedAlarmFirstThought == answer
                         )
                     }
@@ -667,7 +788,7 @@ struct OnboardingView: View {
     private var wakeFeelingStep: some View {
         OnboardingStepLayout(
             title: "How do you feel right after waking up?",
-            subtitle: "Think about a typical weekday morning.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -682,7 +803,6 @@ struct OnboardingView: View {
                             symbol: answer.symbol,
                             title: answer.label,
                             detail: nil,
-                            tint: answer.tint,
                             isSelected: selectedWakeFeeling == answer
                         )
                     }
@@ -695,7 +815,7 @@ struct OnboardingView: View {
     private var wakeLatencyStep: some View {
         OnboardingStepLayout(
             title: "How long until you feel fully awake?",
-            subtitle: "Your answer helps us tune your wake-up mission.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -709,8 +829,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: answer.symbol,
                             title: answer.label,
-                            detail: answer.detail,
-                            tint: answer.tint,
+                            detail: nil,
                             isSelected: selectedWakeLatency == answer
                         )
                     }
@@ -723,7 +842,7 @@ struct OnboardingView: View {
     private var emotionalCostStep: some View {
         OnboardingStepLayout(
             title: "What do tired mornings take from you?",
-            subtitle: "Pick everything you’re ready to get back.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -734,8 +853,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: cost.symbol,
                             title: cost.title,
-                            detail: cost.detail,
-                            tint: cost.tint,
+                            detail: nil,
                             isSelected: selectedEmotionalCosts.contains(cost)
                         )
                     }
@@ -752,7 +870,7 @@ struct OnboardingView: View {
         ) {
             OnboardingLoopCard()
 
-            Text("Sleep pressure, body-clock timing, and morning grogginess all affect how alert you feel. Koala changes the cues around the loop so getting up asks less from willpower.")
+            Text("Sleep pressure and grogginess make waking harder. Koala changes the cues around them.")
                 .font(KoalaTypography.style(.subheadline, weight: .semibold))
                 .foregroundStyle(KoalaTheme.inkSub)
                 .multilineTextAlignment(.center)
@@ -772,7 +890,7 @@ struct OnboardingView: View {
 
     private var sleepPatternStep: some View {
         OnboardingStepLayout(
-            title: "Look for patterns, not perfect scores",
+            title: "Consistently wake up on time",
             subtitle: nil
         ) {
             OnboardingSleepPatternExplainer()
@@ -788,46 +906,63 @@ struct OnboardingView: View {
         }
     }
 
-    private var meetStep: some View {
-        OnboardingStepLayout(
-            title: "Meet your sleep partner",
-            subtitle: nil
-        ) {
-            Spacer(minLength: 8)
-
-            mascotImage(mood: .idle, size: 220)
-
-            VStack(spacing: 9) {
-                HStack(spacing: 7) {
-                    ForEach(0..<5, id: \.self) { index in
-                        Image(systemName: "heart.fill")
-                            .foregroundStyle(index < 3 ? KoalaTheme.heart : KoalaTheme.cardTrack)
-                    }
-                }
-                .font(KoalaTypography.style(.title3))
-
-                Text("Fill five rhythm hearts each week through sleep tracking or your wake-up alarm.")
-                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 22)
-
-            Spacer(minLength: 8)
-        }
-        .frame(maxHeight: .infinity)
+    private var partnerPreludeStep: some View {
+        OnboardingPartnerPreludeView()
     }
 
-    private var nameKoalaStep: some View {
+    private var meetStep: some View {
         OnboardingStepLayout(
-            title: "Name your sleep partner",
+            title: "Now lets name your virtual pet",
             subtitle: nil
         ) {
-            mascotImage(mood: .proud, size: 190)
+            Spacer(minLength: 4)
 
-            VStack(alignment: .leading, spacing: 0) {
-                TextField("Koala’s name", text: $koalaName)
+            ZStack {
+                Circle()
+                    .fill(KoalaTheme.amber.opacity(0.14))
+                    .frame(width: 238, height: 238)
+                    .scaleEffect(hasRevealedSleepPartner || reduceMotion ? 1 : 0.72)
+
+                ForEach(0..<4, id: \.self) { index in
+                    Image(systemName: "sparkle")
+                        .font(
+                            KoalaTypography.system(
+                                size: index.isMultiple(of: 2) ? 20 : 14,
+                                weight: .bold
+                            )
+                        )
+                        .foregroundStyle(
+                            index.isMultiple(of: 2) ? KoalaTheme.amber : KoalaTheme.iris
+                        )
+                        .offset(
+                            x: index < 2 ? -100 : 100,
+                            y: index.isMultiple(of: 2) ? -72 : 68
+                        )
+                        .opacity(hasRevealedSleepPartner || reduceMotion ? 1 : 0)
+                        .scaleEffect(hasRevealedSleepPartner || reduceMotion ? 1 : 0.35)
+                        .animation(
+                            reduceMotion
+                                ? nil
+                                : .spring(response: 0.5, dampingFraction: 0.64)
+                                    .delay(Double(index) * 0.07),
+                            value: hasRevealedSleepPartner
+                        )
+                        .accessibilityHidden(true)
+                }
+
+                mascotImage(mood: .proud, size: 220)
+                    .scaleEffect(hasRevealedSleepPartner || reduceMotion ? 1 : 0.68)
+                    .offset(y: hasRevealedSleepPartner || reduceMotion ? 0 : 18)
+                    .opacity(hasRevealedSleepPartner || reduceMotion ? 1 : 0)
+            }
+            .frame(height: 250)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.66, dampingFraction: 0.68),
+                value: hasRevealedSleepPartner
+            )
+
+            HStack(spacing: 10) {
+                TextField("Name your koala", text: $koalaName)
                     .font(KoalaTypography.style(.title3, weight: .bold))
                     .foregroundStyle(KoalaTheme.ink)
                     .textInputAutocapitalization(.words)
@@ -844,20 +979,70 @@ struct OnboardingView: View {
                     }
                     .accessibilityLabel("Your koala’s name")
                     .accessibilityHint("Enter up to 20 characters. You can change this later.")
+                    .accessibilityIdentifier("onboarding.koala-name")
                     .onChange(of: koalaName) { _, value in
                         if value.count > 20 {
                             koalaName = String(value.prefix(20))
                         }
                     }
+
+                Button(action: shuffleKoalaName) {
+                    Image(systemName: "shuffle")
+                        .font(KoalaTypography.system(size: 18, weight: .bold))
+                        .foregroundStyle(OnboardingTheme.brand)
+                        .frame(width: 52, height: 52)
+                        .background(Color.white.opacity(0.82), in: Circle())
+                        .overlay {
+                            Circle().stroke(OnboardingTheme.brand.opacity(0.20), lineWidth: 1)
+                        }
+                }
+                .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.97, pressedBrightness: -0.025))
+                .accessibilityLabel("Shuffle name")
+                .accessibilityHint("Chooses a different suggested name for your koala.")
+                .accessibilityIdentifier("onboarding.koala-name.shuffle")
             }
+            .scaleEffect(showsKoalaNameField || reduceMotion ? 1 : 0.9)
+            .offset(y: showsKoalaNameField || reduceMotion ? 0 : 24)
+            .opacity(showsKoalaNameField || reduceMotion ? 1 : 0)
+            .allowsHitTesting(showsKoalaNameField || reduceMotion)
+            .accessibilityHidden(!(showsKoalaNameField || reduceMotion))
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.72),
+                value: showsKoalaNameField
+            )
+
+            Spacer(minLength: 4)
+        }
+        .frame(maxHeight: .infinity)
+        .task(id: step) {
+            guard step == .meet else { return }
+            if reduceMotion {
+                hasRevealedSleepPartner = true
+                showsKoalaNameField = true
+                return
+            }
+
+            hasRevealedSleepPartner = false
+            showsKoalaNameField = false
+            await Task.yield()
+            withAnimation(.spring(response: 0.66, dampingFraction: 0.68)) {
+                hasRevealedSleepPartner = true
+            }
+            try? await Task.sleep(for: .milliseconds(720))
+            guard !Task.isCancelled, step == .meet else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) {
+                showsKoalaNameField = true
+            }
+            Haptics.impact(.light)
         }
     }
 
-    private func desiredMorningChip(_ title: String, symbol: String, tint: Color) -> some View {
+    private func desiredMorningChip(_ title: String, symbol: String) -> some View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
                 .font(KoalaTypography.style(.headline, weight: .bold))
-                .foregroundStyle(tint)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(OnboardingTheme.brand)
             Text(title)
                 .font(KoalaTypography.style(.caption, weight: .heavy))
                 .foregroundStyle(KoalaTheme.ink)
@@ -871,7 +1056,7 @@ struct OnboardingView: View {
     private var goalStep: some View {
         OnboardingStepLayout(
             title: "What should your 21-day reset fix first?",
-            subtitle: "The goal is lasting sleep. This chooses where \(displayName) starts.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 12) {
@@ -883,8 +1068,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: goal.symbol,
                             title: goal.label,
-                            detail: goal.detail,
-                            tint: goal.tint,
+                            detail: nil,
                             isSelected: selectedGoal == goal
                         )
                     }
@@ -897,7 +1081,7 @@ struct OnboardingView: View {
     private var blockersStep: some View {
         OnboardingStepLayout(
             title: "What are your evenings really like?",
-            subtitle: "Pick every pattern that sounds familiar. \(displayName) will use them to choose your first habit.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 12) {
@@ -908,8 +1092,7 @@ struct OnboardingView: View {
                         OnboardingSelectionRow(
                             symbol: blockerSelectionSymbol(blocker),
                             title: blocker.label,
-                            detail: blocker.detail,
-                            tint: KoalaTheme.lavender,
+                            detail: nil,
                             isSelected: selectedBlockers.contains(blocker)
                         )
                     }
@@ -937,7 +1120,6 @@ struct OnboardingView: View {
                             symbol: style.symbol,
                             title: style.title,
                             detail: style.detail,
-                            tint: style.tint,
                             isSelected: selectedRoutineStyle == style
                         )
                     }
@@ -950,7 +1132,7 @@ struct OnboardingView: View {
     private var attributionStep: some View {
         OnboardingStepLayout(
             title: "How did you hear about us?",
-            subtitle: "This is optional and helps us find more people who could sleep better.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             VStack(spacing: 11) {
@@ -968,7 +1150,6 @@ struct OnboardingView: View {
                             symbol: source.symbol,
                             title: source.title,
                             detail: nil,
-                            tint: KoalaTheme.teal,
                             isSelected: selectedAttributionSource == source
                         )
                     }
@@ -995,26 +1176,22 @@ struct OnboardingView: View {
                             }
                         }
                 }
-
-                Text("You can skip this question. If you answer, we only send the source category—not any written details.")
-                    .font(OnboardingTypography.supporting)
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Optional question. Only the selected source category is shared with analytics, never written details.")
             }
         }
     }
 
     private var scheduleStep: some View {
         OnboardingStepLayout(
-            title: "Build your perfect routine",
+            title: "Plan your ideal night",
             subtitle: nil
         ) {
             VStack(spacing: 18) {
                 SleepScheduleDial(
                     bedtime: $bedtime,
-                    wakeTime: $wakeTime,
-                    sleepGoalText: sleepGoalText
+                    wakeTime: targetWakeTimeBinding,
+                    sleepGoalText: sleepGoalText,
+                    wakeTimeIsEditable: true,
+                    appearance: .light
                 )
                 .frame(width: 300, height: 300)
                 .frame(maxWidth: .infinity)
@@ -1038,32 +1215,74 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Which nights should the alarm go off?")
                         .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(KoalaTheme.ink)
 
                     alarmWeekdayPicker
                 }
             }
-            .padding(18)
-            .background(
-                LinearGradient(
-                    colors: [KoalaTheme.nightDeep, KoalaTheme.nightMid],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: RoundedRectangle(cornerRadius: 32, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 32, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            }
-            .shadow(color: KoalaTheme.nightDeep.opacity(0.22), radius: 24, y: 14)
+            .padding(.horizontal, 4)
         }
+    }
+
+    private var usualWakeTimeStep: some View {
+        OnboardingStepLayout(
+            title: "When do you usually get out of bed?",
+            subtitle: nil,
+            promptStyle: .conversation
+        ) {
+            OnboardingTimeScroller(
+                selection: $usualWakeTime,
+                accessibilityLabel: "Usual get out of bed time"
+            )
+        }
+    }
+
+    private var timeGainedStep: some View {
+        OnboardingStepLayout(
+            title: "One alarm. One Morning Quest.",
+            subtitle: nil
+        ) {
+            OnboardingMorningComparisonView(
+                targetWakeTime: wakeTime,
+                usualWakeTime: usualWakeTime,
+                dailyMinutesGained: wakeTimeGain.dailyMinutes,
+                weeklyMinutesGained: weeklyTimeBackMinutes,
+                activeDayCount: selectedAlarmWeekdays.count,
+                usualMorningBeat: selectedAlarmFirstThought?.label ?? "Just a few more minutes",
+                showsSnoozeLoop: selectedAlarmFirstThought != .ready
+            )
+        }
+    }
+
+    private func wakeTimeMilestone(
+        label: String,
+        value: String,
+        symbol: String,
+        tint: Color
+    ) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+            Text(label.uppercased())
+                .font(KoalaTypography.style(.caption2, weight: .black))
+                .tracking(0.7)
+                .foregroundStyle(KoalaTheme.inkMuted)
+            Text(value)
+                .font(KoalaTypography.style(.headline, weight: .black))
+                .foregroundStyle(KoalaTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .background(Color.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private var alarmSoundStep: some View {
         OnboardingStepLayout(
             title: "Choose your wake-up sound",
-            subtitle: "Tap once to choose a chime and hear how it sounds. You’ll try it with your quest in a moment.",
+            subtitle: nil,
             promptStyle: .conversation
         ) {
             AlarmChimePickerView(
@@ -1139,13 +1358,6 @@ struct OnboardingView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("onboarding.alarm-test.cancel")
             }
-
-            #if targetEnvironment(simulator)
-            Text("AlarmKit’s full Lock Screen presentation is best verified on a physical iPhone.")
-                .font(KoalaTypography.style(.caption2, weight: .semibold))
-                .foregroundStyle(KoalaTheme.inkSub)
-                .fixedSize(horizontal: false, vertical: true)
-            #endif
         }
         .padding(16)
         .background(Color.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -1162,13 +1374,13 @@ struct OnboardingView: View {
         case .idle:
             "Try your real wake-up flow"
         case .scheduling:
-            "Requesting alarm access"
+            "Preparing your test alarm"
         case .scheduled:
             "Test alarm scheduled"
         case .ringing:
             "Your test alarm is ringing"
         case .completed:
-            "Alarm and quest tested"
+            "Alarm and Morning Quest tested"
         case .failed:
             "Couldn’t schedule the test"
         }
@@ -1177,15 +1389,15 @@ struct OnboardingView: View {
     private var alarmTestStatusDetail: String {
         switch alarmTestState {
         case .idle:
-            "Koala will request alarm access, then ring “\(selectedAlarmSound.title)” in 10 seconds. Open Koala from the alarm to start \(selectedQuestSummary)."
+            "“\(selectedAlarmSound.title)” rings in 10 seconds, then opens \(selectedQuestSummary)."
         case .scheduling:
-            "Waiting for Apple’s alarm permission and registering one disposable test."
+            "Setting up one disposable test alarm."
         case .scheduled:
-            "Leave Koala open or lock your phone. When it rings, tap Open Koala. This onboarding test has no snooze."
+            "When it rings, open Koala. This test has no snooze."
         case .ringing:
-            "Open the wake-up screen and start your selected quest."
+            "Open the wake-up screen and finish your Morning Quest."
         case .completed:
-            "You heard the selected chime and completed the wake-up handoff."
+            "Your alarm and Morning Quest are ready."
         case .failed(let message):
             message
         }
@@ -1211,39 +1423,20 @@ struct OnboardingView: View {
     private var alarmTestStatusTint: Color {
         switch alarmTestState {
         case .idle, .scheduling:
-            KoalaTheme.teal
+            OnboardingTheme.brand
         case .scheduled:
-            KoalaTheme.goodGreen
+            OnboardingTheme.success
         case .ringing:
-            KoalaTheme.coral
+            OnboardingTheme.danger
         case .completed:
-            KoalaTheme.goodGreen
+            OnboardingTheme.success
         case .failed:
-            KoalaTheme.coral
+            OnboardingTheme.danger
         }
     }
 
     private var selectedAlarmSound: AlarmSound {
         AlarmSound.option(for: selectedAlarmSoundID)
-    }
-
-    private var sleepTrackingStep: some View {
-        OnboardingStepLayout(
-            title: "Wake up knowing what happened",
-            subtitle: "Track your sleep, notice patterns, and replace guesswork with a kinder next step."
-        ) {
-            mascotImage(mood: .sleeping, size: 145)
-            OnboardingSleepTrackingPreview()
-
-            HStack(spacing: 9) {
-                Image(systemName: "lock.shield.fill")
-                    .foregroundStyle(KoalaTheme.teal)
-                Text("Sleep audio stays private and is processed for your own nightly insights.")
-                    .font(KoalaTypography.style(.footnote, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 
     private var trackingTrustStep: some View {
@@ -1284,7 +1477,7 @@ struct OnboardingView: View {
     private var questIntroStep: some View {
         OnboardingStepLayout(
             title: "An alarm that makes sure you’re up",
-            subtitle: "Make sure you'll never hit snooze and oversleep."
+            subtitle: nil
         ) {
             mascotImage(mood: .wakeUp, size: 175)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -1293,21 +1486,21 @@ struct OnboardingView: View {
                 OnboardingPromiseRow(
                     symbol: "alarm.fill",
                     title: "The alarm rings",
-                    detail: "No stack of backup alarms",
+                    detail: nil,
                     tint: KoalaTheme.coral
                 )
                 OnboardingPromiseConnector()
                 OnboardingPromiseRow(
                     symbol: "camera.viewfinder",
-                    title: "Complete wake up quest",
-                    detail: "Find one familiar object",
+                    title: "Complete your Morning Quest",
+                    detail: nil,
                     tint: KoalaTheme.sky
                 )
                 OnboardingPromiseConnector()
                 OnboardingPromiseRow(
                     symbol: "sunrise.fill",
                     title: "You’re out of bed",
-                    detail: "Start with a small win",
+                    detail: nil,
                     tint: KoalaTheme.amber
                 )
             }
@@ -1318,39 +1511,18 @@ struct OnboardingView: View {
 
     private var cameraTrustStep: some View {
         OnboardingStepLayout(
-            title: "Why quests will wake you up",
+            title: "Why Morning Quests work",
             subtitle: nil
         ) {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [KoalaTheme.amber.opacity(0.30), KoalaTheme.coral.opacity(0.16)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 220, height: 220)
-
-                Circle()
-                    .stroke(KoalaTheme.amber.opacity(0.34), style: StrokeStyle(lineWidth: 2, dash: [5, 8]))
-                    .frame(width: 186, height: 186)
-
-                Image(systemName: "eye.fill")
-                    .font(KoalaTypography.system(size: 72, weight: .bold))
-                    .foregroundStyle(KoalaTheme.coral)
-
-                Image(systemName: "viewfinder")
-                    .font(KoalaTypography.system(size: 148, weight: .light))
-                    .foregroundStyle(KoalaTheme.ink.opacity(0.72))
-            }
+            mascotImage(mood: .wakeUp, size: 210)
+                .frame(maxWidth: .infinity, alignment: .center)
 
             VStack(spacing: 10) {
-                Text("Active visual engagement")
+                Text("Active wake-up")
                     .font(OnboardingTypography.question)
                     .foregroundStyle(KoalaTheme.ink)
 
-                Text("Scanning your surroundings activates visual attention, gets you moving, and helps your brain shift out of sleep mode.")
+                Text("A short, camera-verified challenge gets you moving and engages your brain before the alarm can stop.")
                     .font(OnboardingTypography.body)
                     .foregroundStyle(KoalaTheme.inkSub)
                     .multilineTextAlignment(.center)
@@ -1364,117 +1536,134 @@ struct OnboardingView: View {
 
     private var questChoiceStep: some View {
         OnboardingStepLayout(
-            title: "Choose your first wake-up quest",
-            subtitle: "Pick the challenge you want to try when your alarm rings."
+            title: "Choose your Morning Quests",
+            subtitle: nil
         ) {
+            WakeMissionSelectionGrid(
+                selectedKinds: Binding(
+                    get: { selectedQuestTypes },
+                    set: { newSelection in
+                        updateSelectedQuestTypes(newSelection)
+                    }
+                ),
+                detail: \.onboardingDetail
+            )
+
+            Text("Koala picks one of your selected Morning Quests when each alarm rings.")
+                .font(OnboardingTypography.supporting)
+                .foregroundStyle(KoalaTheme.inkSub)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var questTargetStep: some View {
+        OnboardingStepLayout(
+            title: "Choose a few objects",
+            subtitle: nil,
+            promptStyle: .conversation
+        ) {
+            HStack {
+                Label(
+                    "\(selectedQuestTargets.count) selected",
+                    systemImage: "checklist"
+                )
+                .font(OnboardingTypography.answer)
+                .foregroundStyle(
+                    selectedQuestTargets.isEmpty ? KoalaTheme.inkMuted : OnboardingTheme.brand
+                )
+
+                Spacer()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(
+                "\(selectedQuestTargets.count) Object Hunt objects selected"
+            )
+
             LazyVGrid(
-                columns: [GridItem(.flexible()), GridItem(.flexible())],
-                spacing: 14
+                columns: [
+                    GridItem(.flexible(), spacing: 12),
+                    GridItem(.flexible(), spacing: 12)
+                ],
+                spacing: 12
             ) {
-                ForEach(OnboardingQuestType.allCases) { questType in
+                ForEach(ObjectHuntTarget.objectHuntCases) { target in
                     Button {
                         Haptics.impact(.light)
                         withAnimation(reduceMotion ? nil : OnboardingMotion.selection) {
-                            selectedQuestType = questType
-                            selectedQuestTarget = questType.defaultTarget
-                            hasOpenedQuestPreview = false
+                            toggleSelectedQuestTarget(target)
                         }
                         resetOnboardingAlarmTestForConfigurationChange()
                     } label: {
-                        VStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(questType.tint.opacity(0.14))
-                                    .frame(width: 82, height: 82)
-
-                                Image(systemName: questType.symbol)
-                                    .font(KoalaTypography.system(size: 32, weight: .bold))
-                                    .foregroundStyle(questType.tint)
-                            }
-
-                            Text(questType.title)
-                                .font(OnboardingTypography.answer)
-                                .foregroundStyle(KoalaTheme.ink)
-                                .multilineTextAlignment(.center)
-
-                            Text(questType.detail)
-                                .font(OnboardingTypography.answerDetail)
-                                .foregroundStyle(KoalaTheme.inkSub)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            Label(
-                                selectedQuestType == questType ? "Selected" : "Choose",
-                                systemImage: selectedQuestType == questType ? "checkmark.circle.fill" : "circle"
-                            )
-                            .font(KoalaTypography.style(.caption, weight: .heavy))
-                            .foregroundStyle(selectedQuestType == questType ? KoalaTheme.goodGreen : KoalaTheme.inkSub)
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, minHeight: 260, alignment: .top)
-                        .background(
-                            selectedQuestType == questType ? questType.tint.opacity(0.12) : Color.white.opacity(0.88),
-                            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        OnboardingQuestTargetChip(
+                            target: target,
+                            isSelected: selectedQuestTargets.contains(target)
                         )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .stroke(
-                                    selectedQuestType == questType ? questType.tint : Color.black.opacity(0.06),
-                                    lineWidth: selectedQuestType == questType ? 2 : 1
-                                )
-                        }
                     }
-                    .buttonStyle(OnboardingPressButtonStyle())
-                    .accessibilityLabel(questType.title)
-                    .accessibilityHint(questType.detail)
+                    .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.98, pressedBrightness: -0.025))
+                    .accessibilityLabel("Include \(target.displayName) in Object Hunt")
+                    .accessibilityValue(
+                        selectedQuestTargets.contains(target)
+                            ? "Selected"
+                            : "Not selected"
+                    )
                 }
             }
+
+            if selectedQuestTargets.isEmpty {
+                Text("Choose at least one object you can reach in the morning.")
+                    .font(OnboardingTypography.supporting)
+                    .foregroundStyle(KoalaTheme.coral)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var alarmPermissionStep: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 8) {
+                Text("Connect Koala Sleep to alarms")
+                    .font(OnboardingTypography.display)
+                    .tracking(-0.65)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.center)
+
+                Text("Allow access so your wake-up rings on time.")
+                    .font(OnboardingTypography.body)
+                    .foregroundStyle(Color.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Alarm permission screen")
+                .accessibilityIdentifier("onboarding.alarm-permission")
+
+            OnboardingAlarmPermissionPreview(
+                status: displayedAlarmAuthorizationStatus,
+                errorMessage: alarmPermissionErrorMessage
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .task {
+            guard !AppConfiguration.isUITest else { return }
+            await wakeAlarmCoordinator.refreshAuthorizationStatus()
         }
     }
 
     private var questPreviewStep: some View {
         OnboardingStepLayout(
-            title: selectedQuestType == .makeBed
-                ? "Try your alarm and Make the Bed"
-                : "Choose what your alarm quest should find",
-            subtitle: selectedQuestType == .makeBed
-                ? "Test the exact wake-up handoff. There’s no snooze during onboarding."
-                : "Pick an object, then test the exact wake-up handoff. There’s no snooze during onboarding.",
-            promptStyle: .conversation
+            title: "Preview \(selectedQuestType?.title ?? "your wake-up flow")",
+            subtitle: nil
         ) {
-            if selectedQuestType != .makeBed {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 10) {
-                        ForEach(ObjectHuntTarget.objectHuntCases) { target in
-                            Button {
-                                Haptics.impact(.light)
-                                withAnimation(reduceMotion ? nil : OnboardingMotion.selection) {
-                                    selectedQuestTarget = target
-                                    hasOpenedQuestPreview = false
-                                }
-                                resetOnboardingAlarmTestForConfigurationChange()
-                            } label: {
-                                OnboardingQuestTargetChip(
-                                    target: target,
-                                    isSelected: target == selectedQuestTarget
-                                )
-                            }
-                            .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.98, pressedBrightness: -0.025))
-                            .accessibilityLabel("Use \(target.displayName) for Object Hunt")
-                            .accessibilityValue(target == selectedQuestTarget ? "Selected" : "Not selected")
-                        }
-                    }
-                }
-                .contentMargins(.horizontal, 1, for: .scrollContent)
-            }
-
+            questPreviewSummaryCard
             appleAlarmTestCard
 
             if cameraAccessNeedsSettings {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "camera.fill")
                         .foregroundStyle(KoalaTheme.coral)
-                    Text("Camera access is required for wake-up quests. Enable it in Settings to continue.")
+                    Text("Camera access is required for Morning Quests that use photos. Enable it in Settings to continue.")
                         .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1484,9 +1673,7 @@ struct OnboardingView: View {
                 .background(KoalaTheme.coral.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
 
-            OnboardingQuestPreview(target: selectedQuestPreviewTarget)
-
-            if case .failed = alarmTestState {
+            if case .failed = alarmTestState, alarmPermissionIsGranted {
                 Button {
                     Haptics.impact(.light)
                     move(to: .firstAchievement)
@@ -1508,17 +1695,110 @@ struct OnboardingView: View {
         }
     }
 
+    private var questPreviewSummaryCard: some View {
+        VStack(spacing: 18) {
+            HStack {
+                Text((selectedQuestType?.title ?? "Morning Quest").uppercased())
+                    .font(KoalaTypography.style(.caption, weight: .black))
+                    .tracking(0.9)
+                    .foregroundStyle(OnboardingTheme.brand)
+
+                Spacer()
+
+                if selectedQuestTypes.contains(.objectHunt) {
+                    Button("Change objects") {
+                        Haptics.impact(.light)
+                        move(to: .questTarget)
+                    }
+                    .font(KoalaTypography.style(.caption, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.iris)
+                }
+            }
+
+            ZStack {
+                Circle()
+                    .fill(OnboardingTheme.brand.opacity(0.12))
+                    .frame(width: 116, height: 116)
+
+                if selectedQuestType == .handstand {
+                    Image(systemName: WakeAlarmMissionKind.handstand.symbol)
+                        .font(KoalaTypography.system(size: 48, weight: .bold))
+                        .foregroundStyle(OnboardingTheme.brand)
+                } else {
+                    Text(selectedQuestPreviewTarget.emoji)
+                        .font(KoalaTypography.system(size: 52))
+                }
+            }
+            .accessibilityHidden(true)
+
+            VStack(spacing: 5) {
+                Text(questPreviewHeadline)
+                    .font(KoalaTypography.style(.title2, weight: .black))
+                    .foregroundStyle(KoalaTheme.ink)
+
+                Text(questPreviewDetail)
+                    .font(OnboardingTypography.supporting)
+                    .foregroundStyle(KoalaTheme.inkSub)
+            }
+            .multilineTextAlignment(.center)
+
+            HStack(spacing: 8) {
+                questPreviewPhase(
+                    symbol: "alarm.fill",
+                    title: "Alarm"
+                )
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                questPreviewPhase(
+                    symbol: selectedQuestType == .handstand ? "video.fill" : "camera.viewfinder",
+                    title: "Verify"
+                )
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(KoalaTheme.inkMuted)
+                questPreviewPhase(
+                    symbol: "sunrise.fill",
+                    title: "Up"
+                )
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(
+            Color.white.opacity(0.88),
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(Color.white.opacity(0.96), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.07), radius: 18, y: 10)
+    }
+
+    private func questPreviewPhase(
+        symbol: String,
+        title: String
+    ) -> some View {
+        Label(title, systemImage: symbol)
+            .font(KoalaTypography.style(.caption, weight: .heavy))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(OnboardingTheme.brand)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity)
+            .background(OnboardingTheme.brand.opacity(0.10), in: Capsule())
+    }
+
     private var permissionsStep: some View {
         OnboardingStepLayout(
             title: "Give \(displayName) the tools to help",
-            subtitle: "Each permission powers a part of the plan you just chose."
+            subtitle: nil
         ) {
             VStack(spacing: 14) {
                 OnboardingPermissionCard(
                     symbol: "mic.fill",
                     title: "Microphone",
                     detail: "Record local sleep audio",
-                    caption: "Needed for sleep mode",
+                    caption: nil,
                     tint: KoalaTheme.sky
                 )
 
@@ -1533,7 +1813,7 @@ struct OnboardingView: View {
                 OnboardingPermissionCard(
                     symbol: "camera.fill",
                     title: "Camera",
-                    detail: "Verify Object Hunt quests",
+                    detail: "Verify Object Hunt",
                     caption: "Photos are checked, not saved",
                     tint: KoalaTheme.teal
                 )
@@ -1541,7 +1821,7 @@ struct OnboardingView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "lock.shield.fill")
                         .foregroundStyle(KoalaTheme.teal)
-                    Text("Your sleep data stays private. You stay in control of every permission in Settings.")
+                    Text("Change permissions anytime in Settings.")
                         .font(KoalaTypography.style(.footnote, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1605,7 +1885,6 @@ struct OnboardingView: View {
                             symbol: style.symbol,
                             title: style.title,
                             detail: style.detail,
-                            tint: style.tint,
                             isSelected: commitmentStyle == style
                         )
                     }
@@ -1623,18 +1902,11 @@ struct OnboardingView: View {
         ) {
             mascotImage(mood: hasLockedCommitment ? .proud : .idle, size: 118)
 
-            VStack(spacing: 10) {
-                Text("I commit to improving my sleep routines in the next 21 days")
-                    .font(KoalaTypography.style(.title3, weight: .bold))
-                    .foregroundStyle(KoalaTheme.ink)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text("MY 21-DAY SLEEP PROMISE")
-                    .font(KoalaTypography.style(.caption, weight: .black))
-                    .tracking(1.4)
-                    .foregroundStyle(KoalaTheme.iris)
-            }
+            Text("I’ll show up for my sleep for 21 days.")
+                .font(KoalaTypography.style(.title3, weight: .bold))
+                .foregroundStyle(KoalaTheme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             .padding(22)
             .frame(maxWidth: .infinity)
             .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -1675,20 +1947,36 @@ struct OnboardingView: View {
     }
 
     private var buildingPlanStep: some View {
-        OnboardingStepLayout(
-            title: "Calculating your 21-day sleep reset",
-            subtitle: "\(displayName) is turning every answer into a plan for tonight, tomorrow morning, and the three weeks ahead."
-        ) {
-            OnboardingPlanBuildHero(progress: planBuildProgress, accent: step.palette.accent)
+        VStack(spacing: 22) {
+            OnboardingPlanBuildHero(
+                progress: planBuildProgress,
+                accent: step.palette.accent,
+                secondaryAccent: step.palette.secondaryAccent
+            )
 
-            VStack(spacing: 11) {
-                BuildingPlanRow(title: "Mapping your sleep window", symbol: "moon.stars.fill", delay: 0)
-                BuildingPlanRow(title: "Choosing your first wind-down habit", symbol: "sparkles", delay: 0.35)
-                BuildingPlanRow(title: "Preparing private sleep insights", symbol: "waveform.path.ecg", delay: 0.70)
-                BuildingPlanRow(title: "Locking in Object Hunt", symbol: "camera.viewfinder", delay: 1.05)
-                BuildingPlanRow(title: "Building your 21-day milestones", symbol: "flag.checkered", delay: 1.40)
+            VStack(spacing: 8) {
+                Text("Analyzing your answers…")
+                    .font(OnboardingTypography.display)
+                    .tracking(-0.65)
+                    .foregroundStyle(KoalaTheme.ink)
+                    .multilineTextAlignment(.center)
+
+                Text(planBuildStatus)
+                    .font(OnboardingTypography.body)
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .multilineTextAlignment(.center)
+                    .contentTransition(.opacity)
             }
+
+            OnboardingAnswerAnalysisChecklist(
+                progress: planBuildProgress,
+                accent: step.palette.accent,
+                secondaryAccent: step.palette.secondaryAccent
+            )
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
+        .accessibilityIdentifier("onboarding.answer-analysis")
         .task(id: step) {
             planBuildProgress = 0.04
             let checkpoints = [0.18, 0.37, 0.58, 0.79, 1.0]
@@ -1700,33 +1988,69 @@ struct OnboardingView: View {
                     planBuildProgress = checkpoint
                 }
             }
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled, step == .buildingPlan else { return }
             move(to: .planReveal)
         }
     }
 
-    private var planRevealStep: some View {
-        OnboardingStepLayout(
-            title: "Your 21-day sleep reset is ready",
-            subtitle: "The goal stays the same—fix your sleep forever. The focus changes as your new rhythm gets stronger."
-        ) {
-            mascotImage(mood: .proud, size: 90)
+    private var planBuildStatus: String {
+        switch planBuildProgress {
+        case ..<0.34:
+            "Reading your sleep profile"
+        case ..<0.68:
+            "Matching your goals to a repeatable rhythm"
+        case ..<1:
+            "Personalizing your first morning"
+        default:
+            "Your plan is ready"
+        }
+    }
 
-            OnboardingPlanRevealCard(
-                bedtime: timeText(bedtime),
+    private var planRevealStep: some View {
+        VStack(spacing: 12) {
+            OnboardingSleepingPlanHero()
+
+            VStack(spacing: 5) {
+                Text("Your Morning Plan")
+                    .font(KoalaTypography.system(size: 30, weight: .heavy))
+                    .tracking(-0.45)
+                    .foregroundStyle(KoalaTheme.ink)
+                    .multilineTextAlignment(.center)
+
+                Text("Here’s what tomorrow looks like at \(timeText(wakeTime)).")
+                    .font(OnboardingTypography.body)
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .multilineTextAlignment(.center)
+            }
+
+            OnboardingMorningPlanFacts(
+                sleepWindow: sleepGoalText,
                 wakeTime: timeText(wakeTime),
-                firstHabit: recommendedWindDownTitle ?? "Start bedtime on time"
+                wakeQuest: selectedQuestSummary,
+                alarmSound: selectedAlarmSound.title
             )
 
+            OnboardingWeeklyRhythmCard(
+                selectedDayCount: selectedAlarmWeekdays.count,
+                days: morningPlanWeekdays
+            )
+
+            OnboardingMorningTimelineCard(
+                wakeTime: timeText(wakeTime),
+                wakeQuest: selectedQuestSummary
+            )
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 0)
+        .accessibilityIdentifier("onboarding.morning-plan")
         .onAppear { Haptics.success() }
     }
 
     private var readyStep: some View {
         OnboardingStepLayout(
             title: "Tonight is day one",
-            subtitle: readySubtitle
+            subtitle: nil
         ) {
             mascotImage(mood: .victory, size: 118)
 
@@ -1736,12 +2060,6 @@ struct OnboardingView: View {
                         .font(KoalaTypography.style(.title3, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
                     Spacer()
-                    Text("READY")
-                        .font(KoalaTypography.style(.caption2, weight: .black))
-                        .foregroundStyle(KoalaTheme.goodGreen)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(KoalaTheme.goodGreen.opacity(0.12), in: Capsule())
                 }
 
                 HStack(spacing: 10) {
@@ -1804,31 +2122,43 @@ struct OnboardingView: View {
     }
 
     private var progressHeader: some View {
-        HStack(spacing: 14) {
+        let usesNightPresentation = step == .planReveal
+
+        return HStack(spacing: 14) {
             Button {
                 Haptics.impact(.light)
                 moveBack()
             } label: {
                 Image(systemName: "chevron.left")
                     .font(KoalaTypography.system(size: 17, weight: .heavy))
-                    .foregroundStyle(KoalaTheme.ink)
+                    .foregroundStyle(usesNightPresentation ? KoalaTheme.primaryText : KoalaTheme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Color.white.opacity(0.74), in: Circle())
+                    .background(
+                        usesNightPresentation ? KoalaTheme.elevated.opacity(0.92) : Color.white.opacity(0.74),
+                        in: Circle()
+                    )
                     .overlay {
-                        Circle().stroke(Color.white.opacity(0.92), lineWidth: 1)
+                        Circle().stroke(
+                            usesNightPresentation ? KoalaTheme.border : Color.white.opacity(0.92),
+                            lineWidth: 1
+                        )
                     }
-                    .shadow(color: Color.black.opacity(0.06), radius: 10, y: 5)
+                    .shadow(
+                        color: Color.black.opacity(usesNightPresentation ? 0.22 : 0.06),
+                        radius: 10,
+                        y: 5
+                    )
             }
             .buttonStyle(OnboardingPressButtonStyle(pressedScale: 0.96, pressedBrightness: -0.025))
             .opacity(step == .promise ? 0 : 1)
             .disabled(step == .promise || isNavigating)
             .accessibilityLabel("Back")
 
-            OnboardingChapterProgressBar(
-                chapterTitle: step.chapter.title,
-                currentChapter: step.chapter.rawValue + 1,
-                chapterCount: OnboardingChapter.allCases.count,
-                withinChapterProgress: step.withinChapterProgress
+            OnboardingSectionProgressBar(
+                sectionTitle: step.progressSection.title,
+                currentSection: step.progressSection.rawValue + 1,
+                sectionCount: OnboardingProgressSection.allCases.count,
+                withinSectionProgress: step.withinProgressSection
             )
         }
         .padding(.horizontal, 14)
@@ -1838,38 +2168,54 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var standaloneHeaderBackground: some View {
-        if step == .premiumBridge {
-            Color(hex: 0x17376E)
-        } else {
-            Rectangle().fill(.ultraThinMaterial)
-        }
+        Rectangle().fill(.ultraThinMaterial)
     }
 
     private var primaryButton: some View {
         Button {
-            Haptics.impact(step == .ready ? .heavy : .medium)
+            Haptics.impact(step == .planReveal || step == .ready ? .heavy : .medium)
             Task { await advance() }
         } label: {
-            HStack(spacing: 10) {
-                if isPrimaryActionLoading {
-                    ProgressView()
-                        .tint(.white)
+            Group {
+                if step == .planReveal {
+                    HStack {
+                        Spacer()
+                        Text(primaryCTATitle)
+                        Spacer()
+                    }
+                    .padding(.vertical, 10)
                 } else {
-                    Text(primaryCTATitle)
+                    HStack(spacing: 10) {
+                        if isPrimaryActionLoading {
+                            ProgressView()
+                                .tint(.white)
+                        } else {
+                            Text(primaryCTATitle)
+                        }
+                        Spacer()
+                        Image(systemName: primaryCTAIcon)
+                            .font(KoalaTypography.style(.subheadline, weight: .black))
+                            .frame(width: 36, height: 36)
+                            .background(Color.white.opacity(0.13), in: Circle())
+                    }
                 }
-                Spacer()
-                Image(systemName: primaryCTAIcon)
-                    .font(KoalaTypography.style(.subheadline, weight: .black))
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.13), in: Circle())
             }
             .font(OnboardingTypography.action)
             .foregroundStyle(.white)
             .padding(.leading, 22)
             .padding(.trailing, 10)
             .padding(.vertical, 10)
-            .background(Color(hex: 0x191A20), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: Color.black.opacity(0.20), radius: 18, y: 10)
+            .background(
+                step == .alarmPermission
+                    ? Color(uiColor: .systemBlue)
+                    : (step == .planReveal ? KoalaTheme.iris : Color(hex: 0x191A20)),
+                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            )
+            .shadow(
+                color: step == .planReveal ? KoalaTheme.iris.opacity(0.28) : Color.black.opacity(0.20),
+                radius: 18,
+                y: 10
+            )
         }
         .buttonStyle(OnboardingPressButtonStyle())
         .disabled(isPrimaryActionLoading || isPrimaryButtonDisabled || isNavigating)
@@ -1879,18 +2225,29 @@ struct OnboardingView: View {
     }
 
     private var isPrimaryActionLoading: Bool {
-        isRequestingPermissions || isPreparingQuestPreview || alarmTestState == .scheduling
+        isRequestingPermissions
+            || isRequestingAlarmPermission
+            || isPreparingQuestPreview
+            || alarmTestState == .scheduling
     }
 
     private var primaryCTATitle: String {
-        if step == .alarmSound {
-            return "Use \(selectedAlarmSound.title)"
-        }
         if step == .cameraTrust {
             if cameraAccessNeedsSettings {
                 return "Open Camera Settings"
             }
-            return cameraPermissionGranted ? "Choose my first quest" : "Allow camera & choose quest"
+            return cameraPermissionGranted ? "Continue" : "Allow Camera"
+        }
+
+        if step == .alarmPermission {
+            return switch displayedAlarmAuthorizationStatus {
+            case .notDetermined:
+                "Enable Alarm Access"
+            case .denied:
+                "Open Alarm Settings"
+            case .authorized:
+                "Continue"
+            }
         }
 
         guard step == .questPreview else { return step.ctaTitle }
@@ -1900,17 +2257,15 @@ struct OnboardingView: View {
         }
         switch alarmTestState {
         case .idle, .failed:
-            return wakeAlarmCoordinator.authorizationStatus == .authorized
-                ? "Schedule my 10-second test"
-                : "Allow alarm & schedule test"
+            return "Start Alarm Test"
         case .scheduling:
-            return "Preparing alarm test"
+            return "Preparing Alarm Test"
         case .scheduled:
-            return AppConfiguration.isUITest ? "Simulate alarm ringing" : "Waiting for the alarm"
+            return AppConfiguration.isUITest ? "Simulate Alarm" : "Waiting for Alarm"
         case .ringing:
-            return "Alarm is ringing"
+            return "Alarm Ringing"
         case .completed:
-            return "Continue after the test"
+            return "Continue"
         }
     }
 
@@ -1921,11 +2276,24 @@ struct OnboardingView: View {
         if step == .cameraTrust {
             return cameraAccessNeedsSettings ? "gearshape.fill" : "camera.fill"
         }
+        if step == .alarmPermission {
+            return switch displayedAlarmAuthorizationStatus {
+            case .notDetermined:
+                "alarm.fill"
+            case .denied:
+                "gearshape.fill"
+            case .authorized:
+                "checkmark"
+            }
+        }
 
         guard step == .questPreview else {
             return step == .ready ? "sparkles" : "arrow.right"
         }
 
+        if selectedQuestTypes.contains(.objectHunt), selectedQuestTargets.isEmpty {
+            return "checklist"
+        }
         if cameraAccessNeedsSettings {
             return "gearshape.fill"
         }
@@ -1958,8 +2326,29 @@ struct OnboardingView: View {
         }
     }
 
+    private var alarmPermissionIsGranted: Bool {
+        if AppConfiguration.isUITest {
+            return hasGrantedAlarmPermissionForUITest
+        }
+
+        return OnboardingAlarmPermissionGate.allowsQuestPreview(
+            status: wakeAlarmCoordinator.authorizationStatus
+        )
+    }
+
+    private var displayedAlarmAuthorizationStatus: WakeAlarmAuthorizationStatus {
+        if AppConfiguration.isUITest {
+            return hasGrantedAlarmPermissionForUITest ? .authorized : .notDetermined
+        }
+
+        return wakeAlarmCoordinator.authorizationStatus
+    }
+
     private var isPrimaryButtonDisabled: Bool {
-        switch step {
+        return switch step {
+        case .meet:
+            !showsKoalaNameField
+                || koalaName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .morningPerson:
             selectedMorningPersonIdentity == nil
         case .ageRange:
@@ -1981,15 +2370,21 @@ struct OnboardingView: View {
         case .schedule:
             selectedAlarmWeekdays.isEmpty
         case .questChoice:
-            selectedQuestType == nil
+            selectedQuestTypes.isEmpty
+        case .questTarget:
+            selectedQuestTargets.isEmpty
         case .questPreview:
-            switch alarmTestState {
-            case .scheduling, .ringing:
+            if selectedQuestTypes.contains(.objectHunt), selectedQuestTargets.isEmpty {
                 true
-            case .scheduled:
-                !AppConfiguration.isUITest
-            case .idle, .completed, .failed:
-                false
+            } else {
+                switch alarmTestState {
+                case .scheduling, .ringing:
+                    true
+                case .scheduled:
+                    !AppConfiguration.isUITest
+                case .idle, .completed, .failed:
+                    false
+                }
             }
         case .commitment:
             commitmentStyle == nil
@@ -2014,6 +2409,14 @@ struct OnboardingView: View {
         return trimmed.isEmpty ? "Kobi" : String(trimmed.prefix(20))
     }
 
+    private func shuffleKoalaName() {
+        let candidates = Self.suggestedKoalaNames.filter {
+            $0.caseInsensitiveCompare(displayName) != .orderedSame
+        }
+        koalaName = candidates.randomElement() ?? "Kobi"
+        Haptics.impact(.light)
+    }
+
     private var sleepGoalMinutes: Int {
         let bedtimeMinutes = minutesSinceMidnight(bedtime)
         let wakeMinutes = minutesSinceMidnight(wakeTime)
@@ -2027,6 +2430,51 @@ struct OnboardingView: View {
         let hours = sleepGoalMinutes / 60
         let minutes = sleepGoalMinutes % 60
         return "\(hours)h \(String(format: "%02d", minutes))m"
+    }
+
+    private var targetWakeTimeBinding: Binding<Date> {
+        Binding(
+            get: { wakeTime },
+            set: { newValue in
+                wakeTime = newValue
+                hasCustomizedWakeTarget = true
+            }
+        )
+    }
+
+    private var wakeTimeGain: WakeTimeGain {
+        WakeTimeGain(
+            usualWakeTimeMinutes: minutesSinceMidnight(usualWakeTime),
+            targetWakeTimeMinutes: minutesSinceMidnight(wakeTime)
+        )
+    }
+
+    private var weeklyTimeBackMinutes: Int {
+        wakeTimeGain.weeklyMinutes(activeDays: selectedAlarmWeekdays.count)
+    }
+
+    private var weeklyTimeBackDetail: String {
+        guard wakeTimeGain.dailyMinutes > 0 else {
+            return "No earlier start—just a sleep window you can repeat."
+        }
+
+        let dayCount = selectedAlarmWeekdays.count
+        let morningLabel = dayCount == 1 ? "morning" : "mornings"
+        return "\(formattedDuration(minutes: wakeTimeGain.dailyMinutes)) earlier × \(dayCount) \(morningLabel)"
+    }
+
+    private func formattedDuration(minutes: Int) -> String {
+        let clampedMinutes = max(minutes, 0)
+        let hours = clampedMinutes / 60
+        let remainingMinutes = clampedMinutes % 60
+
+        if hours == 0 {
+            return "\(remainingMinutes) \(remainingMinutes == 1 ? "minute" : "minutes")"
+        }
+        if remainingMinutes == 0 {
+            return "\(hours) \(hours == 1 ? "hour" : "hours")"
+        }
+        return "\(hours)h \(remainingMinutes)m"
     }
 
     private var publicProfileDisplayName: String {
@@ -2065,17 +2513,67 @@ struct OnboardingView: View {
     }
 
     private var selectedQuestPreviewTarget: ObjectHuntTarget {
-        selectedQuestType == .makeBed ? .madeBed : selectedQuestTarget
+        guard selectedQuestType != .makeBed else { return .madeBed }
+        if selectedQuestTargets.contains(selectedQuestTarget) {
+            return selectedQuestTarget
+        }
+        return orderedSelectedQuestTargets.first ?? .book
+    }
+
+    private var orderedSelectedQuestTargets: [ObjectHuntTarget] {
+        ObjectHuntTarget.objectHuntCases.filter(selectedQuestTargets.contains)
+    }
+
+    private var selectedQuestAvailableTargets: Set<ObjectHuntTarget> {
+        selectedQuestType == .makeBed ? [.madeBed] : selectedQuestTargets
+    }
+
+    private var questPreviewHeadline: String {
+        switch selectedQuestType {
+        case .objectHunt, nil:
+            "\(selectedQuestTargets.count) objects ready"
+        case .makeBed:
+            "Show your finished bed"
+        case .handstand:
+            "Hold a \(HandstandMissionConfiguration.provisionalDefault.holdDurationSeconds)-second handstand"
+        }
+    }
+
+    private var questPreviewDetail: String {
+        switch selectedQuestType {
+        case .objectHunt, nil:
+            "Koala chooses one when the alarm rings."
+        case .makeBed:
+            "Your alarm ends after Koala confirms it."
+        case .handstand:
+            "Koala checks the full timed video."
+        }
     }
 
     private var selectedQuestSummary: String {
-        switch selectedQuestType {
+        if selectedQuestTypes.count > 1 {
+            return "\(selectedQuestTypes.count) Morning Quests"
+        }
+        return switch selectedQuestType {
         case .makeBed:
             "Make the Bed"
+        case .handstand:
+            "Handstand"
         case .objectHunt:
-            "Object Hunt · \(selectedQuestTarget.displayName)"
+            objectHuntSelectionSummary
         case nil:
-            "Object Hunt · \(selectedQuestTarget.displayName)"
+            objectHuntSelectionSummary
+        }
+    }
+
+    private var objectHuntSelectionSummary: String {
+        switch orderedSelectedQuestTargets.count {
+        case 0:
+            "Object Hunt"
+        case 1:
+            "Object Hunt · \(orderedSelectedQuestTargets[0].displayName)"
+        default:
+            "Object Hunt · \(orderedSelectedQuestTargets.count) objects"
         }
     }
 
@@ -2083,26 +2581,75 @@ struct OnboardingView: View {
         switch selectedQuestType {
         case .makeBed:
             "make-bed"
+        case .handstand:
+            "handstand"
         case .objectHunt, nil:
-            "object-hunt:\(selectedQuestTarget.rawValue)"
+            "object-hunt:\(selectedQuestPreviewTarget.rawValue)"
         }
     }
 
     private var selectedWakeMission: WakeMissionSelection? {
-        switch selectedQuestType {
-        case .makeBed:
-            .makeBed
-        case .objectHunt, nil:
-            if let configuration = try? ObjectHuntConfiguration(targetPool: [selectedQuestTarget]) {
-                .objectHunt(configuration)
-            } else {
-                nil
+        let selections = WakeAlarmMissionKind.allCases.compactMap { kind -> WakeMissionSelection? in
+            guard selectedQuestTypes.contains(kind) else { return nil }
+            switch kind {
+            case .objectHunt:
+                guard let configuration = try? ObjectHuntConfiguration(
+                    targetPool: selectedQuestTargets
+                ) else {
+                    return nil
+                }
+                return .objectHunt(configuration)
+            case .makeBed:
+                return .makeBed
+            case .handstand:
+                return .handstand(.provisionalDefault)
             }
         }
+        guard selections.count == selectedQuestTypes.count else { return nil }
+        return try? WakeMissionSelection.combining(selections)
     }
 
-    private var readySubtitle: String? {
-        "One bedtime, one wake-up time, one clear first step."
+    private func updateSelectedQuestTypes(_ newSelection: Set<WakeAlarmMissionKind>) {
+        let addedKind = WakeAlarmMissionKind.allCases.first {
+            newSelection.contains($0) && !selectedQuestTypes.contains($0)
+        }
+
+        withAnimation(reduceMotion ? nil : OnboardingMotion.selection) {
+            selectedQuestTypes = newSelection
+            if let addedKind {
+                selectedQuestType = addedKind
+            } else if let selectedQuestType, newSelection.contains(selectedQuestType) {
+                self.selectedQuestType = selectedQuestType
+            } else {
+                selectedQuestType = WakeAlarmMissionKind.allCases.first(
+                    where: newSelection.contains
+                )
+            }
+
+            switch selectedQuestType {
+            case .objectHunt:
+                selectedQuestTarget = orderedSelectedQuestTargets.first ?? .book
+            case .makeBed:
+                selectedQuestTarget = .madeBed
+            case .handstand, nil:
+                break
+            }
+            hasOpenedQuestPreview = false
+        }
+        resetOnboardingAlarmTestForConfigurationChange()
+    }
+
+    private func toggleSelectedQuestTarget(_ target: ObjectHuntTarget) {
+        if selectedQuestTargets.contains(target) {
+            selectedQuestTargets.remove(target)
+            if selectedQuestTarget == target {
+                selectedQuestTarget = orderedSelectedQuestTargets.first ?? .book
+            }
+        } else {
+            selectedQuestTargets.insert(target)
+            selectedQuestTarget = target
+        }
+        hasOpenedQuestPreview = false
     }
 
     private var recommendedWindDownTitle: String? {
@@ -2113,9 +2660,11 @@ struct OnboardingView: View {
         SleepProfile(
             morningPersonIdentity: selectedMorningPersonIdentity,
             ageRange: selectedAgeRange,
+            gender: selectedGender,
             alarmFirstThought: selectedAlarmFirstThought,
             wakeFeeling: selectedWakeFeeling,
             wakeLatency: selectedWakeLatency,
+            usualWakeTimeMinutesSinceMidnight: minutesSinceMidnight(usualWakeTime),
             primaryGoal: selectedGoal,
             blockers: Array(selectedBlockers),
             attributionSource: selectedAttributionSource,
@@ -2160,7 +2709,11 @@ struct OnboardingView: View {
     private func advance() async {
         switch step {
         case .promise:
-            move(to: .painHook)
+            move(to: .beforeAfter)
+        case .beforeAfter:
+            move(to: .researchProof)
+        case .researchProof:
+            move(to: .sleepPattern)
         case .painHook:
             move(to: .morningLoop)
         case .morningLoop:
@@ -2174,15 +2727,17 @@ struct OnboardingView: View {
         case .sleepPattern:
             move(to: .roadmap)
         case .roadmap:
+            move(to: .partnerPrelude)
+        case .partnerPrelude:
             move(to: .meet)
         case .meet:
-            move(to: .nameKoala)
-        case .nameKoala:
             koalaName = displayName
             move(to: .morningPerson)
         case .morningPerson:
             move(to: .ageRange)
         case .ageRange:
+            move(to: .gender)
+        case .gender:
             move(to: .morningReality)
         case .morningReality:
             move(to: .firstThought)
@@ -2197,10 +2752,21 @@ struct OnboardingView: View {
         case .goal:
             move(to: .blockers)
         case .blockers:
-            move(to: .schedule)
+            move(to: .usualWakeTime)
         case .routineStyle:
+            move(to: .usualWakeTime)
+        case .usualWakeTime:
+            if !hasCustomizedWakeTarget {
+                wakeTime = Calendar.current.date(
+                    byAdding: .minute,
+                    value: -30,
+                    to: usualWakeTime
+                ) ?? wakeTime
+            }
             move(to: .schedule)
         case .schedule:
+            move(to: .timeGained)
+        case .timeGained:
             move(to: .alarmSound)
         case .alarmSound:
             move(to: .attribution)
@@ -2212,14 +2778,20 @@ struct OnboardingView: View {
         case .cameraTrust:
             await handleCameraTrustPrimaryAction()
         case .questChoice:
-            move(to: .questPreview)
+            move(
+                to: selectedQuestTypes.contains(.objectHunt)
+                    ? .questTarget
+                    : .alarmPermission
+            )
+        case .questTarget:
+            move(to: .alarmPermission)
+        case .alarmPermission:
+            await handleAlarmPermissionPrimaryAction()
         case .questPreview:
             await handleQuestPrimaryAction()
         case .firstAchievement:
-            move(to: .xpLevels)
+            move(to: .sleepStreak)
         case .xpLevels:
-            move(to: .sleepTracking)
-        case .sleepTracking:
             move(to: .sleepStreak)
         case .trackingTrust:
             move(to: .recoveryHearts)
@@ -2247,10 +2819,8 @@ struct OnboardingView: View {
         case .buildingPlan:
             break
         case .planReveal:
-            move(to: .ready)
+            handleCheckoutAction()
         case .ready:
-            move(to: .premiumBridge)
-        case .premiumBridge:
             handleCheckoutAction()
         case .purchaseSuccess:
             move(to: .accountProvider)
@@ -2266,8 +2836,6 @@ struct OnboardingView: View {
             move(to: .notificationEducation)
         case .notificationEducation:
             await requestNotificationAndContinue()
-        case .homeHandoff:
-            completeOnboarding()
         }
     }
 
@@ -2275,7 +2843,7 @@ struct OnboardingView: View {
         guard !didCompleteOnboarding else { return }
 
         didCompleteOnboarding = true
-        trackStepCompletedIfNeeded(.homeHandoff)
+        trackStepCompletedIfNeeded(.notificationEducation)
         saveAlarmSchedule()
         savedCommunityDisplayName = publicProfileDisplayName
         store.completeOnboarding(
@@ -2328,32 +2896,6 @@ struct OnboardingView: View {
         )
     }
 
-    private var personalizedPremiumValueItems: [OnboardingPremiumValueItem] {
-        [
-            OnboardingPremiumValueItem(
-                id: "routine",
-                title: "\(timeText(bedtime)) bedtime · \(timeText(wakeTime)) wake-up",
-                detail: "A realistic sleep window built around the schedule you chose.",
-                systemImage: "clock.fill",
-                tint: KoalaTheme.lavender
-            ),
-            OnboardingPremiumValueItem(
-                id: "wake-quest",
-                title: selectedQuestSummary,
-                detail: "Your first wake-up quest gets you moving before you can snooze again.",
-                systemImage: "sunrise.fill",
-                tint: KoalaTheme.amber
-            ),
-            OnboardingPremiumValueItem(
-                id: "first-habit",
-                title: recommendedWindDownTitle ?? "Start bedtime on time",
-                detail: "Your first step toward \(goalLabel.lowercased()).",
-                systemImage: "checkmark.seal.fill",
-                tint: KoalaTheme.teal
-            )
-        ]
-    }
-
     private func saveAlarmSchedule() {
         let wakeComponents = Calendar.current.dateComponents([.hour, .minute], from: wakeTime)
         guard
@@ -2401,7 +2943,7 @@ struct OnboardingView: View {
                 microphone: microphonePermissionGranted,
                 notifications: true
             )
-            move(to: .homeHandoff)
+            completeOnboarding()
             return
         }
 
@@ -2410,7 +2952,7 @@ struct OnboardingView: View {
             microphone: microphonePermissionGranted,
             notifications: notificationPermissionGranted
         )
-        move(to: .homeHandoff)
+        completeOnboarding()
     }
 
     private func requestPermissions() async {
@@ -2436,8 +2978,57 @@ struct OnboardingView: View {
     }
 
     @MainActor
+    private func handleAlarmPermissionPrimaryAction() async {
+        guard !isRequestingAlarmPermission else { return }
+
+        if AppConfiguration.isUITest {
+            hasGrantedAlarmPermissionForUITest = true
+            alarmPermissionErrorMessage = nil
+            move(to: .questPreview)
+            return
+        }
+
+        await wakeAlarmCoordinator.refreshAuthorizationStatus()
+        switch wakeAlarmCoordinator.authorizationStatus {
+        case .authorized:
+            alarmPermissionErrorMessage = nil
+            move(to: .questPreview)
+        case .denied:
+            guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
+                alarmPermissionErrorMessage = "Alarm access is off. Open Koala in Settings to enable it."
+                return
+            }
+            openURL(settingsURL)
+        case .notDetermined:
+            isRequestingAlarmPermission = true
+            alarmPermissionErrorMessage = nil
+            let granted = await wakeAlarmCoordinator.requestAuthorization()
+            isRequestingAlarmPermission = false
+
+            guard granted else {
+                await wakeAlarmCoordinator.refreshAuthorizationStatus()
+                if wakeAlarmCoordinator.authorizationStatus == .notDetermined {
+                    alarmPermissionErrorMessage = wakeAlarmCoordinator.lastErrorMessage
+                        ?? "Alarm access could not be requested. Please try again."
+                }
+                return
+            }
+
+            Haptics.success()
+            move(to: .questPreview)
+        }
+    }
+
+    @MainActor
     private func handleQuestPrimaryAction() async {
         guard !isPreparingQuestPreview else { return }
+        guard !selectedQuestTypes.contains(.objectHunt) || !selectedQuestTargets.isEmpty else {
+            return
+        }
+        guard alarmPermissionIsGranted else {
+            move(to: .alarmPermission)
+            return
+        }
 
         if cameraAccessNeedsSettings {
             guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else { return }
@@ -2629,8 +3220,10 @@ struct OnboardingView: View {
         activeAlarmRehearsal = OnboardingAlarmRehearsalConfiguration(
             id: id,
             alarmSound: selectedAlarmSound,
+            missionKind: selectedQuestType ?? .objectHunt,
             questTitle: selectedQuestSummary,
-            target: selectedQuestPreviewTarget
+            target: selectedQuestPreviewTarget,
+            availableTargets: selectedQuestAvailableTargets
         )
         Haptics.impact(.heavy)
     }
@@ -2641,7 +3234,9 @@ struct OnboardingView: View {
         step = .questPreview
         cameraPermissionGranted = true
         selectedQuestType = .objectHunt
+        selectedQuestTypes = [.objectHunt]
         selectedQuestTarget = .book
+        selectedQuestTargets = [.book, .mug]
         presentOnboardingAlarmRehearsal()
     }
 
@@ -2703,6 +3298,7 @@ struct OnboardingView: View {
             return
         }
         guard !isNavigating, nextStep != step else { return }
+        guard nextStep != .questPreview || alarmPermissionIsGranted else { return }
         let isStoryTransition = step.chapter == .story && nextStep.chapter == .story
         isNavigating = true
         isMovingForward = nextStep.activeFlowIndex > step.activeFlowIndex
@@ -2755,6 +3351,14 @@ struct OnboardingView: View {
     }
 
     private func moveBack() {
+        if step == .alarmPermission, !selectedQuestTypes.contains(.objectHunt) {
+            move(to: .questChoice)
+            return
+        }
+        if step == .questPreview, !selectedQuestTypes.contains(.objectHunt) {
+            move(to: .questChoice)
+            return
+        }
         guard let previousStep = step.previousActiveStep else { return }
         move(to: previousStep)
     }
@@ -2767,6 +3371,7 @@ struct OnboardingView: View {
             : (accountSession.user?.displayName ?? "")
         selectedMorningPersonIdentity = store.sleepProfile.morningPersonIdentity
         selectedAgeRange = store.sleepProfile.ageRange
+        selectedGender = store.sleepProfile.gender
         selectedAlarmFirstThought = store.sleepProfile.alarmFirstThought
         selectedWakeFeeling = store.sleepProfile.wakeFeeling
         selectedWakeLatency = store.sleepProfile.wakeLatency
@@ -2779,6 +3384,17 @@ struct OnboardingView: View {
         attributionOtherDetail = store.sleepProfile.attributionOtherDetail ?? ""
         bedtime = Self.timeToday(from: store.alarmSettings.nextBedtimeDate)
         wakeTime = Self.timeToday(from: store.alarmSettings.wakeDate)
+        if let usualWakeMinutes = store.sleepProfile.usualWakeTimeMinutesSinceMidnight {
+            usualWakeTime = Self.timeToday(minutesSinceMidnight: usualWakeMinutes)
+            hasCustomizedWakeTarget = true
+        } else {
+            usualWakeTime = Calendar.current.date(
+                byAdding: .minute,
+                value: 30,
+                to: wakeTime
+            ) ?? Self.timeToday(hour: 8, minute: 0)
+            hasCustomizedWakeTarget = false
+        }
         selectedAlarmSoundID = store.alarmSettings.alarmSound.id
         microphonePermissionGranted = store.microphonePermissionGranted
         notificationPermissionGranted = store.notificationPermissionGranted
@@ -2789,7 +3405,10 @@ struct OnboardingView: View {
     private func trackAttributionIfNeeded() {
         guard !didTrackAttribution else { return }
         didTrackAttribution = true
-        AnalyticsService.shared.trackOnboardingAttribution(source: selectedAttributionSource)
+        AnalyticsService.shared.trackOnboardingAttribution(
+            source: selectedAttributionSource,
+            gender: selectedGender
+        )
     }
 
     private func mascotImage(mood: KoalaCharacterMood, size: CGFloat) -> some View {
@@ -2802,8 +3421,25 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
+    private var morningPlanWeekdays: [OnboardingMorningPlanDay] {
+        let weekdays: [AlarmWeekday] = [
+            .monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday
+        ]
+
+        return weekdays.map { weekday in
+            OnboardingMorningPlanDay(
+                id: weekday.rawValue,
+                symbol: WakeAlarmPresentation.veryShortWeekdayName(for: weekday),
+                spokenName: WakeAlarmPresentation.fullWeekdayName(for: weekday),
+                isSelected: selectedAlarmWeekdays.contains(weekday)
+            )
+        }
+    }
+
     private var alarmWeekdayPicker: some View {
-        let weekdays = WakeAlarmPresentation.orderedWeekdays()
+        let weekdays: [AlarmWeekday] = [
+            .monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday
+        ]
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
         return LazyVGrid(columns: columns, spacing: 6) {
@@ -2820,13 +3456,20 @@ struct OnboardingView: View {
                 } label: {
                     Text(WakeAlarmPresentation.veryShortWeekdayName(for: weekday))
                         .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(isSelected ? KoalaTheme.nightDeep : .white.opacity(0.72))
+                        .foregroundStyle(isSelected ? .white : KoalaTheme.inkSub)
                         .frame(maxWidth: .infinity)
                         .frame(height: 38)
                         .background(
-                            isSelected ? Color.white : Color.white.opacity(0.10),
+                            isSelected ? KoalaTheme.iris : Color.white.opacity(0.62),
                             in: Circle()
                         )
+                        .overlay {
+                            Circle()
+                                .stroke(
+                                    isSelected ? KoalaTheme.iris : Color.white.opacity(0.90),
+                                    lineWidth: 1
+                                )
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(WakeAlarmPresentation.fullWeekdayName(for: weekday))
@@ -2845,15 +3488,24 @@ struct OnboardingView: View {
 
             Text(value)
                 .font(KoalaTypography.style(.title3, weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(KoalaTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
 
             Text(title)
                 .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                .foregroundStyle(KoalaTheme.secondaryText)
+                .foregroundStyle(KoalaTheme.inkSub)
         }
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
+        .background(
+            Color.white.opacity(0.62),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.white.opacity(0.90), lineWidth: 1)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value)")
     }
@@ -2872,7 +3524,7 @@ struct OnboardingView: View {
     }
 
     private func timeText(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+        date.koalaTimeLabel()
     }
 
     private func minutesSinceMidnight(_ date: Date, calendar: Calendar = .current) -> Int {
@@ -2883,6 +3535,15 @@ struct OnboardingView: View {
     private static func timeToday(from date: Date, calendar: Calendar = .current) -> Date {
         let components = calendar.dateComponents([.hour, .minute], from: date)
         return timeToday(hour: components.hour ?? 0, minute: components.minute ?? 0, calendar: calendar)
+    }
+
+    private static func timeToday(minutesSinceMidnight minutes: Int, calendar: Calendar = .current) -> Date {
+        let normalizedMinutes = min(max(minutes, 0), (24 * 60) - 1)
+        return timeToday(
+            hour: normalizedMinutes / 60,
+            minute: normalizedMinutes % 60,
+            calendar: calendar
+        )
     }
 
     private static func timeToday(hour: Int, minute: Int, calendar: Calendar = .current) -> Date {
@@ -2995,6 +3656,8 @@ private struct OnboardingOutcomeHeroView: View {
 
 private enum OnboardingStep: Int, CaseIterable {
     case promise
+    case beforeAfter
+    case researchProof
     case painHook
     case morningLoop
     case desiredMorning
@@ -3002,10 +3665,11 @@ private enum OnboardingStep: Int, CaseIterable {
     case loopTransformation
     case sleepPattern
     case roadmap
+    case partnerPrelude
     case meet
-    case nameKoala
     case morningPerson
     case ageRange
+    case gender
     case morningReality
     case firstThought
     case wakeFeeling
@@ -3014,16 +3678,19 @@ private enum OnboardingStep: Int, CaseIterable {
     case goal
     case blockers
     case routineStyle
+    case usualWakeTime
     case schedule
+    case timeGained
     case alarmSound
     case attribution
     case questIntro
     case cameraTrust
     case questChoice
+    case questTarget
+    case alarmPermission
     case questPreview
     case firstAchievement
     case xpLevels
-    case sleepTracking
     case trackingTrust
     case recoveryHearts
     case sleepStreak
@@ -3038,7 +3705,6 @@ private enum OnboardingStep: Int, CaseIterable {
     case buildingPlan
     case planReveal
     case ready
-    case premiumBridge
     case purchaseSuccess
     case accountProvider
     case profileIdentity
@@ -3046,21 +3712,18 @@ private enum OnboardingStep: Int, CaseIterable {
     case leagueIntro
     case leaguePreview
     case notificationEducation
-    case homeHandoff
 
     static let activeFlow: [Self] = [
         .promise,
-        .painHook,
-        .morningLoop,
-        .desiredMorning,
-        .reframe,
-        .loopTransformation,
+        .beforeAfter,
+        .researchProof,
         .sleepPattern,
         .roadmap,
+        .partnerPrelude,
         .meet,
-        .nameKoala,
         .morningPerson,
         .ageRange,
+        .gender,
         .morningReality,
         .firstThought,
         .wakeFeeling,
@@ -3068,29 +3731,28 @@ private enum OnboardingStep: Int, CaseIterable {
         .emotionalCost,
         .goal,
         .blockers,
+        .usualWakeTime,
         .schedule,
+        .timeGained,
         .alarmSound,
         .attribution,
         .questIntro,
         .cameraTrust,
         .questChoice,
+        .questTarget,
+        .alarmPermission,
         .questPreview,
         .firstAchievement,
-        .xpLevels,
-        .sleepTracking,
         .sleepStreak,
         .milestones,
         .commitmentLock,
         .permissions,
         .buildingPlan,
         .planReveal,
-        .ready,
-        .premiumBridge,
         .purchaseSuccess,
         .accountProvider,
         .profileIdentity,
-        .notificationEducation,
-        .homeHandoff
+        .notificationEducation
     ]
 
     var activeFlowIndex: Int {
@@ -3106,6 +3768,8 @@ private enum OnboardingStep: Int, CaseIterable {
     var analyticsName: String {
         switch self {
         case .promise: "promise"
+        case .beforeAfter: "before_after"
+        case .researchProof: "research_proof"
         case .painHook: "pain_hook"
         case .morningLoop: "morning_loop"
         case .desiredMorning: "desired_morning"
@@ -3113,10 +3777,11 @@ private enum OnboardingStep: Int, CaseIterable {
         case .loopTransformation: "loop_transformation"
         case .sleepPattern: "sleep_pattern"
         case .roadmap: "roadmap"
+        case .partnerPrelude: "partner_prelude"
         case .meet: "meet"
-        case .nameKoala: "name_koala"
         case .morningPerson: "morning_person"
         case .ageRange: "age_range"
+        case .gender: "gender"
         case .morningReality: "morning_reality"
         case .firstThought: "first_alarm_thought"
         case .wakeFeeling: "wake_feeling"
@@ -3125,14 +3790,17 @@ private enum OnboardingStep: Int, CaseIterable {
         case .goal: "goal"
         case .blockers: "blockers"
         case .routineStyle: "routine_style"
+        case .usualWakeTime: "usual_wake_time"
         case .schedule: "schedule"
+        case .timeGained: "time_gained"
         case .alarmSound: "alarm_sound_test"
         case .attribution: "attribution"
-        case .sleepTracking: "sleep_tracking"
         case .trackingTrust: "tracking_trust"
         case .questIntro: "quest_intro"
         case .cameraTrust: "camera_trust"
         case .questChoice: "quest_choice"
+        case .questTarget: "quest_target"
+        case .alarmPermission: "alarm_permission"
         case .questPreview: "quest_preview"
         case .firstAchievement: "first_achievement"
         case .xpLevels: "xp_levels"
@@ -3149,7 +3817,6 @@ private enum OnboardingStep: Int, CaseIterable {
         case .buildingPlan: "building_plan"
         case .planReveal: "plan_reveal"
         case .ready: "ready"
-        case .premiumBridge: "premium_bridge"
         case .purchaseSuccess: "purchase_success"
         case .accountProvider: "account_provider"
         case .profileIdentity: "profile_identity"
@@ -3157,23 +3824,24 @@ private enum OnboardingStep: Int, CaseIterable {
         case .leagueIntro: "league_intro"
         case .leaguePreview: "weekly_leaderboard"
         case .notificationEducation: "notification_education"
-        case .homeHandoff: "home_handoff"
         }
     }
 
     var chapter: OnboardingChapter {
         switch self {
-        case .promise, .painHook, .morningLoop, .desiredMorning, .reframe,
+        case .promise, .beforeAfter, .researchProof, .painHook, .morningLoop, .desiredMorning, .reframe,
              .loopTransformation, .sleepPattern, .roadmap:
             .story
-        case .meet, .nameKoala:
+        case .partnerPrelude, .meet:
             .partner
-        case .morningPerson, .ageRange, .morningReality, .firstThought,
+        case .morningPerson, .ageRange, .gender, .morningReality, .firstThought,
              .wakeFeeling, .wakeLatency, .emotionalCost, .goal, .blockers,
-             .routineStyle, .schedule, .alarmSound, .attribution:
+             .routineStyle, .usualWakeTime, .schedule, .timeGained,
+             .alarmSound, .attribution:
             .questions
-        case .questIntro, .cameraTrust, .questChoice, .questPreview, .firstAchievement,
-             .sleepTracking, .trackingTrust:
+        case .questIntro, .cameraTrust, .questChoice, .questTarget, .alarmPermission,
+             .questPreview, .firstAchievement,
+             .trackingTrust:
             .product
         case .xpLevels, .recoveryHearts, .sleepStreak,
              .badges, .milestones, .socialProof, .personalizedSummary:
@@ -3181,121 +3849,90 @@ private enum OnboardingStep: Int, CaseIterable {
         case .commitment, .commitmentLock, .commitmentConfirmed, .permissions,
              .buildingPlan, .planReveal, .ready:
             .plan
-        case .premiumBridge, .purchaseSuccess:
+        case .purchaseSuccess:
             .premium
         case .accountProvider, .profileIdentity, .privacy:
             .account
-        case .leagueIntro, .leaguePreview, .notificationEducation, .homeHandoff:
+        case .leagueIntro, .leaguePreview, .notificationEducation:
             .community
         }
     }
 
-    var withinChapterProgress: Double {
-        let chapterSteps = Self.activeFlow.filter { $0.chapter == chapter }
-        guard let index = chapterSteps.firstIndex(of: self), !chapterSteps.isEmpty else {
+    var progressSection: OnboardingProgressSection {
+        switch self {
+        case .promise, .beforeAfter, .researchProof, .painHook, .morningLoop, .desiredMorning, .reframe,
+             .loopTransformation, .sleepPattern, .roadmap, .partnerPrelude, .meet,
+             .morningPerson, .ageRange, .gender, .morningReality, .firstThought,
+             .wakeFeeling, .wakeLatency, .emotionalCost, .goal, .blockers,
+             .routineStyle, .usualWakeTime, .schedule, .timeGained,
+             .alarmSound, .attribution:
+            .understand
+        case .questIntro, .cameraTrust, .questChoice, .questTarget, .alarmPermission,
+             .questPreview,
+             .firstAchievement, .xpLevels, .trackingTrust,
+             .recoveryHearts, .sleepStreak, .badges, .milestones, .socialProof,
+             .personalizedSummary:
+            .experience
+        case .commitment, .commitmentLock, .commitmentConfirmed, .permissions,
+             .buildingPlan, .planReveal, .ready, .purchaseSuccess,
+             .accountProvider, .profileIdentity, .privacy, .leagueIntro,
+             .leaguePreview, .notificationEducation:
+            .plan
+        }
+    }
+
+    var withinProgressSection: Double {
+        let sectionSteps = Self.activeFlow.filter { $0.progressSection == progressSection }
+        guard let index = sectionSteps.firstIndex(of: self), !sectionSteps.isEmpty else {
             return 0
         }
-        return Double(index + 1) / Double(chapterSteps.count)
+        return Double(index + 1) / Double(sectionSteps.count)
     }
 
     var usesStandalonePresentation: Bool {
         switch self {
         case .firstAchievement, .xpLevels, .recoveryHearts,
              .sleepStreak, .badges, .milestones, .personalizedSummary,
-             .premiumBridge, .purchaseSuccess,
+             .purchaseSuccess,
              .accountProvider, .profileIdentity, .privacy,
-             .leagueIntro, .leaguePreview, .notificationEducation, .homeHandoff:
+             .leagueIntro, .leaguePreview, .notificationEducation:
             true
         default:
             false
         }
     }
 
+    var usesVerticalScroll: Bool {
+        self == .attribution
+            || self == .meet
+            || self == .questTarget
+            || self == .alarmPermission
+            || self == .planReveal
+    }
+
     var ctaTitle: String {
         switch self {
         case .promise: "Get Started"
-        case .painHook: "Show me the loop"
-        case .morningLoop: "I want a different morning"
-        case .desiredMorning: "Why is this so hard?"
-        case .reframe: "Change the system"
-        case .loopTransformation: "Show me the path"
-        case .emotionalCost: "I want that back"
-        case .sleepPattern: "Use patterns, not pressure"
-        case .roadmap: "Build my reset"
-        case .meet: "Meet my koala"
-        case .nameKoala: "Start talking with \(ctaMascotName)"
-        case .morningReality: "That’s me"
-        case .goal: "Make this my focus"
-        case .routineStyle: "Use this rhythm"
-        case .sleepTracking: "Track my nights"
-        case .trackingTrust: "I understand"
-        case .questIntro: "See how quests work"
-        case .cameraTrust: "Choose my first quest"
-        case .questChoice: "Try this quest"
-        case .questPreview: "Enable camera & try quest"
-        case .socialProof: "Show me my plan"
-        case .commitment: "I’ll give myself 21 days"
-        case .commitmentLock: "Continue with my promise"
-        case .commitmentConfirmed: "Build my plan"
-        case .permissions: "Enable my plan"
-        case .planReveal: "See my first night"
-        case .ready: "Unlock my full reset"
+        case .researchProof: "Let’s Go"
+        case .permissions: "Enable Permissions"
         default: "Continue"
         }
     }
 
-    private var ctaMascotName: String { "my koala" }
-
     var palette: OnboardingPalette {
         switch self {
-        case .promise:
-            OnboardingPalette(top: Color(hex: 0xEAF8FF), bottom: Color(hex: 0xECE8FF), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.teal)
-        case .painHook, .morningLoop:
-            OnboardingPalette(top: Color(hex: 0xFFF4E9), bottom: Color(hex: 0xF2E9FF), accent: KoalaTheme.coral, secondaryAccent: KoalaTheme.rose)
-        case .desiredMorning:
-            OnboardingPalette(top: Color(hex: 0xFFF9E6), bottom: Color(hex: 0xE8F8F4), accent: KoalaTheme.amber, secondaryAccent: KoalaTheme.teal)
-        case .reframe, .loopTransformation, .sleepPattern:
-            OnboardingPalette(top: Color(hex: 0xE9FFF5), bottom: Color(hex: 0xEAF1FF), accent: KoalaTheme.goodGreen, secondaryAccent: KoalaTheme.sky)
-        case .roadmap:
-            OnboardingPalette(top: Color(hex: 0xF5F1FF), bottom: Color(hex: 0xE6FAF6), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.teal)
-        case .meet, .nameKoala:
-            OnboardingPalette(top: Color(hex: 0xFFF7E8), bottom: Color(hex: 0xF2EBFF), accent: KoalaTheme.amber, secondaryAccent: KoalaTheme.iris)
-        case .morningPerson, .ageRange:
-            OnboardingPalette(top: Color(hex: 0xF8F2FF), bottom: Color(hex: 0xEAF8FF), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.sky)
-        case .morningReality, .firstThought, .wakeFeeling, .wakeLatency:
-            OnboardingPalette(top: Color(hex: 0xEEF2FF), bottom: Color(hex: 0xE9FAFF), accent: KoalaTheme.sky, secondaryAccent: KoalaTheme.teal)
-        case .emotionalCost:
-            OnboardingPalette(top: Color(hex: 0xFFF0F5), bottom: Color(hex: 0xF0EBFF), accent: KoalaTheme.rose, secondaryAccent: KoalaTheme.lavender)
-        case .goal, .blockers, .routineStyle, .attribution:
-            OnboardingPalette(top: Color(hex: 0xF4F5FF), bottom: Color(hex: 0xEAF6FF), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.sky)
-        case .schedule:
-            OnboardingPalette(top: Color(hex: 0xEAF4FF), bottom: Color(hex: 0xEEE9FF), accent: KoalaTheme.sky, secondaryAccent: KoalaTheme.lavender)
-        case .alarmSound:
-            OnboardingPalette(top: Color(hex: 0xEAFBF6), bottom: Color(hex: 0xEEF3FF), accent: KoalaTheme.teal, secondaryAccent: KoalaTheme.sky)
-        case .sleepTracking, .trackingTrust:
-            OnboardingPalette(top: Color(hex: 0xE9FBF7), bottom: Color(hex: 0xEAF0FF), accent: KoalaTheme.teal, secondaryAccent: KoalaTheme.iris)
-        case .questIntro, .cameraTrust, .questChoice, .questPreview, .firstAchievement:
-            OnboardingPalette(top: Color(hex: 0xFFF4E8), bottom: Color(hex: 0xFFECEF), accent: KoalaTheme.coral, secondaryAccent: KoalaTheme.amber)
-        case .xpLevels, .recoveryHearts, .sleepStreak, .badges,
-             .milestones, .socialProof, .personalizedSummary:
-            OnboardingPalette(top: Color(hex: 0xF3F0FF), bottom: Color(hex: 0xE8FAF4), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.goodGreen)
-        case .commitment, .commitmentLock, .commitmentConfirmed:
-            OnboardingPalette(top: Color(hex: 0xF6EDFF), bottom: Color(hex: 0xFFEFF6), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.rose)
-        case .permissions:
-            OnboardingPalette(top: Color(hex: 0xEAFBF6), bottom: Color(hex: 0xEEF3FF), accent: KoalaTheme.teal, secondaryAccent: KoalaTheme.sky)
-        case .buildingPlan, .planReveal, .ready:
-            OnboardingPalette(top: Color(hex: 0xECF9F2), bottom: Color(hex: 0xEEF0FF), accent: KoalaTheme.goodGreen, secondaryAccent: KoalaTheme.iris)
-        case .premiumBridge, .purchaseSuccess:
-            OnboardingPalette(top: Color(hex: 0xF2ECFF), bottom: Color(hex: 0xEAF8FF), accent: KoalaTheme.iris, secondaryAccent: KoalaTheme.sky)
-        case .accountProvider, .profileIdentity, .privacy:
-            OnboardingPalette(top: Color(hex: 0xEEF3FF), bottom: Color(hex: 0xF8F2FF), accent: KoalaTheme.sky, secondaryAccent: KoalaTheme.iris)
-        case .leagueIntro, .leaguePreview, .notificationEducation, .homeHandoff:
-            OnboardingPalette(top: Color(hex: 0xECF9F2), bottom: Color(hex: 0xFFF7E8), accent: KoalaTheme.goodGreen, secondaryAccent: KoalaTheme.amber)
+        case .buildingPlan:
+            OnboardingTheme.lavenderPalette
+        case .firstAchievement, .xpLevels, .planReveal, .ready,
+             .purchaseSuccess:
+            OnboardingTheme.successPalette
+        default:
+            OnboardingTheme.standardPalette
         }
     }
 }
 
-private enum OnboardingChapter: Int, CaseIterable {
+private enum OnboardingChapter {
     case story
     case partner
     case questions
@@ -3306,66 +3943,18 @@ private enum OnboardingChapter: Int, CaseIterable {
     case account
     case community
 
-    var title: String {
-        switch self {
-        case .story: "Why mornings can change"
-        case .partner: "Meet your sleep partner"
-        case .questions: "Build your profile"
-        case .product: "Try your sleep-to-wake plan"
-        case .progress: "See how progress feels"
-        case .plan: "Build tonight’s plan"
-        case .premium: "Unlock the complete reset"
-        case .account: "Protect your plan"
-        case .community: "Meet your grove"
-        }
-    }
 }
 
-private struct OnboardingPalette {
-    let top: Color
-    let bottom: Color
-    let accent: Color
-    let secondaryAccent: Color
-}
-
-private enum OnboardingQuestType: String, CaseIterable, Identifiable {
-    case objectHunt
-    case makeBed
-
-    var id: String { rawValue }
+private enum OnboardingProgressSection: Int, CaseIterable {
+    case understand
+    case experience
+    case plan
 
     var title: String {
         switch self {
-        case .objectHunt: "Object Hunt"
-        case .makeBed: "Make the Bed"
-        }
-    }
-
-    var detail: String {
-        switch self {
-        case .objectHunt: "Find and scan an object in your room"
-        case .makeBed: "Get up and show your finished bed"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .objectHunt: "viewfinder"
-        case .makeBed: "bed.double.fill"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .objectHunt: KoalaTheme.coral
-        case .makeBed: KoalaTheme.iris
-        }
-    }
-
-    var defaultTarget: ObjectHuntTarget {
-        switch self {
-        case .objectHunt: .book
-        case .makeBed: .madeBed
+        case .understand: "Understand your mornings"
+        case .experience: "Try the system"
+        case .plan: "Build your plan"
         }
     }
 }
@@ -3564,7 +4153,6 @@ private struct OnboardingAlarmRehearsalView: View {
     let onFinished: () -> Void
     let onEndTest: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var questAlarmPlayer = AlarmPlayer()
     @State private var phase: Phase = .ringing
     @State private var errorMessage: String?
@@ -3585,120 +4173,38 @@ private struct OnboardingAlarmRehearsalView: View {
     }
 
     private var ringingGateway: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0xF7FCFF), Color(hex: 0xFFF6EB)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                Text("Koala")
-                    .font(KoalaTypography.system(size: 34, weight: .black, design: .rounded))
-                    .foregroundStyle(KoalaTheme.ink)
-                    .padding(.top, 20)
-
-                Spacer()
-
-                ZStack {
-                    Circle()
-                        .fill(KoalaTheme.amber.opacity(0.18))
-                        .frame(width: 184, height: 184)
-
-                    Circle()
-                        .stroke(
-                            KoalaTheme.coral.opacity(0.26),
-                            style: StrokeStyle(lineWidth: 2, dash: [6, 8])
-                        )
-                        .frame(width: 154, height: 154)
-
-                    Image(systemName: "sun.max.fill")
-                        .font(KoalaTypography.system(size: 78, weight: .black))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(KoalaTheme.amber, KoalaTheme.coral)
-                        .symbolEffect(
-                            .pulse.byLayer,
-                            options: reduceMotion ? .nonRepeating : .repeating
-                        )
-                }
-
-                VStack(spacing: 12) {
-                    Text("Time to wake up!")
-                        .font(KoalaTypography.system(size: 36, weight: .black, design: .rounded))
-                        .foregroundStyle(KoalaTheme.ink)
-                        .multilineTextAlignment(.center)
-
-                    Text("\(configuration.questTitle) will finish this alarm rehearsal.")
-                        .font(KoalaTypography.style(.title3, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .multilineTextAlignment(.center)
-
-                    Label(configuration.alarmSound.title, systemImage: configuration.alarmSound.symbol)
-                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                        .foregroundStyle(configuration.alarmSound.tint)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(configuration.alarmSound.tint.opacity(0.12), in: Capsule())
-                }
-                .padding(.top, 30)
-
-                Spacer()
-
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(KoalaTypography.style(.footnote, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.coral)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 14)
-                }
-
-                Button {
-                    startQuest()
-                } label: {
-                    HStack(spacing: 10) {
-                        if phase == .preparingQuest {
-                            ProgressView()
-                                .tint(.white)
-                        } else {
-                            Image(systemName: "figure.run")
-                        }
-                        Text(phase == .preparingQuest ? "Preparing Quest" : "Start Quest")
-                    }
-                    .font(KoalaTypography.style(.headline, weight: .black))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(Color(hex: 0x191A20), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .buttonStyle(OnboardingPressButtonStyle())
-                .disabled(phase == .preparingQuest)
-                .accessibilityIdentifier("onboarding.alarm-rehearsal.start-quest")
-
-                Button {
-                    endTest()
-                } label: {
-                    Text("End onboarding test")
-                        .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                        .padding(.vertical, 12)
-                }
-                .buttonStyle(.plain)
-                .disabled(phase == .preparingQuest)
-                .accessibilityIdentifier("onboarding.alarm-rehearsal.end")
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 18)
-        }
-        .accessibilityIdentifier("onboarding.alarm-rehearsal.gateway")
+        KoalaWakeMomentScaffold(
+            isPreparingMission: phase == .preparingQuest,
+            actionsDisabled: phase == .preparingQuest,
+            startAccessibilityIdentifier: "onboarding.alarm-rehearsal.start-quest",
+            onStartMission: startQuest,
+            secondaryAction: nil,
+            footerAction: KoalaWakeFooterAction(
+                title: "End onboarding test",
+                accessibilityIdentifier: "onboarding.alarm-rehearsal.end",
+                action: endTest
+            ),
+            statusMessage: errorMessage,
+            accessibilityIdentifier: "onboarding.alarm-rehearsal.gateway",
+            mascotAccessibilityIdentifier: "onboarding.alarm-rehearsal.waking-koala"
+        )
     }
 
     private var activeQuest: some View {
         ZStack(alignment: .top) {
-            ObjectHuntMissionView(previewing: configuration.target) {
-                questAlarmPlayer.stop()
-                onFinished()
+            switch configuration.missionKind {
+            case .objectHunt, .makeBed:
+                ObjectHuntMissionView(
+                    previewing: configuration.target,
+                    availableTargets: configuration.availableTargets
+                ) {
+                    finishQuest()
+                }
+            case .handstand:
+                HandstandMissionView(previewing: .provisionalDefault) {
+                    finishQuest()
+                }
+                .preferredColorScheme(.dark)
             }
 
             HStack(spacing: 10) {
@@ -3734,6 +4240,11 @@ private struct OnboardingAlarmRehearsalView: View {
         }
     }
 
+    private func finishQuest() {
+        questAlarmPlayer.stop()
+        onFinished()
+    }
+
     private func startQuest() {
         guard phase == .ringing else { return }
         errorMessage = nil
@@ -3746,7 +4257,7 @@ private struct OnboardingAlarmRehearsalView: View {
                 Haptics.impact(.medium)
             } else {
                 phase = .ringing
-                errorMessage = "Camera access is required to try this quest. Enable it in Settings, then return to the test."
+                errorMessage = "Camera access is required to try this Morning Quest. Enable it in Settings, then return to the test."
             }
         }
     }
@@ -3776,7 +4287,10 @@ struct SafeTestAlarmExperienceView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            ObjectHuntMissionView(previewing: configuration.target) {
+            ObjectHuntMissionView(
+                previewing: configuration.target,
+                availableTargets: configuration.availableTargets
+            ) {
                 finishPreview()
             }
 
@@ -3894,7 +4408,7 @@ struct SafeTestAlarmExperienceView: View {
         case .playing:
             "\(Self.volumePercentage)% volume · stops automatically after \(Self.maximumDurationSeconds) seconds · no alarm scheduled"
         case .stopped:
-            "Test sound stopped. The quest preview remains safe to use."
+            "Test sound stopped. The Morning Quest preview remains safe to use."
         case .unavailable:
             "Audio was unavailable. Check the current output; no alarm was scheduled."
         case .mutedForAutomation:
@@ -4007,8 +4521,9 @@ private struct OnboardingQuestTargetChip: View {
                 Spacer(minLength: 10)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(KoalaTypography.style(.headline, weight: .heavy))
+                    .symbolRenderingMode(.monochrome)
                     .foregroundStyle(
-                        isSelected ? KoalaTheme.goodGreen : KoalaTheme.inkMuted.opacity(0.5)
+                        isSelected ? OnboardingTheme.brand : KoalaTheme.inkMuted.opacity(0.5)
                     )
             }
 
@@ -4019,16 +4534,15 @@ private struct OnboardingQuestTargetChip: View {
                 .multilineTextAlignment(.leading)
         }
         .padding(13)
-        .frame(width: 150, alignment: .leading)
-        .frame(minHeight: 96, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
         .background(
-            isSelected ? KoalaTheme.teal.opacity(0.16) : Color.white,
+            isSelected ? OnboardingTheme.brand.opacity(0.13) : Color.white,
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(
-                    isSelected ? KoalaTheme.teal : Color.black.opacity(0.06),
+                    isSelected ? OnboardingTheme.brand : Color.black.opacity(0.06),
                     lineWidth: 1.5
                 )
         }
@@ -4038,12 +4552,13 @@ private struct OnboardingQuestTargetChip: View {
 // Each mood uses its transparent source artboard directly. Talking uses the dedicated
 // head-only artboard so it fills the mascot stage without exposing the master canvas.
 // Animation names match the Rive file exactly, including its spelling.
-enum KoalaCharacterMood: String {
+enum KoalaCharacterMood: String, CaseIterable, Sendable {
     case talking
     case idle
     case sleepy
     case tired
     case victory
+    case plusReveal
     case crying
     case wakeUp
     case proud
@@ -4055,7 +4570,7 @@ enum KoalaCharacterMood: String {
         case .idle: "Koala_Idle"
         case .sleepy: "Koala_sleepy"
         case .tired: "Koala_Tired"
-        case .victory: "Celebration_Victory"
+        case .victory, .plusReveal: "Celebration_Victory"
         case .crying: "Koala_crying"
         case .wakeUp: "Wake_up_morning Scene"
         case .proud: "Proud_ scene"
@@ -4069,7 +4584,7 @@ enum KoalaCharacterMood: String {
         case .idle: "Idle State"
         case .sleepy: "Sleeping State"
         case .tired: "Tired/Exgaysted State"
-        case .victory: "Celebration/Victory"
+        case .victory, .plusReveal: "Celebration/Victory"
         case .crying: "Koala_crying"
         case .wakeUp: "Wake_up_morning Scene"
         case .proud: "Proude_scene"
@@ -4084,6 +4599,7 @@ enum KoalaCharacterMood: String {
         case .sleepy: "Sleepy koala"
         case .tired: "Tired koala"
         case .victory: "Koala celebrating"
+        case .plusReveal: "Koala celebrating with lightning in its eyes"
         case .crying: "Koala showing empathy"
         case .wakeUp: "Koala waking up"
         case .proud: "Proud koala"
@@ -4100,8 +4616,10 @@ enum KoalaCharacterMood: String {
             // The head sits high in its native artboard. This places the visible
             // face on the artboard centerline used by conversation layouts.
             CGSize(width: 0.02, height: 0.08)
-        case .idle, .proud, .wakeUp, .victory:
+        case .idle, .proud, .victory, .plusReveal:
             CGSize(width: 0.037, height: 0)
+        case .wakeUp:
+            CGSize(width: 0.045, height: 0.028)
         case .sleeping:
             CGSize(width: 0.008, height: 0)
         case .sleepy, .tired, .crying:
@@ -4110,14 +4628,21 @@ enum KoalaCharacterMood: String {
     }
 }
 
+enum KoalaRivePlayback: Equatable, Sendable {
+    case loop
+    case oneShot
+}
+
 @MainActor
 final class KoalaRiveDriver: ObservableObject {
+    static let assetName = "project_koala"
+
     let viewModel: RiveViewModel?
 
     init(mood: KoalaCharacterMood) {
         do {
             let model = try RiveModel(
-                fileName: "project_koala",
+                fileName: Self.assetName,
                 extension: ".riv",
                 in: .main,
                 loadCdn: false
@@ -4127,7 +4652,10 @@ final class KoalaRiveDriver: ObservableObject {
                 animationName: mood.animationName,
                 fit: .contain,
                 alignment: .center,
-                autoPlay: false,
+                // The model is constructed before presentation and begins rendering
+                // as soon as its UIKit surface is attached. This avoids a blank first
+                // frame on covers such as active sleep tracking.
+                autoPlay: true,
                 artboardName: mood.artboardName
             )
         } catch {
@@ -4140,11 +4668,20 @@ struct KoalaRiveCharacter: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let mood: KoalaCharacterMood
+    let playback: KoalaRivePlayback
+    let onPlaybackCompleted: (@MainActor () -> Void)?
 
     @StateObject private var driver: KoalaRiveDriver
 
-    init(mood: KoalaCharacterMood, driver: KoalaRiveDriver? = nil) {
+    init(
+        mood: KoalaCharacterMood,
+        playback: KoalaRivePlayback = .loop,
+        driver: KoalaRiveDriver? = nil,
+        onPlaybackCompleted: (@MainActor () -> Void)? = nil
+    ) {
         self.mood = mood
+        self.playback = playback
+        self.onPlaybackCompleted = onPlaybackCompleted
         _driver = StateObject(
             wrappedValue: driver ?? KoalaRiveDriver(mood: mood)
         )
@@ -4157,6 +4694,8 @@ struct KoalaRiveCharacter: View {
                     TransparentRiveView(
                         viewModel: viewModel,
                         mood: mood,
+                        playback: playback,
+                        onPlaybackCompleted: onPlaybackCompleted,
                         reduceMotion: reduceMotion
                     )
                 } else {
@@ -4175,34 +4714,286 @@ struct KoalaRiveCharacter: View {
     }
 }
 
+/// A crop-safe viewport for the vector mascot. Scaling and clipping live in one
+/// component so screens cannot independently shear off the character's head.
+struct KoalaRiveViewport: View {
+    let mood: KoalaCharacterMood
+    var contentScale: CGFloat = 1
+    var verticalOffset: CGFloat = 0
+    var playback: KoalaRivePlayback = .loop
+    var driver: KoalaRiveDriver?
+    var onPlaybackCompleted: (@MainActor () -> Void)?
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                KoalaRiveCharacter(
+                    mood: mood,
+                    playback: playback,
+                    driver: driver,
+                    onPlaybackCompleted: onPlaybackCompleted
+                )
+                .frame(width: geometry.size.width, height: geometry.size.height)
+
+                if mood == .plusReveal {
+                    KoalaPlusRevealEffects()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                }
+            }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .scaleEffect(contentScale)
+                .offset(y: geometry.size.height * verticalOffset)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+    }
+}
+
+/// Keeps the paywall-only eye treatment independent from the shared Rive file.
+/// The coordinates are authored against Celebration_Victory's 842x595 artboard,
+/// then pass through the same contain, optical-center, scale, and crop geometry as Kobi.
+private struct KoalaPlusRevealEffects: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var isRevealed = false
+    @State private var isPulsing = false
+
+    private let artboardSize = CGSize(width: 842, height: 595)
+    private let leftEye = CGPoint(x: 340, y: 285)
+    private let rightEye = CGPoint(x: 441, y: 285)
+    private let sparkLocations = [
+        CGPoint(x: 262, y: 226),
+        CGPoint(x: 542, y: 218),
+        CGPoint(x: 276, y: 382),
+        CGPoint(x: 558, y: 365),
+    ]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let sourceScale = min(
+                geometry.size.width / artboardSize.width,
+                geometry.size.height / artboardSize.height
+            )
+            let renderedSize = CGSize(
+                width: artboardSize.width * sourceScale,
+                height: artboardSize.height * sourceScale
+            )
+            let origin = CGPoint(
+                x: (geometry.size.width - renderedSize.width) / 2
+                    + geometry.size.width * KoalaCharacterMood.plusReveal.visualCenterCorrection.width,
+                y: (geometry.size.height - renderedSize.height) / 2
+                    + geometry.size.height * KoalaCharacterMood.plusReveal.visualCenterCorrection.height
+            )
+            let eyeLocations = [leftEye, rightEye]
+
+            ZStack {
+                ForEach(eyeLocations.indices, id: \.self) { index in
+                    let sourcePoint = eyeLocations[index]
+                    let point = CGPoint(
+                        x: origin.x + sourcePoint.x * sourceScale,
+                        y: origin.y + sourcePoint.y * sourceScale
+                    )
+
+                    ZStack {
+                        Ellipse()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        Color(hex: 0xFFD45C).opacity(0.70),
+                                        Color(hex: 0xFFB82E).opacity(0.24),
+                                        .clear,
+                                    ],
+                                    center: .center,
+                                    startRadius: 0,
+                                    endRadius: max(1, 28 * sourceScale)
+                                )
+                            )
+                            .frame(width: 58 * sourceScale, height: 54 * sourceScale)
+                            .blur(radius: max(1, 5 * sourceScale))
+
+                        KoalaLightningBoltShape()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0xFFF08A), Color(hex: 0xFFB612)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 27 * sourceScale, height: 47 * sourceScale)
+                            .shadow(
+                                color: Color(hex: 0xFFB612).opacity(0.92),
+                                radius: max(1, 7 * sourceScale)
+                            )
+                            .rotationEffect(.degrees(index == 0 ? -7 : 7))
+                    }
+                    .position(point)
+                    .scaleEffect(isRevealed ? (isPulsing ? 1.06 : 0.98) : 0.15)
+                    .opacity(isRevealed ? 1 : 0)
+                }
+
+                ForEach(sparkLocations.indices, id: \.self) { index in
+                    let sourcePoint = sparkLocations[index]
+                    KoalaRevealSparkShape()
+                        .fill(index.isMultiple(of: 2) ? Color(hex: 0xFFF08A) : .white)
+                        .frame(width: 10 * sourceScale, height: 10 * sourceScale)
+                        .position(
+                            x: origin.x + sourcePoint.x * sourceScale,
+                            y: origin.y + sourcePoint.y * sourceScale
+                        )
+                        .scaleEffect(isRevealed ? (isPulsing ? 1.12 : 0.82) : 0.1)
+                        .opacity(isRevealed ? 0.92 : 0)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear(perform: beginReveal)
+        .onChange(of: reduceMotion) { _, _ in
+            beginReveal()
+        }
+    }
+
+    private func beginReveal() {
+        if reduceMotion {
+            isRevealed = true
+            isPulsing = false
+            return
+        }
+
+        isRevealed = false
+        isPulsing = false
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.58).delay(0.12)) {
+            isRevealed = true
+        }
+        withAnimation(.easeInOut(duration: 0.46).repeatForever(autoreverses: true).delay(0.42)) {
+            isPulsing = true
+        }
+    }
+}
+
+private struct KoalaLightningBoltShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.width * 0.57, y: 0))
+        path.addLine(to: CGPoint(x: rect.width * 0.10, y: rect.height * 0.49))
+        path.addLine(to: CGPoint(x: rect.width * 0.43, y: rect.height * 0.49))
+        path.addLine(to: CGPoint(x: rect.width * 0.24, y: rect.height))
+        path.addLine(to: CGPoint(x: rect.width * 0.92, y: rect.height * 0.40))
+        path.addLine(to: CGPoint(x: rect.width * 0.57, y: rect.height * 0.40))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct KoalaRevealSparkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Plays an authored reaction exactly once, then swaps the same render surface
+/// back to Kobi's continuously animated idle artboard.
+struct KoalaRiveTransientViewport: View {
+    let mood: KoalaCharacterMood
+    var contentScale: CGFloat = 1
+    var verticalOffset: CGFloat = 0
+
+    @State private var activeMood: KoalaCharacterMood
+
+    init(
+        mood: KoalaCharacterMood,
+        contentScale: CGFloat = 1,
+        verticalOffset: CGFloat = 0
+    ) {
+        self.mood = mood
+        self.contentScale = contentScale
+        self.verticalOffset = verticalOffset
+        _activeMood = State(initialValue: mood)
+    }
+
+    var body: some View {
+        KoalaRiveViewport(
+            mood: activeMood,
+            contentScale: contentScale,
+            verticalOffset: verticalOffset,
+            playback: activeMood == .idle ? .loop : .oneShot,
+            onPlaybackCompleted: {
+                activeMood = .idle
+            }
+        )
+        .onChange(of: mood) { _, newMood in
+            activeMood = newMood
+        }
+    }
+}
+
+/// Keeps an already-loaded driver connected to a tiny render surface while its
+/// destination cover is closed. The destination can then attach the same vector
+/// model without showing an empty first frame.
+struct KoalaRivePreloader: View {
+    let mood: KoalaCharacterMood
+    let driver: KoalaRiveDriver
+
+    var body: some View {
+        KoalaRiveCharacter(mood: mood, driver: driver)
+            .frame(width: 64, height: 64)
+            .opacity(0.001)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct TransparentRiveView: UIViewRepresentable {
     let viewModel: RiveViewModel
     let mood: KoalaCharacterMood
+    let playback: KoalaRivePlayback
+    let onPlaybackCompleted: (@MainActor () -> Void)?
     let reduceMotion: Bool
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(viewModel: viewModel)
+        Coordinator(
+            viewModel: viewModel,
+            onPlaybackCompleted: onPlaybackCompleted
+        )
     }
 
     func makeUIView(context: Context) -> RiveView {
         let view = viewModel.createRiveView()
+        view.playerDelegate = context.coordinator
         configureTransparency(of: view)
         view.offscreenBehavior = .playAndNoDraw
         view.drawOptimization = .drawOnChanged
-        context.coordinator.play(mood, reduceMotion: reduceMotion)
+        context.coordinator.play(
+            mood,
+            playback: playback,
+            reduceMotion: reduceMotion
+        )
+        view.setNeedsDisplay()
         return view
     }
 
     func updateUIView(_ view: RiveView, context: Context) {
         configureTransparency(of: view)
         viewModel.update(view: view)
-        context.coordinator.play(mood, reduceMotion: reduceMotion)
+        view.playerDelegate = context.coordinator
+        context.coordinator.onPlaybackCompleted = onPlaybackCompleted
+        context.coordinator.play(
+            mood,
+            playback: playback,
+            reduceMotion: reduceMotion
+        )
     }
 
     static func dismantleUIView(_ view: RiveView, coordinator: Coordinator) {
         view.backgroundColor = .clear
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        coordinator.stop()
+        coordinator.stop(view: view)
     }
 
     private func configureTransparency(of view: RiveView) {
@@ -4214,32 +5005,66 @@ private struct TransparentRiveView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator {
+    final class Coordinator: NSObject, RivePlayerDelegate {
         private let viewModel: RiveViewModel
         private var activeMood: KoalaCharacterMood?
+        private var activePlayback: KoalaRivePlayback?
         private var activeReduceMotion: Bool?
+        private var requestedMood: KoalaCharacterMood?
+        private var requestedPlayback: KoalaRivePlayback?
+        private var requestedReduceMotion: Bool?
         private var activationTask: Task<Void, Never>?
+        private var deliveredOneShotCompletion = false
+        var onPlaybackCompleted: (@MainActor () -> Void)?
 
-        init(viewModel: RiveViewModel) {
+        init(
+            viewModel: RiveViewModel,
+            onPlaybackCompleted: (@MainActor () -> Void)?
+        ) {
             self.viewModel = viewModel
+            self.onPlaybackCompleted = onPlaybackCompleted
         }
 
-        func play(_ mood: KoalaCharacterMood, reduceMotion: Bool) {
-            guard mood != activeMood || reduceMotion != activeReduceMotion else { return }
+        func play(
+            _ mood: KoalaCharacterMood,
+            playback: KoalaRivePlayback,
+            reduceMotion: Bool
+        ) {
+            let needsPlaybackRecovery =
+                !reduceMotion
+                && mood == activeMood
+                && !viewModel.isPlaying
+            guard mood != activeMood
+                || playback != activePlayback
+                || reduceMotion != activeReduceMotion
+                || needsPlaybackRecovery
+            else {
+                return
+            }
+            guard mood != requestedMood
+                || playback != requestedPlayback
+                || reduceMotion != requestedReduceMotion
+            else {
+                return
+            }
+
             let isInitialActivation = activeMood == nil
-            activeMood = mood
-            activeReduceMotion = reduceMotion
+            requestedMood = mood
+            requestedPlayback = playback
+            requestedReduceMotion = reduceMotion
             activationTask?.cancel()
 
             // The driver constructs its view model with the initial artboard and
             // animation already selected. Start that first frame synchronously so
             // callers never need a static character while Rive catches up.
             if isInitialActivation {
-                if reduceMotion {
-                    viewModel.pause()
-                } else {
-                    viewModel.play(loop: .loop)
-                }
+                activeMood = mood
+                activePlayback = playback
+                activeReduceMotion = reduceMotion
+                requestedMood = nil
+                requestedPlayback = nil
+                requestedReduceMotion = nil
+                startPlayback(playback, reduceMotion: reduceMotion)
                 return
             }
 
@@ -4252,21 +5077,102 @@ private struct TransparentRiveView: UIViewRepresentable {
                         animationName: mood.animationName
                     )
                 } catch {
+                    requestedMood = nil
+                    requestedPlayback = nil
+                    requestedReduceMotion = nil
+                    recoverToIdle(reduceMotion: reduceMotion)
                     return
                 }
-                if reduceMotion {
-                    viewModel.pause()
+                activeMood = mood
+                activePlayback = playback
+                activeReduceMotion = reduceMotion
+                requestedMood = nil
+                requestedPlayback = nil
+                requestedReduceMotion = nil
+                startPlayback(playback, reduceMotion: reduceMotion)
+            }
+        }
+
+        private func startPlayback(
+            _ playback: KoalaRivePlayback,
+            reduceMotion: Bool
+        ) {
+            deliveredOneShotCompletion = false
+            if reduceMotion {
+                viewModel.pause()
+                return
+            }
+
+            switch playback {
+            case .loop:
+                viewModel.play(loop: .loop)
+            case .oneShot:
+                viewModel.reset()
+                viewModel.play(loop: .oneShot)
+            }
+        }
+
+        private func recoverToIdle(reduceMotion: Bool) {
+            do {
+                try viewModel.configureModel(
+                    artboardName: KoalaCharacterMood.idle.artboardName,
+                    animationName: KoalaCharacterMood.idle.animationName
+                )
+                activeMood = .idle
+                activePlayback = .loop
+                activeReduceMotion = reduceMotion
+                startPlayback(.loop, reduceMotion: reduceMotion)
+            } catch {
+                activeMood = nil
+                activePlayback = nil
+                activeReduceMotion = nil
+            }
+        }
+
+        nonisolated func player(playedWithModel riveModel: RiveModel?) { }
+
+        nonisolated func player(pausedWithModel riveModel: RiveModel?) {
+            Task { @MainActor [weak self] in
+                self?.handlePlaybackPause()
+            }
+        }
+
+        private func handlePlaybackPause() {
+            guard activePlayback == .oneShot,
+                  activeReduceMotion == false,
+                  !deliveredOneShotCompletion else {
+                return
+            }
+            deliveredOneShotCompletion = true
+
+            Task { @MainActor [weak self] in
+                await Task.yield()
+                guard let self else { return }
+                if let onPlaybackCompleted {
+                    onPlaybackCompleted()
                 } else {
-                    viewModel.play(loop: .loop)
+                    recoverToIdle(reduceMotion: false)
                 }
             }
         }
 
-        func stop() {
+        nonisolated func player(loopedWithModel riveModel: RiveModel?, type: Int) { }
+        nonisolated func player(stoppedWithModel riveModel: RiveModel?) { }
+        nonisolated func player(didAdvanceby seconds: Double, riveModel: RiveModel?) { }
+
+        func stop(view: RiveView) {
             activationTask?.cancel()
             activationTask = nil
+            requestedMood = nil
+            requestedPlayback = nil
+            requestedReduceMotion = nil
             activeMood = nil
+            activePlayback = nil
             activeReduceMotion = nil
+
+            // A preloaded driver can be reattached to its destination before SwiftUI
+            // dismantles the old surface. Never deregister the newer live surface.
+            guard viewModel.riveView === view else { return }
             viewModel.stop()
             viewModel.deregisterView()
         }
@@ -4284,7 +5190,7 @@ private struct OnboardingMascotStage: View {
     @State private var isGlimmering = false
 
     private var characterScale: CGFloat {
-        size < 130 ? 2.15 : 1.72
+        size < 130 ? 1.92 : 1.55
     }
 
     var body: some View {
@@ -4307,13 +5213,12 @@ private struct OnboardingMascotStage: View {
                 .blur(radius: max(4, size * 0.035))
                 .offset(y: size * 0.40)
 
-            ZStack {
-                KoalaRiveCharacter(mood: mood)
-                    .frame(width: size * 1.34, height: size * 0.96)
-                    .scaleEffect(characterScale)
-            }
+            KoalaRiveViewport(
+                mood: mood,
+                contentScale: characterScale,
+                verticalOffset: 0.045
+            )
             .frame(width: size * 1.34, height: size * 0.96)
-            .clipped()
             .shadow(color: Color.black.opacity(0.13), radius: max(7, size * 0.055), y: max(5, size * 0.035))
 
             Image(systemName: "sparkles")
@@ -4346,26 +5251,38 @@ private struct OnboardingPlanBuildHero: View {
 
     let progress: Double
     let accent: Color
+    let secondaryAccent: Color
 
     @State private var isPulsing = false
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(accent.opacity(0.06))
-                .shadow(color: accent.opacity(0.16), radius: 26, y: 14)
+                .fill(
+                    LinearGradient(
+                        colors: [KoalaTheme.cardSurface, secondaryAccent.opacity(0.18)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .shadow(color: accent.opacity(0.18), radius: 24, y: 13)
 
             Circle()
-                .stroke(Color.white.opacity(0.82), lineWidth: 13)
+                .stroke(KoalaTheme.cardTrack, lineWidth: 11)
 
             Circle()
                 .trim(from: 0, to: CGFloat(max(0.025, progress)))
                 .stroke(
                     AngularGradient(
-                        colors: [accent, KoalaTheme.teal, KoalaTheme.lavender, accent],
+                        colors: [
+                            secondaryAccent.opacity(0.48),
+                            accent,
+                            secondaryAccent,
+                            accent,
+                        ],
                         center: .center
                     ),
-                    style: StrokeStyle(lineWidth: 13, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 11, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
                 .animation(
@@ -4373,27 +5290,29 @@ private struct OnboardingPlanBuildHero: View {
                     value: progress
                 )
 
-            ZStack {
-                KoalaRiveCharacter(mood: .talking)
-                    .frame(width: 154, height: 132)
-                    .scaleEffect(1.70)
-                    .offset(x: 10, y: 12)
-            }
-            .frame(width: 160, height: 138)
-            .clipped()
-            .shadow(color: Color.black.opacity(0.12), radius: 8, y: 6)
-
-            Text("\(Int(progress * 100))%")
+            KoalaRiveViewport(
+                mood: hasCompleted ? .victory : .idle,
+                contentScale: 1.62,
+                verticalOffset: 0.035
+            )
+            .id(hasCompleted)
+            .frame(width: 150, height: 132)
+            .shadow(color: secondaryAccent.opacity(0.26), radius: 14, y: 8)
+            .accessibilityHidden(true)
+        }
+        .frame(width: 168, height: 168)
+        .overlay(alignment: .bottom) {
+            Text("\(Int((progress * 100).rounded()))%")
                 .font(KoalaTypography.style(.caption, weight: .black))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: progress))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 13)
                 .padding(.vertical, 7)
                 .background(Color(hex: 0x191A20), in: Capsule())
-                .offset(y: 88)
+                .offset(y: 12)
         }
-        .frame(width: 190, height: 190)
+        .padding(.bottom, 12)
         .scaleEffect(reduceMotion ? 1 : (isPulsing ? 1.02 : 0.98))
         .onAppear {
             guard !reduceMotion else { return }
@@ -4403,6 +5322,10 @@ private struct OnboardingPlanBuildHero: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Personalizing plan, \(Int(progress * 100)) percent")
+    }
+
+    private var hasCompleted: Bool {
+        progress >= 0.999
     }
 }
 
@@ -4490,9 +5413,9 @@ private struct OnboardingPhaseChip: View {
 
 private struct OnboardingRoadmapCard: View {
     private let phases: [(String, String, String, String, Color)] = [
-        ("Days 1–7", "Reset the loop", "Set the window, wind down, and get out of bed.", "arrow.counterclockwise", KoalaTheme.teal),
-        ("Days 8–14", "Stabilize your rhythm", "Use your sleep patterns to make the plan easier.", "waveform.path.ecg", KoalaTheme.sky),
-        ("Days 15–21", "Lock it in", "Repeat the wins until they become your normal.", "checkmark.seal.fill", KoalaTheme.goodGreen)
+        ("Days 1–7", "Reset the loop", "Set your sleep window.", "arrow.counterclockwise", KoalaTheme.teal),
+        ("Days 8–14", "Stabilize your rhythm", "Adjust from your patterns.", "waveform.path.ecg", KoalaTheme.sky),
+        ("Days 15–21", "Lock it in", "Repeat what works.", "checkmark.seal.fill", KoalaTheme.goodGreen)
     ]
 
     var body: some View {
@@ -4597,17 +5520,14 @@ private struct CommitmentSignaturePad: View {
             .accessibilityHint("Draw your signature in this box")
             .accessibilityIdentifier("onboarding.commitment-signature")
 
-            HStack {
-                Label(
-                    isSigned ? "Promise signed" : "Draw your signature",
-                    systemImage: isSigned ? "checkmark.seal.fill" : "pencil.line"
-                )
-                .font(KoalaTypography.style(.subheadline, weight: .bold))
-                .foregroundStyle(isSigned ? KoalaTheme.goodGreen : KoalaTheme.inkSub)
+            if isSigned {
+                HStack {
+                    Label("Promise signed", systemImage: "checkmark.seal.fill")
+                        .font(KoalaTypography.style(.subheadline, weight: .bold))
+                        .foregroundStyle(KoalaTheme.goodGreen)
 
-                Spacer()
+                    Spacer()
 
-                if isSigned {
                     Button("Clear") {
                         strokes = []
                         activePoints = []
@@ -4617,8 +5537,8 @@ private struct CommitmentSignaturePad: View {
                     .font(KoalaTypography.style(.subheadline, weight: .bold))
                     .foregroundStyle(KoalaTheme.iris)
                 }
+                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)
         }
     }
 
@@ -4655,12 +5575,6 @@ private struct OnboardingPlanRevealCard: View {
                         .foregroundStyle(KoalaTheme.ink)
                 }
                 Spacer()
-                Text("READY")
-                    .font(KoalaTypography.style(.caption2, weight: .black))
-                    .foregroundStyle(KoalaTheme.goodGreen)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .background(KoalaTheme.goodGreen.opacity(0.12), in: Capsule())
             }
 
             OnboardingPlanPhaseRow(
@@ -4668,21 +5582,21 @@ private struct OnboardingPlanRevealCard: View {
                 title: "Reset the loop",
                 detail: firstHabit,
                 symbol: "moon.stars.fill",
-                tint: KoalaTheme.lavender
+                tint: OnboardingTheme.brand
             )
             OnboardingPlanPhaseRow(
                 dayRange: "8–14",
                 title: "Stabilize your rhythm",
-                detail: "Use nightly patterns to tune the plan",
+                detail: nil,
                 symbol: "waveform.path.ecg",
-                tint: KoalaTheme.sky
+                tint: OnboardingTheme.brand
             )
             OnboardingPlanPhaseRow(
                 dayRange: "15–21",
                 title: "Lock it in",
-                detail: "Repeat the nights and mornings that work",
+                detail: nil,
                 symbol: "checkmark.seal.fill",
-                tint: KoalaTheme.goodGreen
+                tint: OnboardingTheme.success
             )
 
         }
@@ -4696,7 +5610,7 @@ private struct OnboardingPlanRevealCard: View {
 private struct OnboardingPlanPhaseRow: View {
     let dayRange: String
     let title: String
-    let detail: String
+    let detail: String?
     let symbol: String
     let tint: Color
 
@@ -4716,14 +5630,275 @@ private struct OnboardingPlanPhaseRow: View {
                 Text(title)
                     .font(KoalaTypography.style(.subheadline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
-                Text(detail)
-                    .font(KoalaTypography.style(.caption, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail)
+                        .font(KoalaTypography.style(.caption, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Spacer(minLength: 0)
         }
+    }
+}
+
+private struct OnboardingMorningPlanDay: Identifiable {
+    let id: Int
+    let symbol: String
+    let spokenName: String
+    let isSelected: Bool
+}
+
+private struct OnboardingSleepingPlanHero: View {
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(KoalaTheme.iris.opacity(0.09))
+                .frame(width: 188, height: 188)
+                .blur(radius: 24)
+
+            Image(systemName: "moon.fill")
+                .font(KoalaTypography.system(size: 17, weight: .bold))
+                .foregroundStyle(KoalaTheme.lavender)
+                .offset(x: -91, y: -37)
+
+            Image(systemName: "sparkle")
+                .font(KoalaTypography.system(size: 8, weight: .bold))
+                .foregroundStyle(KoalaTheme.iris.opacity(0.68))
+                .offset(x: 92, y: -20)
+
+            Circle()
+                .fill(KoalaTheme.iris.opacity(0.74))
+                .frame(width: 4, height: 4)
+                .offset(x: -105, y: 17)
+
+            Ellipse()
+                .fill(Color.black.opacity(0.12))
+                .frame(width: 118, height: 13)
+                .blur(radius: 5)
+                .offset(y: 49)
+
+            KoalaRiveViewport(
+                mood: .sleeping,
+                contentScale: 1.48,
+                verticalOffset: 0.045
+            )
+            .frame(width: 220, height: 132)
+            .shadow(color: Color.black.opacity(0.10), radius: 16, y: 8)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 110)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Kobi sleeping peacefully")
+        .accessibilityIdentifier("onboarding.morning-plan.sleeping-kobi")
+    }
+}
+
+private struct OnboardingMorningPlanFacts: View {
+    let sleepWindow: String
+    let wakeTime: String
+    let wakeQuest: String
+    let alarmSound: String
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 8) {
+            OnboardingMorningPlanFactChip(
+                symbol: "timer",
+                value: "\(sleepWindow) sleep"
+            )
+            OnboardingMorningPlanFactChip(
+                symbol: "sunrise.fill",
+                value: wakeTime
+            )
+            OnboardingMorningPlanFactChip(
+                symbol: "bell.badge.fill",
+                value: wakeQuest
+            )
+            OnboardingMorningPlanFactChip(
+                symbol: "waveform",
+                value: alarmSound
+            )
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "Sleep window \(sleepWindow). Wake-up \(wakeTime). Morning Quest \(wakeQuest). Alarm sound \(alarmSound)."
+        )
+    }
+}
+
+private struct OnboardingMorningPlanFactChip: View {
+    let symbol: String
+    let value: String
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
+                .foregroundStyle(OnboardingTheme.brand)
+
+            Text(value)
+                .font(KoalaTypography.style(.subheadline, weight: .semibold))
+                .foregroundStyle(KoalaTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 42)
+        .background(Color.white.opacity(0.72), in: Capsule())
+        .overlay {
+            Capsule()
+                .stroke(Color.white.opacity(0.94), lineWidth: 1)
+            }
+    }
+}
+
+private struct OnboardingWeeklyRhythmCard: View {
+    let selectedDayCount: Int
+    let days: [OnboardingMorningPlanDay]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 6) {
+                Text("Rise and repeat.")
+                    .font(KoalaTypography.style(.title2, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.ink)
+
+                Text(repeatDetail)
+                    .font(KoalaTypography.system(size: 14, weight: .semibold))
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.86)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(days) { day in
+                    Text(day.symbol)
+                        .font(KoalaTypography.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(day.isSelected ? KoalaTheme.ink : KoalaTheme.inkMuted)
+                        .frame(width: 18, height: 18)
+                        .background(
+                            day.isSelected ? OnboardingTheme.brand.opacity(0.10) : KoalaTheme.cardTrack,
+                            in: Circle()
+                        )
+                        .overlay {
+                            Circle()
+                                .stroke(
+                                    day.isSelected
+                                        ? KoalaTheme.iris
+                                        : KoalaTheme.inkMuted.opacity(0.20),
+                                    lineWidth: day.isSelected ? 2 : 1
+                                )
+                        }
+                        .accessibilityLabel(day.spokenName)
+                        .accessibilityValue(day.isSelected ? "Alarm on" : "Alarm off")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .padding(16)
+        .background(OnboardingTheme.surface, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(Color.white.opacity(0.90), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.08), radius: 16, y: 9)
+        .accessibilityIdentifier("onboarding.morning-plan.rhythm")
+    }
+
+    private var repeatDetail: String {
+        if selectedDayCount == 1 {
+            return "One wake-up each week. Build the streak."
+        }
+        return "\(selectedDayCount) wake-ups each week. Build the streak."
+    }
+}
+
+private struct OnboardingMorningTimelineCard: View {
+    let wakeTime: String
+    let wakeQuest: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("HERE’S TOMORROW")
+                .font(KoalaTypography.style(.caption, weight: .black))
+                .tracking(1.05)
+                .foregroundStyle(OnboardingTheme.brand)
+
+            VStack(spacing: 0) {
+                OnboardingMorningTimelineRow(
+                    symbol: "bell.fill",
+                    tint: OnboardingTheme.brand,
+                    title: "\(wakeTime) — Alarm rings",
+                    isLast: false
+                )
+                OnboardingMorningTimelineRow(
+                    symbol: "figure.run",
+                    tint: KoalaTheme.ink,
+                    title: "Complete \(wakeQuest)",
+                    isLast: false
+                )
+                OnboardingMorningTimelineRow(
+                    symbol: "checkmark",
+                    tint: OnboardingTheme.success,
+                    title: "You’re up. Day started.",
+                    isLast: true
+                )
+            }
+        }
+        .padding(16)
+        .background(OnboardingTheme.surface, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(Color.white.opacity(0.90), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.08), radius: 16, y: 9)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("onboarding.morning-plan.timeline")
+    }
+}
+
+private struct OnboardingMorningTimelineRow: View {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let isLast: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 13) {
+            ZStack(alignment: .top) {
+                if !isLast {
+                    Rectangle()
+                        .fill(KoalaTheme.cardTrack)
+                        .frame(width: 2, height: 35)
+                        .offset(y: 31)
+                }
+
+                Image(systemName: symbol)
+                    .font(KoalaTypography.style(.subheadline, weight: .black))
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+                    .background(tint.opacity(0.12), in: Circle())
+            }
+            .frame(width: 36)
+
+            Text(title)
+                .font(KoalaTypography.style(.headline, weight: .semibold))
+                .foregroundStyle(KoalaTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 7)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, isLast ? 0 : 9)
     }
 }
 
@@ -4737,10 +5912,10 @@ private struct OnboardingAmbientBackground: View {
 
     var body: some View {
         ZStack {
-            KoalaTheme.gamifiedCanvas
+            OnboardingTheme.canvas
 
             Circle()
-                .fill(palette.accent.opacity(0.16))
+                .fill(palette.accent.opacity(0.10))
                 .frame(width: 320, height: 320)
                 .blur(radius: 28)
                 .offset(
@@ -4749,7 +5924,7 @@ private struct OnboardingAmbientBackground: View {
                 )
 
             Circle()
-                .fill(palette.secondaryAccent.opacity(0.13))
+                .fill(palette.secondaryAccent.opacity(0.08))
                 .frame(width: 260, height: 260)
                 .blur(radius: 34)
                 .offset(
@@ -4760,7 +5935,11 @@ private struct OnboardingAmbientBackground: View {
             ForEach(0..<7, id: \.self) { index in
                 Image(systemName: index.isMultiple(of: 2) ? "sparkle" : "circle.fill")
                     .font(KoalaTypography.system(size: index.isMultiple(of: 2) ? 10 : 4, weight: .bold))
-                    .foregroundStyle(index.isMultiple(of: 3) ? palette.accent.opacity(0.28) : palette.secondaryAccent.opacity(0.24))
+                    .foregroundStyle(
+                        index.isMultiple(of: 3)
+                            ? palette.accent.opacity(0.18)
+                            : palette.secondaryAccent.opacity(0.13)
+                    )
                     .offset(
                         x: CGFloat((index * 67 + sceneID * 19) % 330) - 165,
                         y: CGFloat((index * 113 + sceneID * 31) % 660) - 330
@@ -4864,172 +6043,10 @@ private struct OnboardingLoopCard: View {
     }
 }
 
-private struct OnboardingSleepTrackingPreview: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let stageWidths: [CGFloat] = [0.12, 0.21, 0.10, 0.27, 0.14, 0.16]
-    @State private var isVisible = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 18) {
-                ZStack {
-                    Circle()
-                        .stroke(KoalaTheme.cardTrack, lineWidth: 11)
-
-                    Circle()
-                        .trim(from: 0, to: isVisible ? 0.84 : 0.03)
-                        .stroke(
-                            AngularGradient(
-                                colors: [KoalaTheme.teal, KoalaTheme.goodGreen, KoalaTheme.teal],
-                                center: .center
-                            ),
-                            style: StrokeStyle(lineWidth: 11, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-
-                    VStack(spacing: 0) {
-                        Text("84")
-                            .font(KoalaTypography.system(size: 31, weight: .black, design: .rounded))
-                            .foregroundStyle(KoalaTheme.goodGreen)
-                            .contentTransition(.numericText())
-                        Text("REST")
-                            .font(KoalaTypography.style(.caption2, weight: .black))
-                            .tracking(0.8)
-                            .foregroundStyle(KoalaTheme.inkMuted)
-                    }
-                }
-                .frame(width: 112, height: 112)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("LAST NIGHT")
-                        .font(KoalaTypography.style(.caption, weight: .black))
-                        .tracking(0.8)
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                    Text("7h 42m")
-                        .font(KoalaTypography.system(size: 31, weight: .black, design: .rounded))
-                        .foregroundStyle(KoalaTheme.ink)
-                    Text("Estimated asleep")
-                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                }
-
-                Spacer()
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("SLEEP RHYTHM")
-                        .font(KoalaTypography.style(.caption2, weight: .black))
-                        .tracking(0.8)
-                        .foregroundStyle(KoalaTheme.inkMuted)
-                    Spacer()
-                    Text("11:18 PM – 7:12 AM")
-                        .font(KoalaTypography.style(.caption, weight: .bold))
-                        .foregroundStyle(KoalaTheme.inkSub)
-                }
-
-                GeometryReader { proxy in
-                    HStack(spacing: 3) {
-                        ForEach(Array(stageWidths.enumerated()), id: \.offset) { index, fraction in
-                            Capsule()
-                                .fill(stageColor(index))
-                                .frame(width: max(5, proxy.size.width * fraction - 3))
-                                .scaleEffect(x: isVisible ? 1 : 0.05, anchor: .leading)
-                                .animation(
-                                    reduceMotion
-                                        ? nil
-                                        : .spring(response: 0.62, dampingFraction: 0.78)
-                                            .delay(Double(index) * 0.07),
-                                    value: isVisible
-                                )
-                        }
-                    }
-                }
-                .frame(height: 22)
-
-                HStack(spacing: 15) {
-                    stageLegend("Deep", tint: KoalaTheme.iris)
-                    stageLegend("Light", tint: KoalaTheme.teal)
-                    stageLegend("Awake", tint: KoalaTheme.amber)
-                }
-            }
-            .padding(15)
-            .background(KoalaTheme.cardTrack.opacity(0.48), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            HStack(spacing: 8) {
-                OnboardingMetricPill(symbol: "waveform", value: "2", label: "Sounds", tint: KoalaTheme.sky)
-                OnboardingMetricPill(symbol: "moon.zzz.fill", value: "1h 36m", label: "Deep", tint: KoalaTheme.iris)
-                OnboardingMetricPill(symbol: "arrow.up.right", value: "+9", label: "Trend", tint: KoalaTheme.goodGreen)
-            }
-        }
-        .padding(20)
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(Color.white.opacity(0.96), lineWidth: 1)
-        }
-        .shadow(color: Color.black.opacity(0.07), radius: 20, y: 11)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.8)) {
-                isVisible = true
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example sleep report: rest score 84, 7 hours 42 minutes estimated asleep, 1 hour 36 minutes deep sleep, 2 sounds, trend up 9 points.")
-    }
-
-    private func stageColor(_ index: Int) -> Color {
-        switch index {
-        case 0, 3:
-            KoalaTheme.iris
-        case 2:
-            KoalaTheme.amber
-        default:
-            KoalaTheme.teal
-        }
-    }
-
-    private func stageLegend(_ title: String, tint: Color) -> some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(tint)
-                .frame(width: 7, height: 7)
-            Text(title)
-                .font(KoalaTypography.style(.caption2, weight: .bold))
-                .foregroundStyle(KoalaTheme.inkSub)
-        }
-    }
-}
-
-private struct OnboardingMetricPill: View {
-    let symbol: String
-    let value: String
-    let label: String
-    let tint: Color
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol)
-                .font(KoalaTypography.style(.caption, weight: .heavy))
-                .foregroundStyle(tint)
-            Text(value)
-                .font(KoalaTypography.style(.caption, weight: .black))
-                .foregroundStyle(KoalaTheme.ink)
-            Text(label)
-                .font(KoalaTypography.style(.caption2, weight: .semibold))
-                .foregroundStyle(KoalaTheme.inkMuted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(KoalaTheme.cardTrack.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-}
-
 private struct OnboardingPromiseRow: View {
     let symbol: String
     let title: String
-    let detail: String
+    let detail: String?
     let tint: Color
 
     var body: some View {
@@ -5044,9 +6061,11 @@ private struct OnboardingPromiseRow: View {
                 Text(title)
                     .font(KoalaTypography.style(.headline, weight: .heavy))
                     .foregroundStyle(KoalaTheme.ink)
-                Text(detail)
-                    .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                    .foregroundStyle(KoalaTheme.inkSub)
+                if let detail {
+                    Text(detail)
+                        .font(KoalaTypography.style(.subheadline, weight: .semibold))
+                        .foregroundStyle(KoalaTheme.inkSub)
+                }
             }
 
             Spacer()
@@ -5148,7 +6167,11 @@ private struct OnboardingQuestPreview: View {
                     Text(isMatched ? "\(target.displayName) found" : target.questPrompt)
                         .font(KoalaTypography.style(.headline, weight: .heavy))
                         .foregroundStyle(KoalaTheme.ink)
-                    Text(isMatched ? "Quest complete. Your alarm can stop." : "Point the camera at the object to prove you’re up.")
+                    Text(
+                        isMatched
+                            ? "Morning Quest complete. Your alarm can stop."
+                            : "Point the camera at the object to prove you’re up."
+                    )
                         .font(KoalaTypography.style(.caption, weight: .semibold))
                         .foregroundStyle(KoalaTheme.inkSub)
                         .fixedSize(horizontal: false, vertical: true)
@@ -5186,47 +6209,111 @@ private struct OnboardingQuestPreview: View {
     }
 }
 
-private struct BuildingPlanRow: View {
+private struct OnboardingAnswerAnalysisChecklist: View {
+    let progress: Double
+    let accent: Color
+    let secondaryAccent: Color
+
+    var body: some View {
+        VStack(spacing: 12) {
+            OnboardingAnswerAnalysisRow(
+                title: "Profile",
+                symbol: "person.crop.circle.fill",
+                progress: segmentProgress(from: 0.04, to: 0.34),
+                identifier: "onboarding.answer-analysis.profile",
+                accent: accent,
+                secondaryAccent: secondaryAccent
+            )
+            OnboardingAnswerAnalysisRow(
+                title: "Goals",
+                symbol: "scope",
+                progress: segmentProgress(from: 0.20, to: 0.68),
+                identifier: "onboarding.answer-analysis.goals",
+                accent: accent,
+                secondaryAccent: secondaryAccent
+            )
+            OnboardingAnswerAnalysisRow(
+                title: "Morning plan",
+                symbol: "sunrise.fill",
+                progress: segmentProgress(from: 0.52, to: 1),
+                identifier: "onboarding.answer-analysis.plan",
+                accent: accent,
+                secondaryAccent: secondaryAccent
+            )
+        }
+    }
+
+    private func segmentProgress(from start: Double, to end: Double) -> Double {
+        guard end > start else { return progress >= end ? 1 : 0 }
+        return min(max((progress - start) / (end - start), 0), 1)
+    }
+}
+
+private struct OnboardingAnswerAnalysisRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
     let symbol: String
-    let delay: Double
-    @State private var isVisible = false
+    let progress: Double
+    let identifier: String
+    let accent: Color
+    let secondaryAccent: Color
 
     var body: some View {
-        HStack(spacing: 13) {
-            Image(systemName: symbol)
-                .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                .foregroundStyle(KoalaTheme.iris)
-                .frame(width: 36, height: 36)
-                .background(KoalaTheme.iris.opacity(0.12), in: Circle())
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(KoalaTypography.style(.subheadline, weight: .black))
+                    .foregroundStyle(accent)
+                    .frame(width: 32, height: 32)
+                    .background(secondaryAccent.opacity(0.15), in: Circle())
 
-            Text(title)
-                .font(KoalaTypography.style(.subheadline, weight: .heavy))
-                .foregroundStyle(KoalaTheme.ink)
+                Text(title)
+                    .font(KoalaTypography.style(.subheadline, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.ink)
 
-            Spacer()
+                Spacer()
 
-            Image(systemName: "checkmark.circle.fill")
-                .font(KoalaTypography.style(.title3))
-                .foregroundStyle(KoalaTheme.goodGreen)
-                .scaleEffect(isVisible ? 1 : 0.35)
-                .opacity(isVisible ? 1 : 0)
-        }
-        .padding(10)
-        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .offset(y: isVisible ? 0 : 8)
-        .opacity(isVisible ? 1 : 0)
-        .task {
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            withAnimation(
-                reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.7)
-            ) {
-                isVisible = true
+                Text("\(percentage)%")
+                    .font(KoalaTypography.style(.subheadline, weight: .black))
+                    .monospacedDigit()
+                    .foregroundStyle(progress >= 1 ? accent : KoalaTheme.inkSub)
+                    .contentTransition(.numericText(value: progress))
             }
+
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(KoalaTheme.cardTrack)
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [accent, secondaryAccent],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: proxy.size.width * CGFloat(progress))
+                    }
+                    .clipShape(Capsule())
+            }
+            .frame(height: 9)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.84),
+                value: progress
+            )
         }
+        .padding(14)
+        .background(KoalaTheme.cardSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .shadow(color: Color.black.opacity(0.055), radius: 13, y: 7)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(percentage) percent")
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var percentage: Int {
+        Int((progress * 100).rounded())
     }
 }
 
@@ -5254,16 +6341,103 @@ private struct OnboardingPressButtonStyle: ButtonStyle {
     }
 }
 
+enum SleepScheduleDialAppearance {
+    case night
+    case light
+}
+
+struct OnboardingTimeScroller: View {
+    @Environment(\.calendar) private var calendar
+
+    @Binding var selection: Date
+    let accessibilityLabel: String
+
+    private var hour: Int {
+        calendar.component(.hour, from: selection)
+    }
+
+    private var minute: Int {
+        calendar.component(.minute, from: selection)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Picker("Hour", selection: hourBinding) {
+                ForEach(0..<24, id: \.self) { value in
+                    Text(String(format: "%02d", value))
+                        .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
+                        .tag(value)
+                }
+            }
+            .pickerStyle(.wheel)
+            .labelsHidden()
+            .frame(width: 108)
+            .clipped()
+            .accessibilityLabel("Hour")
+
+            Text(":")
+                .font(KoalaTypography.system(size: 34, weight: .black, design: .rounded))
+                .foregroundStyle(KoalaTheme.ink)
+                .accessibilityHidden(true)
+
+            Picker("Minute", selection: minuteBinding) {
+                ForEach(0..<60, id: \.self) { value in
+                    Text(String(format: "%02d", value))
+                        .font(KoalaTypography.system(size: 30, weight: .heavy, design: .rounded))
+                        .tag(value)
+                }
+            }
+            .pickerStyle(.wheel)
+            .labelsHidden()
+            .frame(width: 108)
+            .clipped()
+            .accessibilityLabel("Minute")
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 230)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(selection.koalaTimeLabel())
+        .accessibilityIdentifier("onboarding.usual-wake-time-scroller")
+    }
+
+    private var hourBinding: Binding<Int> {
+        Binding(
+            get: { hour },
+            set: { setTime(hour: $0, minute: minute) }
+        )
+    }
+
+    private var minuteBinding: Binding<Int> {
+        Binding(
+            get: { minute },
+            set: { setTime(hour: hour, minute: $0) }
+        )
+    }
+
+    private func setTime(hour: Int, minute: Int) {
+        selection = calendar.date(
+            bySettingHour: hour,
+            minute: minute,
+            second: 0,
+            of: selection
+        ) ?? selection
+    }
+}
+
 struct SleepScheduleDial: View {
     @Binding var bedtime: Date
     @Binding var wakeTime: Date
     let sleepGoalText: String
+    var wakeTimeIsEditable = true
+    var appearance: SleepScheduleDialAppearance = .night
 
     private let ringWidth: CGFloat = 34
     private let centerYOffset: CGFloat = 18
     private let radiusMultiplier: CGFloat = 0.32
     private let snapMinutes = 15
     @State private var lastHapticMinute: Int?
+    @State private var windowDragOrigin: SleepScheduleWindowDragOrigin?
 
     private var bedtimeMinutes: Int {
         Self.minutesSinceMidnight(bedtime)
@@ -5278,41 +6452,66 @@ struct SleepScheduleDial: View {
             let size = min(proxy.size.width, proxy.size.height)
             let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2 + centerYOffset)
             let radius = size * radiusMultiplier
+            let scheduleArc = SleepScheduleArc(
+                startMinutes: bedtimeMinutes,
+                endMinutes: wakeMinutes,
+                centerYOffset: centerYOffset,
+                radiusMultiplier: radiusMultiplier
+            )
 
             ZStack {
                 SleepScheduleTrack(centerYOffset: centerYOffset, radiusMultiplier: radiusMultiplier)
-                    .stroke(Color.white.opacity(0.15), style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .stroke(
+                        appearance == .night
+                            ? Color.white.opacity(0.15)
+                            : KoalaTheme.ink.opacity(0.08),
+                        style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
+                    )
 
-                SleepScheduleArc(
-                    startMinutes: bedtimeMinutes,
-                    endMinutes: wakeMinutes,
-                    centerYOffset: centerYOffset,
-                    radiusMultiplier: radiusMultiplier
-                )
+                scheduleArc
                     .stroke(
                         LinearGradient(
-                            colors: [.white, Color(hex: 0xe9ebff), KoalaTheme.teal.opacity(0.90)],
+                            colors: arcColors,
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
                         style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
                     )
-                    .shadow(color: KoalaTheme.teal.opacity(0.18), radius: 10)
+                    .shadow(
+                        color: appearance == .night
+                            ? KoalaTheme.teal.opacity(0.18)
+                            : KoalaTheme.iris.opacity(0.14),
+                        radius: 10
+                    )
+                    .contentShape(
+                        scheduleArc.stroke(
+                            style: StrokeStyle(lineWidth: ringWidth + 22, lineCap: .round)
+                        )
+                    )
+                    .highPriorityGesture(windowDrag(center: center))
+                    .accessibilityLabel("Sleep window")
+                    .accessibilityValue("\(timeText(bedtime)) to \(timeText(wakeTime))")
+                    .accessibilityHint("Drag to move bedtime and wake-up time together")
+                    .accessibilityIdentifier("sleep-schedule.window")
 
                 ForEach(Self.clockLabels) { label in
                     Text(label.title)
                         .font(KoalaTypography.system(size: label.isPrimary ? 15 : 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(label.isPrimary ? .white.opacity(0.86) : .white.opacity(0.68))
+                        .foregroundStyle(
+                            label.isPrimary
+                                ? primaryClockLabelColor
+                                : secondaryClockLabelColor
+                        )
                         .position(point(for: label.minutes, center: center, radius: radius * 0.62))
                 }
 
                 VStack(spacing: 3) {
                     Text(sleepGoalText)
                         .font(KoalaTypography.style(.title3, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryClockLabelColor)
                     Text("Total Sleep")
                         .font(KoalaTypography.style(.subheadline, weight: .semibold))
-                        .foregroundStyle(KoalaTheme.secondaryText)
+                        .foregroundStyle(secondaryClockLabelColor)
                 }
                 .position(x: center.x, y: 28)
 
@@ -5321,28 +6520,75 @@ struct SleepScheduleDial: View {
                     minutes: bedtimeMinutes,
                     center: center,
                     radius: radius,
-                    tint: KoalaTheme.lavender
+                    tint: appearance == .night ? KoalaTheme.lavender : OnboardingTheme.brand
                 )
-                .gesture(handleDrag(center: center, date: $bedtime))
+                .highPriorityGesture(handleDrag(center: center, handle: .bedtime))
                 .accessibilityLabel("Bedtime")
                 .accessibilityValue(timeText(bedtime))
+                .accessibilityHint("Drag to change bedtime")
+                .accessibilityIdentifier("sleep-schedule.bedtime-handle")
+                .accessibilityAdjustableAction { direction in
+                    adjust(handle: .bedtime, direction: direction)
+                }
 
-                dialHandle(
+                if wakeTimeIsEditable {
+                    dialHandle(
                     symbol: "sunrise.fill",
                     minutes: wakeMinutes,
                     center: center,
                     radius: radius,
-                    tint: KoalaTheme.amber
-                )
-                .gesture(handleDrag(center: center, date: $wakeTime))
-                .accessibilityLabel("Wake up")
-                .accessibilityValue(timeText(wakeTime))
+                    tint: appearance == .night ? KoalaTheme.amber : OnboardingTheme.attention
+                    )
+                    .highPriorityGesture(handleDrag(center: center, handle: .wakeTime))
+                    .accessibilityLabel("Wake up")
+                    .accessibilityValue(timeText(wakeTime))
+                    .accessibilityHint("Drag to change wake-up time")
+                    .accessibilityIdentifier("sleep-schedule.wake-handle")
+                    .accessibilityAdjustableAction { direction in
+                        adjust(handle: .wakeTime, direction: direction)
+                    }
+                } else {
+                    dialHandle(
+                    symbol: "sunrise.fill",
+                    minutes: wakeMinutes,
+                    center: center,
+                    radius: radius,
+                    tint: appearance == .night ? KoalaTheme.amber : OnboardingTheme.attention
+                    )
+                    .accessibilityLabel("Wake-up target")
+                    .accessibilityValue(timeText(wakeTime))
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .coordinateSpace(name: "sleepDial")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Sleep schedule. Drag the moon for bedtime and the sunrise for wake up. \(sleepGoalText) total sleep.")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(
+            wakeTimeIsEditable
+                ? "Sleep schedule. Drag either handle to change one time, or drag the sleep window to move both. \(sleepGoalText) total sleep."
+                : "Sleep schedule. Drag the moon for bedtime. Wake-up target is fixed at \(timeText(wakeTime)). \(sleepGoalText) total sleep."
+        )
+    }
+
+    private var arcColors: [Color] {
+        switch appearance {
+        case .night:
+            [.white, Color(hex: 0xe9ebff), KoalaTheme.teal.opacity(0.90)]
+        case .light:
+            [
+                OnboardingTheme.brand,
+                OnboardingTheme.brand.opacity(0.78),
+                OnboardingTheme.brand.opacity(0.56)
+            ]
+        }
+    }
+
+    private var primaryClockLabelColor: Color {
+        appearance == .night ? .white.opacity(0.86) : KoalaTheme.ink
+    }
+
+    private var secondaryClockLabelColor: Color {
+        appearance == .night ? .white.opacity(0.68) : KoalaTheme.inkSub
     }
 
     private func dialHandle(symbol: String, minutes: Int, center: CGPoint, radius: CGFloat, tint: Color) -> some View {
@@ -5354,9 +6600,11 @@ struct SleepScheduleDial: View {
                 .stroke(Color.black.opacity(0.10), lineWidth: 1)
             Image(systemName: symbol)
                 .font(KoalaTypography.system(size: 22, weight: .heavy))
+                .symbolRenderingMode(.monochrome)
                 .foregroundStyle(tint)
         }
         .frame(width: 50, height: 50)
+        .padding(8)
         .contentShape(Circle())
         .position(point(for: minutes, center: center, radius: radius))
     }
@@ -5369,7 +6617,7 @@ struct SleepScheduleDial: View {
         )
     }
 
-    private func handleDrag(center: CGPoint, date: Binding<Date>) -> some Gesture {
+    private func handleDrag(center: CGPoint, handle: SleepScheduleDialHandle) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named("sleepDial"))
             .onChanged { value in
                 let minutes = snappedMinutes(for: value.location, center: center)
@@ -5377,11 +6625,90 @@ struct SleepScheduleDial: View {
                     Haptics.impact(.light)
                     lastHapticMinute = minutes
                 }
-                date.wrappedValue = Self.date(withMinutesSinceMidnight: minutes, basedOn: date.wrappedValue)
+                set(handle: handle, to: minutes)
             }
             .onEnded { _ in
                 lastHapticMinute = nil
             }
+    }
+
+    private func windowDrag(center: CGPoint) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("sleepDial"))
+            .onChanged { value in
+                let touchMinutes = snappedMinutes(for: value.location, center: center)
+                let origin: SleepScheduleWindowDragOrigin
+
+                if let existingOrigin = windowDragOrigin {
+                    origin = existingOrigin
+                } else {
+                    let newOrigin = SleepScheduleWindowDragOrigin(
+                        touchMinutes: touchMinutes,
+                        bedtimeMinutes: bedtimeMinutes,
+                        wakeMinutes: wakeMinutes,
+                        bedtimeDate: bedtime,
+                        wakeDate: wakeTime
+                    )
+                    windowDragOrigin = newOrigin
+                    origin = newOrigin
+                }
+
+                let delta = SleepScheduleDialMath.shortestDelta(
+                    from: origin.touchMinutes,
+                    to: touchMinutes
+                )
+                guard delta != 0 else { return }
+
+                let shifted = SleepScheduleDialMath.shiftedWindow(
+                    bedtime: origin.bedtimeMinutes,
+                    wakeTime: origin.wakeMinutes,
+                    by: delta
+                )
+                guard lastHapticMinute != shifted.bedtime else { return }
+
+                Haptics.impact(.light)
+                lastHapticMinute = shifted.bedtime
+                bedtime = Self.date(
+                    withMinutesSinceMidnight: shifted.bedtime,
+                    basedOn: origin.bedtimeDate
+                )
+                wakeTime = Self.date(
+                    withMinutesSinceMidnight: shifted.wakeTime,
+                    basedOn: origin.wakeDate
+                )
+            }
+            .onEnded { _ in
+                windowDragOrigin = nil
+                lastHapticMinute = nil
+            }
+    }
+
+    private func set(handle: SleepScheduleDialHandle, to minutes: Int) {
+        switch handle {
+        case .bedtime:
+            bedtime = Self.date(withMinutesSinceMidnight: minutes, basedOn: bedtime)
+        case .wakeTime:
+            guard wakeTimeIsEditable else { return }
+            wakeTime = Self.date(withMinutesSinceMidnight: minutes, basedOn: wakeTime)
+        }
+    }
+
+    private func adjust(handle: SleepScheduleDialHandle, direction: AccessibilityAdjustmentDirection) {
+        let delta: Int
+        switch direction {
+        case .increment:
+            delta = snapMinutes
+        case .decrement:
+            delta = -snapMinutes
+        @unknown default:
+            return
+        }
+
+        let currentMinutes = handle == .bedtime ? bedtimeMinutes : wakeMinutes
+        set(
+            handle: handle,
+            to: SleepScheduleDialMath.normalizedMinutes(currentMinutes + delta)
+        )
+        Haptics.impact(.light)
     }
 
     private func snappedMinutes(for location: CGPoint, center: CGPoint) -> Int {
@@ -5397,7 +6724,7 @@ struct SleepScheduleDial: View {
     }
 
     private func timeText(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+        date.koalaTimeLabel()
     }
 
     private static func minutesSinceMidnight(_ date: Date, calendar: Calendar = .current) -> Int {
@@ -5413,19 +6740,58 @@ struct SleepScheduleDial: View {
     }
 
     private static let clockLabels: [SleepDialClockLabel] = [
-        SleepDialClockLabel(minutes: 0, title: "12 am", isPrimary: true),
-        SleepDialClockLabel(minutes: 120, title: "2", isPrimary: false),
-        SleepDialClockLabel(minutes: 240, title: "4", isPrimary: false),
-        SleepDialClockLabel(minutes: 360, title: "6 am", isPrimary: true),
-        SleepDialClockLabel(minutes: 480, title: "8", isPrimary: false),
+        SleepDialClockLabel(minutes: 0, title: "00", isPrimary: true),
+        SleepDialClockLabel(minutes: 120, title: "02", isPrimary: false),
+        SleepDialClockLabel(minutes: 240, title: "04", isPrimary: false),
+        SleepDialClockLabel(minutes: 360, title: "06", isPrimary: true),
+        SleepDialClockLabel(minutes: 480, title: "08", isPrimary: false),
         SleepDialClockLabel(minutes: 600, title: "10", isPrimary: false),
-        SleepDialClockLabel(minutes: 720, title: "12 pm", isPrimary: true),
-        SleepDialClockLabel(minutes: 840, title: "2", isPrimary: false),
-        SleepDialClockLabel(minutes: 960, title: "4", isPrimary: false),
-        SleepDialClockLabel(minutes: 1_080, title: "6 pm", isPrimary: true),
-        SleepDialClockLabel(minutes: 1_200, title: "8", isPrimary: false),
-        SleepDialClockLabel(minutes: 1_320, title: "10", isPrimary: false)
+        SleepDialClockLabel(minutes: 720, title: "12", isPrimary: true),
+        SleepDialClockLabel(minutes: 840, title: "14", isPrimary: false),
+        SleepDialClockLabel(minutes: 960, title: "16", isPrimary: false),
+        SleepDialClockLabel(minutes: 1_080, title: "18", isPrimary: true),
+        SleepDialClockLabel(minutes: 1_200, title: "20", isPrimary: false),
+        SleepDialClockLabel(minutes: 1_320, title: "22", isPrimary: false)
     ]
+}
+
+private enum SleepScheduleDialHandle {
+    case bedtime
+    case wakeTime
+}
+
+private struct SleepScheduleWindowDragOrigin {
+    let touchMinutes: Int
+    let bedtimeMinutes: Int
+    let wakeMinutes: Int
+    let bedtimeDate: Date
+    let wakeDate: Date
+}
+
+enum SleepScheduleDialMath {
+    static let minutesPerDay = 24 * 60
+
+    static func normalizedMinutes(_ minutes: Int) -> Int {
+        ((minutes % minutesPerDay) + minutesPerDay) % minutesPerDay
+    }
+
+    static func shortestDelta(from startMinutes: Int, to endMinutes: Int) -> Int {
+        let clockwiseDelta = normalizedMinutes(endMinutes - startMinutes)
+        return clockwiseDelta > minutesPerDay / 2
+            ? clockwiseDelta - minutesPerDay
+            : clockwiseDelta
+    }
+
+    static func shiftedWindow(
+        bedtime: Int,
+        wakeTime: Int,
+        by delta: Int
+    ) -> (bedtime: Int, wakeTime: Int) {
+        (
+            normalizedMinutes(bedtime + delta),
+            normalizedMinutes(wakeTime + delta)
+        )
+    }
 }
 
 struct SleepDialClockLabel: Identifiable {
@@ -5504,6 +6870,13 @@ private enum OnboardingTypography {
         weight: .heavy,
         role: .display
     )
+    static let partnerPreludeDisplay = KoalaTypography.replacingCustom(
+        KoalaTypography.bodyFamilyName,
+        size: 38,
+        relativeTo: .largeTitle,
+        weight: .heavy,
+        role: .display
+    )
     static let question = KoalaTypography.replacingCustom(
         KoalaTypography.bodyFamilyName,
         size: 20,
@@ -5546,6 +6919,98 @@ private enum OnboardingTypography {
 private enum OnboardingPromptStyle {
     case editorial
     case conversation
+}
+
+private struct OnboardingPartnerPreludeView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 44)
+
+            ZStack {
+                PartnerPreludeKoalaPawPrint(tint: OnboardingTheme.guide)
+                    .rotationEffect(.degrees(-24))
+                    .offset(x: -104, y: -92)
+                    .scaleEffect(hasAppeared || reduceMotion ? 1 : 0.72)
+                    .opacity(hasAppeared || reduceMotion ? 1 : 0)
+
+                Text("Lets meet your\nvirtual pet")
+                    .font(OnboardingTypography.partnerPreludeDisplay)
+                    .tracking(-0.65)
+                    .foregroundStyle(KoalaTheme.ink)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(-2)
+                    .minimumScaleFactor(0.78)
+                    .accessibilityAddTraits(.isHeader)
+
+                PartnerPreludeKoalaPawPrint(tint: OnboardingTheme.brand)
+                    .rotationEffect(.degrees(28))
+                    .offset(x: 106, y: 96)
+                    .scaleEffect(hasAppeared || reduceMotion ? 1 : 0.72)
+                    .opacity(hasAppeared || reduceMotion ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 318)
+
+            Spacer(minLength: 34)
+
+            HStack(spacing: 12) {
+                Text("5x")
+                    .font(KoalaTypography.style(.title3, weight: .heavy))
+                    .foregroundStyle(KoalaTheme.ink)
+
+                Text("Gamification makes habits\nstick for up 5x longer")
+                    .font(OnboardingTypography.supporting)
+                    .foregroundStyle(KoalaTheme.inkSub)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .background(
+                Color.white.opacity(0.68),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.white.opacity(0.84), lineWidth: 1)
+            }
+            .shadow(color: Color.black.opacity(0.05), radius: 14, y: 8)
+            .scaleEffect(hasAppeared || reduceMotion ? 1 : 0.94)
+            .opacity(hasAppeared || reduceMotion ? 1 : 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 530)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "Lets meet your virtual pet. 5x. Gamification makes habits stick for up 5x longer."
+        )
+        .accessibilityIdentifier("onboarding.partner-prelude")
+        .onAppear {
+            guard !reduceMotion else {
+                hasAppeared = true
+                return
+            }
+            withAnimation(.spring(response: 0.62, dampingFraction: 0.78)) {
+                hasAppeared = true
+            }
+        }
+    }
+}
+
+private struct PartnerPreludeKoalaPawPrint: View {
+    let tint: Color
+
+    var body: some View {
+        Image(systemName: "pawprint.fill")
+           .font(KoalaTypography.system(size: 68, weight: .bold))
+           .symbolRenderingMode(.monochrome)
+           .foregroundStyle(tint.opacity(0.16))
+            .frame(width: 92, height: 88)
+            .accessibilityHidden(true)
+    }
 }
 
 private struct OnboardingStepLayout<Content: View>: View {
@@ -5610,26 +7075,21 @@ private struct OnboardingConversationPrompt: View {
     private enum Metrics {
         static let mascotViewportSize: CGFloat = 82
 
-        // Render Rive at the size needed to fill the cropped talking-head viewport.
-        // Giving the UIKit surface its final pixel density avoids magnifying an
-        // 82-point render with a SwiftUI transform.
-        static let talkingHeadArtboardScale: CGFloat = 2.5
-        static let mascotRenderSize = mascotViewportSize * talkingHeadArtboardScale
+        static let talkingHeadArtboardScale: CGFloat = 2.25
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            KoalaRiveCharacter(mood: .talking)
-                .frame(
-                    width: Metrics.mascotRenderSize,
-                    height: Metrics.mascotRenderSize
-                )
+            KoalaRiveViewport(
+                mood: .talking,
+                contentScale: Metrics.talkingHeadArtboardScale,
+                verticalOffset: 0.055
+            )
                 .frame(
                     width: Metrics.mascotViewportSize,
                     height: Metrics.mascotViewportSize
                 )
                 .accessibilityHidden(true)
-                .clipped()
 
             Text(title)
                 .font(OnboardingTypography.question)
@@ -5701,16 +7161,19 @@ private struct OnboardingSelectionRow: View {
     let symbol: String
     let title: String
     let detail: String?
-    let tint: Color
     let isSelected: Bool
 
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(KoalaTypography.style(.headline, weight: .bold))
-                .foregroundStyle(tint)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(isSelected ? Color.white : OnboardingTheme.brand)
                 .frame(width: 44, height: 44)
-                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .background(
+                    isSelected ? OnboardingTheme.brand : OnboardingTheme.brand.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
@@ -5729,12 +7192,15 @@ private struct OnboardingSelectionRow: View {
         }
         .padding(14)
         .background(
-            isSelected ? tint.opacity(0.13) : Color.white.opacity(0.82),
+            isSelected ? OnboardingTheme.brand.opacity(0.12) : Color.white.opacity(0.82),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(isSelected ? tint.opacity(0.55) : Color.white.opacity(0.92), lineWidth: isSelected ? 1.5 : 1)
+                .stroke(
+                    isSelected ? OnboardingTheme.brand.opacity(0.58) : Color.white.opacity(0.92),
+                    lineWidth: isSelected ? 1.5 : 1
+                )
         }
         .shadow(color: Color.black.opacity(isSelected ? 0.09 : 0.055), radius: 14, y: 8)
         .animation(reduceMotion ? nil : OnboardingMotion.selection, value: isSelected)
@@ -5753,7 +7219,8 @@ private struct OnboardingSelectionRow: View {
     private var indicatorImage: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .font(KoalaTypography.style(.title3, weight: .semibold))
-            .foregroundStyle(isSelected ? tint : KoalaTheme.inkMuted.opacity(0.70))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(isSelected ? OnboardingTheme.brand : KoalaTheme.inkMuted.opacity(0.70))
     }
 }
 
@@ -5795,5 +7262,128 @@ private struct OnboardingPermissionCard: View {
                 .stroke(Color.white.opacity(0.94), lineWidth: 1)
         }
         .shadow(color: Color.black.opacity(0.055), radius: 14, y: 8)
+    }
+}
+
+private struct OnboardingAlarmPermissionPreview: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let status: WakeAlarmAuthorizationStatus
+    let errorMessage: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            permissionPromptStage
+
+            HStack(spacing: 8) {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+
+                Image(systemName: "arrow.up")
+                    .font(KoalaTypography.system(size: 30, weight: .black))
+                    .foregroundStyle(Color(uiColor: .systemBlue))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 36)
+
+            if let message = permissionStatusMessage {
+                Text(message)
+                    .font(OnboardingTypography.supporting)
+                    .foregroundStyle(status == .denied ? Color.red : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Alarm permission status")
+                .accessibilityIdentifier("onboarding.alarm-permission.status")
+                .accessibilityValue(status.rawValue)
+        }
+    }
+
+    private var permissionPromptStage: some View {
+        VStack {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Allow “Koala Sleep” to schedule alarms and timers?")
+                    .font(.system(.headline, design: .default, weight: .semibold))
+                    .foregroundStyle(Color(uiColor: .label))
+
+                Text("This will allow the app to schedule alarms and timers that can play sounds and appear on screen even if a Focus is active.")
+                    .font(.system(.subheadline, design: .default))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Koala Sleep uses alarms to wake you on time.")
+                    .font(.system(.subheadline, design: .default))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    permissionChoice("Don’t Allow", isPrimary: false)
+                    permissionChoice("Allow", isPrimary: true)
+                }
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(
+                Color(uiColor: .secondarySystemBackground),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 1)
+            }
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.13),
+                radius: 18,
+                y: 10
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("onboarding.alarm-permission.prompt-preview")
+            .accessibilityLabel("Allow “Koala Sleep” to schedule alarms and timers?")
+            .accessibilityValue(
+                "This will allow the app to schedule alarms and timers that can play sounds and appear on screen even if a Focus is active. Koala Sleep uses alarms to wake you on time."
+            )
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .background(
+            Color(uiColor: .systemBlue).opacity(colorScheme == .dark ? 0.10 : 0.06),
+            in: RoundedRectangle(cornerRadius: 32, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .stroke(Color(uiColor: .systemBlue), lineWidth: 2)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func permissionChoice(_ title: String, isPrimary: Bool) -> some View {
+        Text(title)
+            .font(.system(.subheadline, design: .default, weight: .semibold))
+            .foregroundStyle(isPrimary ? Color.white : Color(uiColor: .label))
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                isPrimary ? Color(uiColor: .systemBlue) : Color(uiColor: .tertiarySystemFill),
+                in: Capsule()
+            )
+    }
+
+    private var permissionStatusMessage: String? {
+        if let errorMessage {
+            return errorMessage
+        }
+
+        switch status {
+        case .denied:
+            return "Alarm access is off. Enable it in Settings."
+        case .notDetermined, .authorized:
+            return nil
+        }
     }
 }

@@ -5,6 +5,8 @@ import SwiftUI
 /// needs to import AlarmKit directly, and editing an alarm always reuses its stable ID.
 @MainActor
 final class WakeAlarmCoordinator: ObservableObject {
+    private static let alarmPresentationVersion = 1
+
     @Published private(set) var authorizationStatus: WakeAlarmAuthorizationStatus = .notDetermined
     @Published private(set) var isSynchronizing = false
     @Published private(set) var lastErrorMessage: String?
@@ -12,8 +14,11 @@ final class WakeAlarmCoordinator: ObservableObject {
 
     private let scheduler: any WakeAlarmScheduling
     private let missionGuardController: WakeMissionGuardController
+    private let snoozeController: WakeAlarmSnoozeController
+    private let wakeCheckController: WakeCheckAlarmController
     private let defaults: UserDefaults
     private let soundResourceVersionKey: String
+    private let alarmPresentationVersionKey: String
     private let now: () -> Date
     private var isSchedulingOperationActive = false
     private var schedulingOperationWaiters: [CheckedContinuation<Void, Never>] = []
@@ -23,14 +28,20 @@ final class WakeAlarmCoordinator: ObservableObject {
     init(
         scheduler: any WakeAlarmScheduling = AlarmKitWakeAlarmAdapter(),
         missionGuardController: WakeMissionGuardController = .shared,
+        snoozeController: WakeAlarmSnoozeController = .shared,
+        wakeCheckController: WakeCheckAlarmController = .shared,
         defaults: UserDefaults = .standard,
         soundResourceVersionKey: String = "koala.alarm-sound-resource-version",
+        alarmPresentationVersionKey: String = "koala.alarm-presentation-version",
         now: @escaping () -> Date = Date.init
     ) {
         self.scheduler = scheduler
         self.missionGuardController = missionGuardController
+        self.snoozeController = snoozeController
+        self.wakeCheckController = wakeCheckController
         self.defaults = defaults
         self.soundResourceVersionKey = soundResourceVersionKey
+        self.alarmPresentationVersionKey = alarmPresentationVersionKey
         self.now = now
     }
 
@@ -76,16 +87,29 @@ final class WakeAlarmCoordinator: ObservableObject {
 
         do {
             let requests = alarms.compactMap(makeDesiredRequest)
-            if defaults.integer(forKey: soundResourceVersionKey)
-                < AlarmToneGenerator.soundResourceVersion,
-               try await refreshRegisteredSoundResourcesIfPossible(requests) {
-                defaults.set(
-                    AlarmToneGenerator.soundResourceVersion,
-                    forKey: soundResourceVersionKey
-                )
+            let needsSoundRefresh = defaults.integer(forKey: soundResourceVersionKey)
+                < AlarmToneGenerator.soundResourceVersion
+            let needsPresentationRefresh = defaults.integer(forKey: alarmPresentationVersionKey)
+                < Self.alarmPresentationVersion
+            if (needsSoundRefresh || needsPresentationRefresh),
+               try await refreshRegisteredAlarmDefinitionsIfPossible(requests) {
+                if needsSoundRefresh {
+                    defaults.set(
+                        AlarmToneGenerator.soundResourceVersion,
+                        forKey: soundResourceVersionKey
+                    )
+                }
+                if needsPresentationRefresh {
+                    defaults.set(
+                        Self.alarmPresentationVersion,
+                        forKey: alarmPresentationVersionKey
+                    )
+                }
             }
             let preservedAlarmIDs = activeOnboardingTestAlarmIDs()
                 .union(await missionGuardController.registeredGuardAlarmIDs())
+                .union(await snoozeController.registeredSnoozeAlarmIDs())
+                .union(await wakeCheckController.registeredWakeCheckAlarmIDs())
             let report = try await scheduler.resync(
                 desired: requests,
                 preserving: preservedAlarmIDs
@@ -124,6 +148,7 @@ final class WakeAlarmCoordinator: ObservableObject {
 
             let snapshots = try await scheduler.scheduledAlarms()
             let isRegistered = snapshots.contains { $0.id == alarm.id.rawValue }
+            try await snoozeController.cancelSnooze(for: alarm.id.rawValue)
 
             if alarm.isEnabled {
                 let request = try makeRequest(for: alarm)
@@ -156,6 +181,7 @@ final class WakeAlarmCoordinator: ObservableObject {
                 lastErrorMessage = nil
                 return
             }
+            try await snoozeController.cancelSnooze(for: id.rawValue)
             let snapshots = try await scheduler.scheduledAlarms()
             if snapshots.contains(where: { $0.id == id.rawValue }) {
                 try await scheduler.cancel(id: id.rawValue)
@@ -255,6 +281,154 @@ final class WakeAlarmCoordinator: ObservableObject {
         }
     }
 
+    /// Keeps the app-owned wake gateway protected by the same rolling AlarmKit guard
+    /// used during the mission, without creating a persisted WakeRun before the user
+    /// chooses Start Morning Quest.
+    @discardableResult
+    func renewMissionGuardLease(for alarm: WakeAlarm) async -> Bool {
+        await configureMissionGuard(
+            sourceAlarmID: alarm.id,
+            missionID: Self.missionID(for: alarm.wakeMission),
+            soundID: alarm.sound.soundID.rawValue,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.foregroundLeaseDuration
+        )
+    }
+
+    @discardableResult
+    func expediteMissionGuard(for alarm: WakeAlarm) async -> Bool {
+        await configureMissionGuard(
+            sourceAlarmID: alarm.id,
+            missionID: Self.missionID(for: alarm.wakeMission),
+            soundID: alarm.sound.soundID.rawValue,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.dismissalRearmDelay
+        )
+    }
+
+    /// Schedules the next durable alert before dismissing the app-owned wake gateway.
+    /// No WakeRun exists yet, so snoozing never records a mission attempt or awards XP.
+    func snoozeFromWakeScreen(
+        alarm: WakeAlarm,
+        alertAlarmID: UUID,
+        missionID: String,
+        snoozesRemaining: Int
+    ) async throws {
+        let sound = AlarmSound.option(for: alarm.sound.soundID.rawValue)
+        let selection = WakeAlarmSoundSelection(
+            id: sound.id,
+            resourceName: AlarmToneGenerator.notificationSoundName(for: sound)
+        )
+
+        do {
+            _ = try await snoozeController.snooze(
+                sourceAlarmID: alarm.id.rawValue,
+                alertAlarmID: alertAlarmID,
+                label: alarm.label.isEmpty ? "Wake up" : alarm.label,
+                missionID: missionID,
+                sound: selection,
+                snoozesRemaining: snoozesRemaining
+            )
+            do {
+                try await missionGuardController.cancelGuard(for: alarm.id.rawValue)
+            } catch {
+                // The five-minute snooze is already safely scheduled. Keep the failed
+                // guard tracked so a later completion/synchronization can retry cleanup.
+                capture(error)
+            }
+            lastErrorMessage = nil
+        } catch {
+            capture(error)
+            throw error
+        }
+    }
+
+    func scheduleWakeCheck(
+        for run: WakeRun,
+        record: WakeCheckRecord
+    ) async throws {
+        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+        let selection = WakeAlarmSoundSelection(
+            id: sound.id,
+            resourceName: AlarmToneGenerator.notificationSoundName(for: sound)
+        )
+        let safeFireDate = max(
+            record.scheduledFor,
+            now().addingTimeInterval(5)
+        )
+
+        do {
+            _ = try await wakeCheckController.schedule(
+                runID: run.id,
+                sourceAlarmID: run.alarmID,
+                systemAlarmID: record.systemAlarmID,
+                fireDate: safeFireDate,
+                label: "Are you still up?",
+                sound: selection
+            )
+            lastErrorMessage = nil
+        } catch {
+            capture(error)
+            throw error
+        }
+    }
+
+    func alertingWakeChecks() async -> [AlertingWakeCheckRegistration] {
+        guard authorizationStatus == .authorized else { return [] }
+        do {
+            return try await wakeCheckController.alertingRegistrations()
+        } catch {
+            capture(error)
+            return []
+        }
+    }
+
+    func reconcileWakeCheckRegistrations(
+        keeping runIDs: Set<WakeRunID>
+    ) async {
+        do {
+            try await wakeCheckController.reconcile(keeping: runIDs)
+        } catch {
+            capture(error)
+        }
+    }
+
+    @discardableResult
+    func renewWakeCheckGuardLease(for run: WakeRun) async -> Bool {
+        await configureMissionGuard(
+            sourceAlarmID: run.alarmID,
+            missionID: WakeCheckRoute.missionID(for: run.id),
+            soundID: run.sound.soundID.rawValue,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.foregroundLeaseDuration
+        )
+    }
+
+    @discardableResult
+    func expediteWakeCheckGuard(for run: WakeRun) async -> Bool {
+        await configureMissionGuard(
+            sourceAlarmID: run.alarmID,
+            missionID: WakeCheckRoute.missionID(for: run.id),
+            soundID: run.sound.soundID.rawValue,
+            replacingCurrentGuard: true,
+            delay: WakeMissionGuardController.dismissalRearmDelay
+        )
+    }
+
+    func endWakeCheck(for run: WakeRun) async {
+        do {
+            try await wakeCheckController.stopIfAlerting(for: run.id)
+        } catch {
+            capture(error)
+        }
+        do {
+            try await wakeCheckController.cancel(for: run.id)
+        } catch {
+            capture(error)
+        }
+        await endMissionGuard(for: run.alarmID)
+    }
+
     /// Starts a short system-owned lease while an app-owned quest is active. The
     /// foreground watchdog renews it before it fires; if Koala is terminated, the
     /// already-registered lease becomes the next system alarm.
@@ -298,7 +472,23 @@ final class WakeAlarmCoordinator: ObservableObject {
         replacingCurrentGuard: Bool = false,
         delay: TimeInterval? = nil
     ) async -> Bool {
-        let sound = AlarmSound.option(for: run.sound.soundID.rawValue)
+        await configureMissionGuard(
+            sourceAlarmID: run.alarmID,
+            missionID: Self.missionID(for: run.wakeMission),
+            soundID: run.sound.soundID.rawValue,
+            replacingCurrentGuard: replacingCurrentGuard,
+            delay: delay
+        )
+    }
+
+    private func configureMissionGuard(
+        sourceAlarmID: AlarmID,
+        missionID: String,
+        soundID: String,
+        replacingCurrentGuard: Bool = false,
+        delay: TimeInterval? = nil
+    ) async -> Bool {
+        let sound = AlarmSound.option(for: soundID)
         let selection = WakeAlarmSoundSelection(
             id: sound.id,
             resourceName: AlarmToneGenerator.notificationSoundName(for: sound)
@@ -306,8 +496,8 @@ final class WakeAlarmCoordinator: ObservableObject {
 
         do {
             _ = try await missionGuardController.arm(
-                sourceAlarmID: run.alarmID.rawValue,
-                missionID: Self.missionID(for: run.wakeMission),
+                sourceAlarmID: sourceAlarmID.rawValue,
+                missionID: missionID,
                 sound: selection,
                 replacingCurrentGuard: replacingCurrentGuard,
                 delay: delay
@@ -322,6 +512,11 @@ final class WakeAlarmCoordinator: ObservableObject {
     func endMissionGuard(for alarmID: AlarmID) async {
         do {
             try await missionGuardController.cancelGuard(for: alarmID.rawValue)
+        } catch {
+            capture(error)
+        }
+        do {
+            try await snoozeController.cancelSnooze(for: alarmID.rawValue)
         } catch {
             capture(error)
         }
@@ -351,10 +546,10 @@ final class WakeAlarmCoordinator: ObservableObject {
         return try? makeRequest(for: alarm)
     }
 
-    /// AlarmKit snapshots don't expose the configured sound filename, so a resource
-    /// mastering upgrade needs an explicit one-time re-registration. Never replace an
-    /// alarm that is currently alerting; the migration retries on the next foreground.
-    private func refreshRegisteredSoundResourcesIfPossible(
+    /// AlarmKit snapshots expose neither the configured sound filename nor alert actions,
+    /// so resource and presentation upgrades need an explicit one-time re-registration.
+    /// Never replace an alarm that is currently alerting; retry on the next foreground.
+    private func refreshRegisteredAlarmDefinitionsIfPossible(
         _ requests: [WakeAlarmRequest]
     ) async throws -> Bool {
         let snapshots = try await scheduler.scheduledAlarms()
@@ -405,7 +600,8 @@ final class WakeAlarmCoordinator: ObservableObject {
             sound: WakeAlarmSoundSelection(
                 id: sound.id,
                 resourceName: generatedResourceName
-            )
+            ),
+            isSnoozeEnabled: alarm.isSnoozeEnabled
         )
     }
 
@@ -436,6 +632,8 @@ final class WakeAlarmCoordinator: ObservableObject {
             "make-bed"
         case .handstand:
             "handstand"
+        case .pool:
+            "quest-rotation"
         }
     }
 

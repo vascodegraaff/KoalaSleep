@@ -125,6 +125,69 @@ final class WakeCompletionStoreTests: XCTestCase {
         XCTAssertNil(restored.pendingSleepSummary(since: cutoff))
     }
 
+    func testPendingWakeCheckSurvivesRelaunchAndBlocksMorningCheckIn() throws {
+        let runID = WakeRunID()
+        let completionDate = Date(timeIntervalSince1970: 60_000)
+        let wakeCheckDate = completionDate.addingTimeInterval(10 * 60)
+        let store = makeStore()
+        store.recordCompletion(
+            runID: runID,
+            missionAwardedXP: 30,
+            shouldOpenSleepSummary: true,
+            wakeCheck: WakeCheckRecord(
+                scheduledFor: wakeCheckDate,
+                challenge: .make(for: runID)
+            ),
+            at: completionDate
+        )
+
+        let restored = makeStore()
+        let pendingWakeCheck = try XCTUnwrap(
+            restored.pendingWakeChecks(since: completionDate.addingTimeInterval(-1)).first
+        )
+
+        XCTAssertEqual(pendingWakeCheck.runID, runID)
+        XCTAssertEqual(pendingWakeCheck.wakeCheck?.scheduledFor, wakeCheckDate)
+        XCTAssertEqual(pendingWakeCheck.wakeCheck?.state, .pending)
+        XCTAssertNil(restored.pendingCheckIn(since: completionDate.addingTimeInterval(-1)))
+        XCTAssertNil(restored.pendingSleepSummary(since: completionDate.addingTimeInterval(-1)))
+    }
+
+    func testCompletingWakeCheckUnblocksMorningCheckInAndPersists() throws {
+        let runID = WakeRunID()
+        let completionDate = Date(timeIntervalSince1970: 70_000)
+        let store = makeStore()
+        store.recordCompletion(
+            runID: runID,
+            missionAwardedXP: 30,
+            shouldOpenSleepSummary: false,
+            wakeCheck: WakeCheckRecord(
+                scheduledFor: completionDate.addingTimeInterval(5 * 60),
+                challenge: .make(for: runID)
+            ),
+            at: completionDate
+        )
+
+        store.completeWakeCheck(runID: runID, at: completionDate.addingTimeInterval(6 * 60))
+
+        let restored = makeStore()
+        XCTAssertEqual(restored.record(for: runID)?.wakeCheck?.state, .completed)
+        XCTAssertEqual(
+            restored.pendingCheckIn(since: completionDate.addingTimeInterval(-1))?.runID,
+            runID
+        )
+        XCTAssertTrue(
+            restored.pendingWakeChecks(since: completionDate.addingTimeInterval(-1)).isEmpty
+        )
+    }
+
+    func testWakeCheckChallengeIgnoresCaseAndRepeatedWhitespace() {
+        let challenge = WakeCheckChallenge(phrase: "Morning Kobi 27")
+
+        XCTAssertTrue(challenge.matches("  morning   kobi 27 "))
+        XCTAssertFalse(challenge.matches("Morning Kobi 72"))
+    }
+
     private func makeStore() -> WakeCompletionStore {
         WakeCompletionStore(defaults: defaults, storageKey: "wake-completions")
     }
